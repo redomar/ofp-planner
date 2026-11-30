@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.17 — 2026-11-30
+
+- **Fixed (OFP Tower): started while MSFS was still loading, it recorded a fake take-off and a 0 fpm "landing" at the gate.** The board then showed "landed" minutes after the sim started and missed the real landing. Seen on Frankfurt → Dublin: MSFS 2024 reports a placeholder spot at 0°N 90°E while it loads (OFP Tower only knew 0°N 0°E), then the aircraft appears at the gate and settles onto the ground.
+  - OFP Tower now waits for an aircraft to load and sit still before it starts, so it picks the right aircraft profile too.
+  - Placeholder positions (0°N at 0°, 90° or 180°) aren't recorded, published or drawn on the map, and going back to the menu resets the ground state.
+  - A contact below 30 kt isn't a touchdown, and a take-off needs at least 40 kt.
+  - Restart OFP Tower to get it; nothing changes on the site.
 ## 1.17.16 — 2026-11-27
 
 - **Fixed: "Fuel at KJFK 0.0 t" on a long flight.** The fuel at the destination was the fuel on board less today's burn for all the time left. Early in a heavy long-haul that comes out below zero, because the burn falls as the aircraft gets lighter. With a SimBrief OFP it's now the OFP's planned landing fuel, moved by how far the fuel on board is from the plan's at this point of the route. Without one it's the old estimate.

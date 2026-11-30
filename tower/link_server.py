@@ -18,6 +18,8 @@ import time
 
 from websockets.sync.server import serve
 
+from sim_ready import placeholder, MIN_TOUCHDOWN_GS_KT
+
 ORIGINS = ["https://plans.massorbit.co.uk", "http://localhost:3000", "http://localhost:8765"]
 HOSTS = ["127.0.0.1", "::1"]
 VERSION = "0.0.3-stopgap"
@@ -79,13 +81,13 @@ class TrackLog:
         lat, lon, zulu = rec.get("lat"), rec.get("lon"), rec.get("zulu")
         if lat is None or lon is None or zulu is None:
             return
-        if abs(lat) < 1e-4 and abs(lon) < 1e-4:     # sim still loading: no real position
+        if placeholder(lat, lon):                    # sim still loading: no real position
             return
         if rec.get("replay"):                        # the sim's replay (see replay.py)
             return
         on_ground = rec.get("onGround")
         if self._on_ground is False and on_ground is True:
-            if not self._landed:
+            if not self._landed and (rec.get("gs") or 0) >= MIN_TOUCHDOWN_GS_KT:   # slower = settling after a spawn
                 self._landed, self._landed_z, self._rest_z, self._stopped = True, zulu, None, False
         elif on_ground is True and self._landed:
             if (rec.get("gs") or 0) < 1:

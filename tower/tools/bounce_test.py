@@ -28,12 +28,15 @@ class FakeVars:
     def __init__(self, sm): self.fresh = 0
     def fetch(self, keys):
         global T0
-        if T0 is None: T0 = time.monotonic()
-        s = state_at(time.monotonic() - T0)
+        if T0 is None and any(k[0] == "SIM ON GROUND" for k in keys):
+            T0 = time.monotonic()               # the landing starts once recording does (after the aircraft-loaded wait)
+        el = time.monotonic() - T0 if T0 is not None else 0.0
+        s = state_at(el)
         val = {"TITLE": b"Bounce Test", "ATC ID": b"TEST", "NUMBER OF ENGINES": 2.0,
+               "PLANE LATITUDE": 52.45, "PLANE LONGITUDE": -1.74, "GROUND VELOCITY": 130.0,   # EGBB, landing speed
                "SIM ON GROUND": float(s["onGround"]), "VERTICAL SPEED": s["vs"],
                "PLANE ALT ABOVE GROUND MINUS CG": s["gear"], "G FORCE": s["g"],
-               "PLANE TOUCHDOWN NORMAL VELOCITY": 2.0 if time.monotonic() - T0 > TD2 else 13.0}
+               "PLANE TOUCHDOWN NORMAL VELOCITY": 2.0 if el > TD2 else 13.0}
         out = {k: val.get(k[0], 0.0) for k in keys}
         self.fresh = len(keys)
         return out
