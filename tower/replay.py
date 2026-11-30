@@ -11,6 +11,8 @@ a new gate, ready for the next flight).
 """
 import math
 
+from sim_ready import placeholder
+
 JUMP_MIN_NM = 0.3        # a jump is more than this ...
 JUMP_FACTOR = 3.0        # ... and more than 3x what its ground speed could cover (+0.2 nm)
 BACK_NM = 0.1            # back on this spot (stopped, as before) = replay over. Tight on purpose:
@@ -34,7 +36,7 @@ class ReplayGuard:
     def check(self, rec):
         """Feed every sample in order; returns True while it belongs to a replay."""
         t, z, lat, lon = rec.get("t"), rec.get("zulu"), rec.get("lat"), rec.get("lon")
-        if t is None or lat is None or lon is None or (abs(lat) < 1e-4 and abs(lon) < 1e-4):
+        if t is None or placeholder(lat, lon):
             return self.active
         gs = rec.get("gs") or 0
         prev, self._prev = self._prev, (t, z, lat, lon, gs)

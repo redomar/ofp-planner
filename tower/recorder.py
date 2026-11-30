@@ -29,6 +29,8 @@ from datetime import datetime, timezone
 from SimConnect import SimConnect
 from SimConnect.RequestList import Request
 
+from sim_ready import placeholder, near, MIN_TOUCHDOWN_GS_KT
+
 FALLBACK_DLL = r"C:\Program Files (x86)\MSFSAddonsLinker\Simconnect_2024\SimConnect.dll"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAST_BELOW_FT = 200      # gear height that switches on fast touchdown polling
@@ -179,6 +181,42 @@ def std_convert(kind, raw):
     return ("on" if b else "off") if kind == "onoff" else b
 
 
+AIRCRAFT_STEADY_S = 3    # aircraft title + a real position, staying put, this many 1 s reads in a row
+
+
+def wait_for_aircraft(sv, sm):
+    """Block until the sim has an aircraft loaded in the world; return (title, atc_id).
+
+    Started while MSFS is still loading or in the menu, the sim has no aircraft title and reports a
+    placeholder position (see sim_ready.py). Reading the title then would pick no profile for the
+    whole session, and the jump to the gate would look like a flight.
+    """
+    keys = [("TITLE", "string"), ("ATC ID", "string"), BASE["lat"], BASE["lon"]]
+    steady, last, said = 0, None, False
+    try:
+        while True:
+            d = sv.fetch(keys)
+            if getattr(sm, "quit", 0):
+                raise SystemExit("Sim closed before an aircraft loaded.")
+            title = text(d[keys[0]])
+            pos = (d[BASE["lat"]], d[BASE["lon"]])
+            if sv.fresh and title and not placeholder(*pos):
+                steady = steady + 1 if near(last, pos) else 1
+                last = pos
+            else:
+                steady, last = 0, None
+            if steady >= AIRCRAFT_STEADY_S:
+                if said:
+                    print(f"OFP Tower: aircraft loaded ({title})", file=sys.stderr)
+                return title, text(d[keys[1]])
+            if not said:
+                print("OFP Tower: waiting for an aircraft to load in the sim...", file=sys.stderr)
+                said = True
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        raise SystemExit("Stopped before an aircraft loaded.")
+
+
 def start_fenix_plan_thread(link, every=10.0, plan_q=None):
     """Read the Fenix MCDU flight plan (read-only) and push it to the link when it changes.
 
@@ -227,8 +265,7 @@ def main():
     sm = connect(args.dll)
     sv = Vars(sm)
 
-    head = sv.fetch([("TITLE", "string"), ("ATC ID", "string")])
-    title, atc_id = text(head[("TITLE", "string")]), text(head[("ATC ID", "string")])
+    title, atc_id = wait_for_aircraft(sv, sm)
     profile = load_profile(title)
     pvars = (profile or {}).get("vars", {})
     overrides = [f for f, s in pvars.items() if s.get("confirmed")]
@@ -246,7 +283,7 @@ def main():
     from fuel_rate import FuelRate
     fuel_rate = FuelRate() if used_keys else None
     full_keys = list(BASE.values()) + eng_keys + ff_keys + door_keys + std_keys + lvar_keys + used_keys
-    fast_keys = [BASE["onGround"], BASE["vs"], BASE["gearAgl"], BASE["g"]]
+    fast_keys = [BASE["onGround"], BASE["vs"], BASE["gearAgl"], BASE["g"], BASE["gs"]]
     td_key = ("PLANE TOUCHDOWN NORMAL VELOCITY", "feet per minute")
 
     out_dir = os.path.join(HERE, "recordings")
@@ -285,14 +322,15 @@ def main():
     state = {"onGround": None, "lastAirVs": None, "pendingTd": [], "tdCount": 0,
              "gUntil": 0.0, "gMax": None, "gFor": None}
 
-    def note_ground(on_ground, vs, gear=None, g=None):
+    def note_ground(on_ground, vs, gear=None, g=None, gs=None):
         """Track on-ground transitions; remember vs while airborne; peak G after contact."""
         prev = state["onGround"]
         if on_ground is False and vs is not None:
             state["lastAirVs"] = vs
         if on_ground is False and gear is not None and gear >= FAST_BELOW_FT:
             state["tdCount"] = 0                 # clear of the ground: the next contact is a new landing
-        if prev is False and on_ground is True:
+        settling = gs is not None and gs < MIN_TOUCHDOWN_GS_KT   # spawn/slew settling, not a landing
+        if prev is False and on_ground is True and not settling:
             state["tdCount"] += 1
             n = state["tdCount"]
             state["pendingTd"].append({"n": n, "bounce": n > 1, "landingRate": num(state["lastAirVs"], 0)})
@@ -305,6 +343,7 @@ def main():
 
     lines = 0
     stale = 0
+    in_menu = False
     try:
         with open(path, "a", encoding="utf-8") as f:
             header = {"v": 2, "kind": "ofp-recording", "sim": "MSFS2024", "started": started,
@@ -325,9 +364,20 @@ def main():
                     next_tick += 1.0
                     time.sleep(max(0.0, next_tick - time.monotonic()))
                     continue        # no fresh data: don't write a stale line
+                if placeholder(d[BASE["lat"]], d[BASE["lon"]]):
+                    # Back in the menu / loading a new flight: write nothing, and forget the ground
+                    # state so arriving at the next gate is not a landing.
+                    state.update(onGround=None, pendingTd=[], tdCount=0, gFor=None)
+                    in_menu = True
+                    next_tick += 1.0
+                    time.sleep(max(0.0, next_tick - time.monotonic()))
+                    continue
+                if in_menu:
+                    replay_guard = ReplayGuard()         # the new spawn point is not a replay jump
+                    in_menu = False
                 on_ground = flag(d[BASE["onGround"]])
                 vs = d[BASE["vs"]]
-                note_ground(on_ground, vs, d[BASE["gearAgl"]], d[BASE["g"]])
+                note_ground(on_ground, vs, d[BASE["gearAgl"]], d[BASE["g"]], d[BASE["gs"]])
                 traffic_ctx["onGround"] = on_ground
                 traffic_ctx["lat"], traffic_ctx["lon"] = d[BASE["lat"]], d[BASE["lon"]]
                 if on_ground is False:
@@ -435,7 +485,7 @@ def main():
                        and time.monotonic() + FAST_DT < next_tick):
                     fd = sv.fetch(fast_keys)
                     gear = fd[BASE["gearAgl"]]
-                    note_ground(flag(fd[BASE["onGround"]]), fd[BASE["vs"]], gear, fd[BASE["g"]])
+                    note_ground(flag(fd[BASE["onGround"]]), fd[BASE["vs"]], gear, fd[BASE["g"]], fd[BASE["gs"]])
                     time.sleep(FAST_DT)
                 time.sleep(max(0.0, next_tick - time.monotonic()))
     except KeyboardInterrupt:

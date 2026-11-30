@@ -23,6 +23,8 @@ import json
 import math
 import re
 
+from sim_ready import placeholder, MIN_TAKEOFF_GS_KT
+
 CRUISE_BAND_FT = 1500       # cruise fuel flow: level samples within this of the highest level
 LEVEL_VS_FPM = 300
 TOUCH_AND_GO_MS = 10 * 60 * 1000
@@ -83,7 +85,7 @@ class FlightSummary:
 
     def add(self, rec):
         t, lat, lon = rec.get("t"), rec.get("lat"), rec.get("lon")
-        if t is None or lat is None or lon is None or (abs(lat) < 1e-4 and abs(lon) < 1e-4):
+        if t is None or placeholder(lat, lon):
             return                                  # sim still loading: no real position
         if rec.get("replay"):
             return                                  # the sim's replay (see replay.py), not flying
@@ -91,8 +93,8 @@ class FlightSummary:
         engines = rec.get("engines")
         prev = self._on_ground
 
-        # take-off
-        if prev is True and on_ground is False:
+        # take-off (a slow "lift-off" is the aircraft settling after a spawn or slew)
+        if prev is True and on_ground is False and gs >= MIN_TAKEOFF_GS_KT:
             if self.times["on"] is not None:
                 if t - self.times["on"] <= TOUCH_AND_GO_MS and not self._stopped_after_on:
                     self._climb_check = True        # a bounce, or a touch-and-go once it climbs away
