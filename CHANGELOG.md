@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.18 — 2026-11-30
+
+- **The board now ignores the sim's loading too, even from an OFP Tower that hasn't been restarted with 1.17.17.** Before, a flight could read "landed" at the gate before it began, with a 0 fpm landing and 1 bounce, and the map could draw a line from the equator.
+  - Positions at the sim's loading spots (0°N at 0°, 90° or 180°) are ignored: not on the map, its trail or OFP Tower's backlog. Before, only 0°N 0°E was.
+  - Before take-off, leaving the ground below 40 kt isn't a take-off, so the aircraft settling at the gate is no longer a flight that took off and landed.
+  - A landing in OFP Tower's summary stamped before off-blocks is dropped, along with its rate and bounces.
 ## 1.17.17 — 2026-11-30
 
 - **Fixed (OFP Tower): started while MSFS was still loading, it recorded a fake take-off and a 0 fpm "landing" at the gate.** The board then showed "landed" minutes after the sim started and missed the real landing. Seen on Frankfurt → Dublin: MSFS 2024 reports a placeholder spot at 0°N 90°E while it loads (OFP Tower only knew 0°N 0°E), then the aircraft appears at the gate and settles onto the ground.

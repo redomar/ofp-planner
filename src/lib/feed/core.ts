@@ -59,11 +59,16 @@ export interface FeedSample {
 }
 
 /**
- * A real position: in range, and not 0,0 ("null island"), which the sim reports while loading and
- * the FMS gives an entry it hasn't resolved yet (the origin before a runway, a typed ident).
+ * A real position: in range, and not a spot the sim parks the aircraft at while loading or in the
+ * menu: 0°N at 0°, 90°E/W or 180° (MSFS 2020 uses 0,0 "null island", MSFS 2024 0°N 90°E). 0,0 is also
+ * what the FMS gives an entry it hasn't resolved yet (the origin before a runway, a typed ident).
+ * 1.17.18: the same spots and tolerance (about 110 m) as OFP Tower's sim_ready.placeholder.
  */
 export function realPos(lat: number, lon: number): boolean {
-  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(Math.abs(lat) < 1e-4 && Math.abs(lon) < 1e-4);
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return false;
+  if (Math.abs(lat) >= 1e-3) return true;
+  const a = Math.abs(lon);
+  return ![0, 90, 180].some((x) => Math.abs(a - x) < 1e-3);
 }
 
 /** [deg, kt] from a two-number array, else null. */
@@ -661,7 +666,10 @@ const ARRIVED_NM = 5;
 
 export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}): FlightState {
   const st: FlightState = { ...prev, stamps: { ...prev.stamps }, last: s };
-  const ground = grounded(s, ctx);
+  // 1.17.18: before take-off, leaving the ground below take-off speed isn't flying: the aircraft
+  // settling after it appears at the gate (MSFS loading) flickers off the ground at 0 kt, and that
+  // made a take-off, then a landing at the gate
+  const ground = grounded(s, ctx) || (!prev.airborne && prev.last != null && s.gs < RULE.takeoffGs);
   const enginesKnown = s.engines != null && s.engines.length > 0;
   const enginesOff = enginesKnown && s.engines!.every((e) => !e);
   const moving = s.gs >= RULE.moving;
@@ -957,6 +965,9 @@ export function toSummary(m: Record<string, unknown>, now: number): FlightSummar
   const off = stamp(tm.off, now);
   const on = stamp(tm.on, now);
   const inn = stamp(tm.in, now);
+  // 1.17.18: a landing before off-blocks or take-off is the aircraft settling at the gate after the sim
+  // loaded (an OFP Tower before 1.17.17): no landing, and none of its figures
+  const onOk = on != null && (off == null || on > off) && (out == null || on > out);
   return {
     origin: icao(fl.origin),
     destination: icao(fl.destination),
@@ -966,14 +977,14 @@ export function toSummary(m: Record<string, unknown>, now: number): FlightSummar
     aircraft: txt(fl.aircraft, 24),
     out,
     off: off != null && (out == null || off >= out) ? off : null,
-    on: on != null && (off == null || on > off) ? on : null,
-    in: inn != null && (on == null || inn >= on) ? inn : null,
+    on: onOk ? on : null,
+    in: inn != null && (!onOk || inn >= on!) ? inn : null,
     depRunway: rwy(rw.departure),
     arrRunway: rwy(rw.arrival),
-    fpm: within(ld.fpm, -5000, 500),
-    tdSim: within(ld.tdSim, -5000, 500),
-    peakG: within(ld.peakG, 0, 6),
-    bounces: within(ld.bounces, 0, 20),
+    fpm: onOk || on == null ? within(ld.fpm, -5000, 500) : null,
+    tdSim: onOk || on == null ? within(ld.tdSim, -5000, 500) : null,
+    peakG: onOk || on == null ? within(ld.peakG, 0, 6) : null,
+    bounces: onOk || on == null ? within(ld.bounces, 0, 20) : null,
     maxAltFt: within(m.maxAltFt, -1500, 60_000),
     maxGsKt: within(m.maxGsKt, 0, 800),
     distanceNm: within(m.distanceNm, 0, 12_000),
