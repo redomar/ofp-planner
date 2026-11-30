@@ -1205,6 +1205,53 @@ async function run() {
       : fail(`gate feed: online ${online.st} ${online.errors.join(" ")}`);
   });
 
+  await section("sim loading", async () => {
+    // 1.17.18: OFP Tower started while MSFS loads (2026-11-30, EDDF → EIDW): the sim's loading spot
+    // (0°N 90°E in MSFS 2024), the aircraft appearing at the gate and settling (off the ground and back
+    // at 0 kt, with touchdowns) made a take-off and a landing at the gate before the flight began
+    const core = await import(join(process.cwd(), "src/lib/feed/core.ts"));
+    const spots = [[-0.0, 90.000323], [0, 0], [0.0004, -90], [0, 180], [0, -180]];
+    const real = [[50.047, 8.571], [0, 9.5], [0.01, 90]];
+    spots.every(([a, b]) => !core.realPos(a, b)) && real.every(([a, b]) => core.realPos(a, b))
+      ? pass("sim loading: the sim's loading spots (0°N at 0, 90°E/W, 180) aren't positions, real ones near them are")
+      : fail(`sim loading: realPos ${JSON.stringify(spots.map(([a, b]) => core.realPos(a, b)))} ${JSON.stringify(real.map(([a, b]) => core.realPos(a, b)))}`);
+    const T0 = 1_800_000_000_000;
+    const s = (i, kw = {}) => ({ lat: 50.047, lon: 8.571, alt: 352, gs: 0, vs: 0, onGround: true, engines: [false, false], fobKg: 8400, ...kw, _t: T0 + i * 1000 });
+    const spot = { lat: -0.0, lon: 90.000323 };
+    const raw = [s(0, spot), s(1, { ...spot, onGround: false }), s(2, { ...spot, onGround: false }),
+      s(3, { touchdowns: [{ n: 1, landingRate: 0 }], landingRate: 0 }), s(4, { onGround: false }), s(5, { touchdowns: [{ n: 2, landingRate: 0 }], landingRate: 0 })];
+    for (let i = 6; i < 200; i++) raw.push(s(i));
+    for (let i = 0; i < 60; i++) raw.push(s(200 + i, { gs: 10, lat: 50.047 - i * 0.0001, engines: [true, true] }));
+    raw.push(s(260, { gs: 150, lat: 50.04, engines: [true, true] }));
+    for (let i = 0; i < 300; i++) raw.push(s(261 + i, { gs: 300, lat: 50.04 + i * 0.001, alt: 10000, onGround: false, vs: 1500, engines: [true, true] }));
+    raw.push(s(561, { gs: 130, lat: 50.34, engines: [true, true], touchdowns: [{ n: 1, landingRate: -150 }], landingRate: -150 }));
+    for (let i = 0; i < 150; i++) raw.push(s(562 + i, { gs: Math.max(0, 100 - i), lat: 50.34 + i * 0.0002, engines: [true, true] }));
+    let st = core.startState();
+    let kept = 0;
+    let firstOn = null;
+    for (const r of raw) {
+      const x = core.toSample(r, r._t);
+      if (!x) continue;
+      kept++;
+      st = core.step(st, x, {});
+      firstOn ??= st.stamps.on;
+    }
+    const k = st.stamps;
+    kept === raw.length - 3 && k.out === T0 + 200_000 && k.off === T0 + 261_000 && firstOn === T0 + 561_000 && k.landingRate === -150 && !k.bounces
+      ? pass("sim loading: the loading spot and the settle at the gate aren't a flight; out, off, on and the landing (-150 fpm, no bounce) are the real ones")
+      : fail(`sim loading: kept ${kept}/${raw.length} first on ${firstOn} stamps ${JSON.stringify(k)}`);
+    // an OFP Tower before 1.17.17: its summary has the settle as the landing, before off-blocks
+    const sum = core.toSummary({ type: "summary", times: { out: T0 + 200_000, on: T0 + 5000 }, landing: { fpm: 0, bounces: 1 } }, T0 + 210_000);
+    const good = core.toSummary({ type: "summary", times: { out: T0 + 200_000, off: T0 + 261_000, on: T0 + 561_000 }, landing: { fpm: -150, bounces: 0 } }, T0 + 600_000);
+    const air = core.toSummary({ type: "summary", times: { on: T0 + 561_000 }, landing: { fpm: -150 } }, T0 + 600_000);
+    sum?.on == null && sum?.fpm == null && sum?.bounces == null && good?.on === T0 + 561_000 && good?.fpm === -150 && air?.on === T0 + 561_000 && air?.fpm === -150
+      ? pass("sim loading: OFP Tower's landing before off-blocks is dropped with its figures; a real one, or one joined in the air, stays")
+      : fail(`sim loading: summary ${JSON.stringify([sum?.on, sum?.fpm, sum?.bounces, good?.on, good?.fpm, air?.on, air?.fpm])}`);
+    const zs = (ms) => (ms % 86_400_000) / 1000;
+    const tr = core.toTrack({ type: "track", points: [[zs(T0), -0.0, 90.000323, 228], [zs(T0 + 3000), 50.047, 8.571, 352]] }, T0 + 10_000);
+    tr.length === 1 && tr[0].lat === 50.047 ? pass("sim loading: OFP Tower's backlog leaves the loading spot off the trail") : fail(`sim loading: track ${JSON.stringify(tr)}`);
+  });
+
   /* ---------- 1.9 B: the gate screen's views, driven by the recorded flight ---------- */
   await section("gate views", async () => {
     // the flight is the owner's recorded KCLT → KJFK (Fenix A321, HB-IOO); there is no OFP for it,
