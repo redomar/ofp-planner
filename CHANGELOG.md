@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.19 — 2026-12-01
+
+- **A skip after touchdown is no longer a bounce.** On BAW393 at Heathrow (29 Nov) the wheels came up a few inches for under 2 s after a −267 fpm touchdown, and the board said "1 bounce". Now a contact after the landing counts as a bounce only if the wheels were at least 2 ft off the ground for at least 1 s in between. A smaller one is a skip: the landing reads "−267 fpm · skipped", and the ending card says "G · skipped". A real bounce still says "1 bounce".
+  - OFP Tower measures it from the wheels' height, which it reads 10 times a second near the ground, and sends skips apart from bounces. Restart OFP Tower to get it; until then the board counts skips as bounces, as before.
 ## 1.17.18 — 2026-11-30
 
 - **The board now ignores the sim's loading too, even from an OFP Tower that hasn't been restarted with 1.17.17.** Before, a flight could read "landed" at the gate before it began, with a 0 fpm landing and 1 bounce, and the map could draw a line from the equator.

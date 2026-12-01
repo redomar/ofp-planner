@@ -1059,6 +1059,20 @@ async function run() {
         end.on === seq[2].t && end.landingRate === -776 && end.bounces === 1 && core.landingText(end) === "-776 fpm · 1 bounce"
           ? pass("gate feed: the landing is the first contact (-776 fpm), the second contact a bounce")
           : fail(`gate feed: landing ${JSON.stringify(end)}`);
+        // 1.17.19: a skip isn't a bounce (BAW393 at EGLL 27R: -267 fpm, the wheels up a few inches for
+        // under 2 s, then -19). OFP Tower sends it as "skips", and the screens say "skipped"
+        const lhr = { lat: 51.4775, lon: -0.4614, elev: 83 };
+        const hop = (i, r) => core.toSample({ lat: 51.4775, lon: -0.50 + i * 0.0006, alt: 90, gs: 135, hdg: 270, vs: -200, onGround: true, engines: [true, true], seatbelts: true, ...r }, 1e12 + i * 1000);
+        const skipSeq = [hop(0, { alt: 300, vs: -700, onGround: false }), hop(1, { touchdowns: [{ n: 1, bounce: false, landingRate: -267 }], landingRate: -267 }), hop(2, { onGround: false, vs: -19 }), hop(3, { skips: 1 }), hop(4, { gs: 100 })];
+        const sk = core.detectAll(skipSeq, { to: lhr }).at(-1).stamps;
+        const bothSeq = [...skipSeq.slice(0, 4), hop(4, { touchdowns: [{ n: 2, bounce: true, landingRate: -90 }], landingRate: -90 })];
+        const both = core.detectAll(bothSeq, { to: lhr }).at(-1).stamps;
+        const sumSk = core.toSummary({ type: "summary", times: { off: 1e12 - 3_600_000, on: 1e12 + 1000 }, landing: { fpm: -267, bounces: 0, skips: 1 } }, 1e12 + 60_000);
+        sk.landingRate === -267 && !sk.bounces && sk.skips === 1 && core.landingText(sk) === "-267 fpm · skipped" &&
+        both.bounces === 1 && core.landingText(both) === "-267 fpm · 1 bounce" && sumSk?.skips === 1 && sumSk?.bounces === 0 &&
+        core.afterContact(0, 1) === " · skipped" && core.afterContact(2, 1) === " · 2 bounces" && core.afterContact(null, null) === ""
+          ? pass("gate feed: a skip after touchdown isn't a bounce: \"-267 fpm · skipped\"; a real bounce still says \"1 bounce\"")
+          : fail(`gate feed: skip ${JSON.stringify(sk)} ${core.landingText(sk)} both ${core.landingText(both)} summary ${JSON.stringify(sumSk && [sumSk.bounces, sumSk.skips])}`);
         const desc = (belts) => core.viewStage({ ...core.startState(), phase: "descent", stage: "flying", airborne: true, cruised: true, last: at(0, { alt: 8000, vs: -1500, seatbelts: belts }) });
         desc(true) === "approaching" && desc(false) === "cruise" && desc(null) === "approaching"
           ? pass("gate feed: approaching below FL100 on the way down only with the seatbelt sign on (unknown counts as on)")
@@ -1775,7 +1789,7 @@ async function run() {
         if (!tower) return ws.close();
         ws.send(JSON.stringify({ type: "hello", app: "OFP Tower" }));
         ws.send(JSON.stringify({ type: "track", points: [0, 0.25, 0.5, 0.75, 1].map((k) => [zs(on - (1 - k) * 100 * 60000), 35.214 + (40.64 - 35.214) * k, -80.943 + (-73.779 + 80.943) * k, Math.round(Math.sin(k * Math.PI) * 39000)]) }));
-        ws.send(JSON.stringify({ type: "summary", v: 1, flight: { origin: "KCLT", destination: "KJFK" }, times: { out: on - 112 * 60000, off: on - 100 * 60000, on, in: on + 6 * 60000 }, runways: { departure: "36C", arrival: "22L" }, landing: { fpm: -142, peakG: 1.18, bounces: 0 }, maxAltFt: 39000, maxGsKt: 512, distanceNm: 488, fuel: { tripKg: 4410, cruiseFfKgH: 2510 }, complete: true }));
+        ws.send(JSON.stringify({ type: "summary", v: 1, flight: { origin: "KCLT", destination: "KJFK" }, times: { out: on - 112 * 60000, off: on - 100 * 60000, on, in: on + 6 * 60000 }, runways: { departure: "36C", arrival: "22L" }, landing: { fpm: -142, peakG: 1.18, bounces: 0, skips: 1 }, maxAltFt: 39000, maxGsKt: 512, distanceNm: 488, fuel: { tripKg: 4410, cruiseFfKgH: 2510 }, complete: true }));
         ws.send(JSON.stringify({ type: "sample", lat: 40.64, lon: -73.779, alt: 13, gs: 0, hdg: 220, vs: 0, onGround: true, engines: [false, false], zulu: zs(Date.now()) }));
       });
       const page = await ctx.newPage();
@@ -1801,7 +1815,7 @@ async function run() {
       await page.waitForTimeout(2500);
       const again = (await page.locator(".gv-end2-side").innerText().catch(() => "")).replace(/\s+/g, " ");
       /BLOCK 1h 58m/i.test(stats) && /-142 fpm/.test(pax) && /FL390/.test(stats) && /488 nm/.test(stats) && /4,410 kg/.test(stats) && /36C out/.test(pax) && /RUNWAY 22L/i.test(pax) &&
-      /Smooth/i.test(pax) && /See you next week/.test(bye) && clear === "rgba(0, 0, 0, 0)" && !tiny && fits && kept && /-142/.test(again) && /488 nm/.test(again) &&
+      /Smooth/i.test(pax) && /G · skipped/i.test(pax) && /See you next week/.test(bye) && clear === "rgba(0, 0, 0, 0)" && !tiny && fits && kept && /-142/.test(again) && /488 nm/.test(again) &&
       /NEXT STREAM/i.test(stub) && /Norwegian/.test(stub) && /CPH → TOS/.test(stub) && /Northern lights/.test(stub) && conn === 1
         ? pass(`gate views: ending screen (C2) with OFP Tower's numbers on the ticket and the landing (${stats.slice(0, 80)}…), the next stream on its stub, the connections under the game, kept after OFP Tower closed`)
         : fail(`gate views: ending ${JSON.stringify({ stats, pax, stub, conn, bye, clear, tiny, fits, kept: !!kept, again })}`);

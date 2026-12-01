@@ -10,7 +10,7 @@ import { goTarget } from "@/lib/board/countdown";
 import { ENDING_KEY, endStats, landingFeel, readEnding, routeKey, type EndingRecord } from "@/lib/board/ending";
 import { BACKS, layers, layersTo, lookFrom, SHOWS_VS, shownBacks, stepAt, turnsFrom, turnsOf, turnsTo, VIEW_INFO, type Layers, type Look, type LookBack, type ShownView, type Turns } from "@/lib/board/looks";
 import { aircraftStatus, deckPage, deckRows, fmsFigures, mcduPage, mcduRuns, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
-import { bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
+import { afterContact, bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
 import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
 import { baseLayers, mapRadius } from "../RouteMap";
@@ -1880,7 +1880,7 @@ function EndingView(p: ViewProps & { look?: Look }) {
           </div>
           <div>
             <b className="mono">{x.peakG != null ? x.peakG.toFixed(2) : "—"}</b>
-            <small>G{x.bounces ? ` · ${x.bounces} bounce${x.bounces > 1 ? "s" : ""}` : ""}</small>
+            <small>G{afterContact(x.bounces, x.skips)}</small>
           </div>
           <div>
             <b className="mono">{x.arrRunway ?? "—"}</b>

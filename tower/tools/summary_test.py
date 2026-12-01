@@ -52,7 +52,7 @@ check("flight", d["flight"] == {"origin": "LHBP", "destination": "LIMC", "flight
                                 "callsign": None, "reg": "G-ABCD", "aircraft": "A320"}, d["flight"])
 check("times", d["times"] == {"out": T0 + 2000, "off": T0 + 4000, "on": T0 + 200000, "in": T0 + 300000}, d["times"])
 check("runways", d["runways"] == {"departure": "13L", "arrival": "35L"}, d["runways"])
-check("landing", d["landing"] == {"fpm": -600, "tdSim": -511, "peakG": 1.59, "bounces": 1}, d["landing"])
+check("landing", d["landing"] == {"fpm": -600, "tdSim": -511, "peakG": 1.59, "bounces": 1, "skips": 0}, d["landing"])
 check("max alt/gs", d["maxAltFt"] == 34000 and d["maxGsKt"] == 440, (d["maxAltFt"], d["maxGsKt"]))
 check("distance", d["distanceNm"] == 12, d["distanceNm"])  # 196 s of 0.001 deg lat + the bounce second
 check("fuel", d["fuel"]["offKg"] == 7498 and d["fuel"]["onKg"] == 7400 and d["fuel"]["tripKg"] == 98

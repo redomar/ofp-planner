@@ -54,6 +54,8 @@ export interface FeedSample {
   g?: number | null;
   /** Each wheel contact OFP Tower saw since this reading's last (n = 1 the landing, 2+ bounces; resets above 200 ft). */
   touchdowns?: { n: number; bounce: boolean; landingRate: number | null }[] | null;
+  /** 1.17.19: contacts after the landing too small to be bounces (OFP Tower: under 2 ft or 1 s off the ground). */
+  skips?: number | null;
   /** The peak G of the landing (contact n), sent a couple of seconds after it. */
   tdPeakG?: { n: number; peakG: number } | null;
 }
@@ -144,6 +146,10 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
           return n != null && n >= 1 ? [{ n, bounce: x.bounce === true || n > 1, landingRate: num(x.landingRate) }] : [];
         })
       : null,
+    skips: (() => {
+      const n = num(r.skips);
+      return n != null && n >= 1 && n <= 20 ? Math.round(n) : null;
+    })(),
     tdPeakG: (() => {
       const p = r.tdPeakG as Record<string, unknown> | undefined;
       const n = p ? num(p.n) : null;
@@ -469,6 +475,8 @@ export interface Stamps {
   tdSim: number | null;
   /** Contacts after the landing within RULE.bounceFor (a bounce or two); null before the landing. */
   bounces?: number | null;
+  /** 1.17.19: skips after the landing, too small to be bounces (OFP Tower); null before the landing. */
+  skips?: number | null;
   /** The landing's peak G (OFP Tower). */
   peakG?: number | null;
 }
@@ -526,11 +534,16 @@ export function vsText(vs: number | null): { dir: "up" | "down" | "level"; text:
   return vs > 0 ? { dir: "up", text: `↑ ${n}` } : { dir: "down", text: `↓ ${n}` };
 }
 
-/** "-776 fpm · 1 bounce": the landing as the screens show it; null before one. */
+/** "-776 fpm · 1 bounce", "-267 fpm · skipped": the landing as the screens show it; null before one. */
 export function landingText(st: Stamps): string | null {
   if (st.landingRate == null) return null;
-  const b = st.bounces ?? 0;
-  return `${Math.round(st.landingRate)} fpm${b ? ` · ${b} bounce${b > 1 ? "s" : ""}` : ""}`;
+  return `${Math.round(st.landingRate)} fpm${afterContact(st.bounces, st.skips)}`;
+}
+
+/** " · 2 bounces", " · skipped" (a skip too small to be a bounce, said only without one), else "". */
+export function afterContact(bounces: number | null | undefined, skips: number | null | undefined): string {
+  if (bounces) return ` · ${bounces} bounce${bounces > 1 ? "s" : ""}`;
+  return skips ? " · skipped" : "";
 }
 
 export const EMPTY_STAMPS: Stamps = { out: null, off: null, on: null, in: null, landingRate: null, tdSim: null };
@@ -697,6 +710,8 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
       st.stamps.bounces = s.touchdowns?.length ? Math.max(st.stamps.bounces ?? 0, ...s.touchdowns.map((x) => x.n - 1)) : (st.stamps.bounces ?? 0) + 1;
     }
   }
+  // skips: OFP Tower's contacts too small to be bounces, on a line of their own after the landing
+  if (s.skips && st.stamps.on != null && s.t - st.stamps.on <= RULE.bounceFor) st.stamps.skips = (st.stamps.skips ?? 0) + s.skips;
   if (s.tdPeakG && st.stamps.on != null && s.tdPeakG.n === 1) st.stamps.peakG = s.tdPeakG.peakG;
 
   if (!ground) {
@@ -921,6 +936,8 @@ export interface FlightSummary {
   tdSim: number | null;
   peakG: number | null;
   bounces: number | null;
+  /** 1.17.19: skips after the landing too small to be bounces. */
+  skips: number | null;
   maxAltFt: number | null;
   maxGsKt: number | null;
   /** Along the track flown (nm). */
@@ -985,6 +1002,7 @@ export function toSummary(m: Record<string, unknown>, now: number): FlightSummar
     tdSim: onOk || on == null ? within(ld.tdSim, -5000, 500) : null,
     peakG: onOk || on == null ? within(ld.peakG, 0, 6) : null,
     bounces: onOk || on == null ? within(ld.bounces, 0, 20) : null,
+    skips: onOk || on == null ? within(ld.skips, 0, 20) : null,
     maxAltFt: within(m.maxAltFt, -1500, 60_000),
     maxGsKt: within(m.maxGsKt, 0, 800),
     distanceNm: within(m.distanceNm, 0, 12_000),
