@@ -64,6 +64,11 @@ BASE = {
     "g": ("G FORCE", "gforce"),
 }
 TD_G_WINDOW = 2.0        # seconds after each touchdown to look for the peak G
+# A contact after the landing is a bounce only if the wheels left the ground properly in between:
+# at least BOUNCE_MIN_FT up (gear height) for at least BOUNCE_MIN_S. Less is a skip (the strut
+# rebounding a few inches, BAW393 at EGLL 29 Nov 2026): counted as "skips", not a bounce.
+BOUNCE_MIN_FT = 2.0
+BOUNCE_MIN_S = 1.0
 
 LB_TO_KG = 0.45359237
 # Fields a profile may override, with their standard source (None = no standard var)
@@ -319,8 +324,11 @@ def main():
 
     # pendingTd: touchdowns not yet written (a short bounce can put two between 1 Hz lines).
     # tdCount numbers the contacts of one landing: 1 = the landing, 2+ = bounces.
+    # liftAt/liftMax: when the wheels left the ground after a contact, and how high they got since.
+    # pendingSkips: contacts after the landing too small to be a bounce, not yet written.
     state = {"onGround": None, "lastAirVs": None, "pendingTd": [], "tdCount": 0,
-             "gUntil": 0.0, "gMax": None, "gFor": None}
+             "gUntil": 0.0, "gMax": None, "gFor": None,
+             "liftAt": None, "liftMax": 0.0, "pendingSkips": 0}
 
     def note_ground(on_ground, vs, gear=None, g=None, gs=None):
         """Track on-ground transitions; remember vs while airborne; peak G after contact."""
@@ -330,7 +338,17 @@ def main():
         if on_ground is False and gear is not None and gear >= FAST_BELOW_FT:
             state["tdCount"] = 0                 # clear of the ground: the next contact is a new landing
         settling = gs is not None and gs < MIN_TOUCHDOWN_GS_KT   # spawn/slew settling, not a landing
-        if prev is False and on_ground is True and not settling:
+        now = time.monotonic()
+        if prev is True and on_ground is False and state["tdCount"]:
+            state["liftAt"], state["liftMax"] = now, 0.0     # off the ground after a contact
+        if on_ground is False and state["liftAt"] is not None and gear is not None:
+            state["liftMax"] = max(state["liftMax"], gear)
+        if prev is False and on_ground is True and not settling and state["tdCount"] and state["liftAt"] is not None \
+                and not (now - state["liftAt"] >= BOUNCE_MIN_S and state["liftMax"] >= BOUNCE_MIN_FT):
+            state["pendingSkips"] += 1               # a skip: too low or too short to be a bounce
+            state["liftAt"] = None
+        elif prev is False and on_ground is True and not settling:
+            state["liftAt"] = None
             state["tdCount"] += 1
             n = state["tdCount"]
             state["pendingTd"].append({"n": n, "bounce": n > 1, "landingRate": num(state["lastAirVs"], 0)})
@@ -389,6 +407,7 @@ def main():
                     tds = sv.fetch([td_key])[td_key]      # the sim latches the LAST contact only
                     tds_list[-1]["tdSim"] = -abs(num(tds, 0)) if tds is not None else None
                 td = tds_list[0] if tds_list else None
+                skips, state["pendingSkips"] = state["pendingSkips"], 0
                 td_g = None
                 if state["gFor"] is not None and time.monotonic() > state["gUntil"]:
                     td_g = {"n": state["gFor"], "peakG": num(state["gMax"], 2)}
@@ -442,6 +461,8 @@ def main():
                 rec["tdSim"] = td.get("tdSim") if td else None
                 if tds_list:
                     rec["touchdowns"] = tds_list
+                if skips:
+                    rec["skips"] = skips                  # contacts too small to be bounces, on this line
                 if td_g:
                     rec["tdPeakG"] = td_g                 # written ~2 s after the first contact
                 rec["g"] = num(d[BASE["g"]], 2)

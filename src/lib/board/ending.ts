@@ -18,7 +18,7 @@ export interface EndingRecord {
   /** When it was kept (ms). */
   at: number;
   summary: FlightSummary | null;
-  stamps: { out: number | null; off: number | null; on: number | null; in: number | null; landingRate: number | null; tdSim: number | null; bounces: number | null; peakG: number | null } | null;
+  stamps: { out: number | null; off: number | null; on: number | null; in: number | null; landingRate: number | null; tdSim: number | null; bounces: number | null; skips?: number | null; peakG: number | null } | null;
   /** The line flown, [lon, lat]. */
   trail: [number, number][];
 }
@@ -34,7 +34,7 @@ export function endingRecord(f: GateFlight, live: FlightState | null, summary: F
     route: routeKey(f),
     at: now,
     summary,
-    stamps: st ? { out: st.out, off: st.off, on: st.on, in: st.in, landingRate: st.landingRate, tdSim: st.tdSim, bounces: st.bounces ?? null, peakG: st.peakG ?? null } : null,
+    stamps: st ? { out: st.out, off: st.off, on: st.on, in: st.in, landingRate: st.landingRate, tdSim: st.tdSim, bounces: st.bounces ?? null, skips: st.skips ?? null, peakG: st.peakG ?? null } : null,
     trail: trail.slice(-4000),
   };
 }
@@ -63,6 +63,7 @@ export interface EndStats {
   fpm: number | null;
   peakG: number | null;
   bounces: number | null;
+  skips: number | null;
   maxAltFt: number | null;
   maxGsKt: number | null;
   distanceNm: number | null;
@@ -98,6 +99,7 @@ export function endStats(f: GateFlight, live: FlightState | null, summary: Fligh
     fpm: pick(sum?.fpm, st?.landingRate),
     peakG: pick(sum?.peakG, st?.peakG),
     bounces: pick(sum?.bounces, st?.bounces),
+    skips: pick(sum?.skips, st?.skips),
     maxAltFt: sum?.maxAltFt ?? null,
     maxGsKt: sum?.maxGsKt ?? null,
     distanceNm: sum?.distanceNm ?? null,

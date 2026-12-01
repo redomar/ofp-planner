@@ -5,7 +5,7 @@ Message (sent on connect and whenever it changes; every field may be null):
  "flight":{"origin","destination","flightNumber","callsign","reg","aircraft"},
  "times":{"out","off","on","in"},                 # UTC epoch ms
  "runways":{"departure","arrival"},               # plan runway at take-off / at touchdown
- "landing":{"fpm","tdSim","peakG","bounces"},
+ "landing":{"fpm","tdSim","peakG","bounces","skips"},
  "maxAltFt","maxGsKt","distanceNm",               # distance flown take-off -> touchdown
  "fuel":{"outKg","offKg","onKg","inKg","tripKg","cruiseFfKgH"},
  "complete"}                                      # true from on-blocks (engines off at the stand)
@@ -55,7 +55,7 @@ class FlightSummary:
     def reset(self):
         self.times = {"out": None, "off": None, "on": None, "in": None}
         self.runways = {"departure": None, "arrival": None}
-        self.landing = {"fpm": None, "tdSim": None, "peakG": None, "bounces": None}
+        self.landing = {"fpm": None, "tdSim": None, "peakG": None, "bounces": None, "skips": None}
         self.fuel = {"outKg": None, "offKg": None, "onKg": None, "inKg": None}
         self.max_alt = self.max_gs = None
         self.distance = 0.0
@@ -120,11 +120,14 @@ class FlightSummary:
                 self.times["on"], self.fuel["onKg"] = t, fob
                 self.runways["arrival"] = self._plan_arr_rwy
                 self.landing = {"fpm": td.get("landingRate"), "tdSim": td.get("tdSim"),
-                                "peakG": None, "bounces": 0}
+                                "peakG": None, "bounces": 0, "skips": 0}
                 self.times["in"] = self.fuel["inKg"] = None
                 self._stopped_after_on = False
             elif self.times["on"] is not None:
                 self.landing["bounces"] = (self.landing["bounces"] or 0) + 1
+        # skips: contacts after the landing too small to be bounces (see recorder.BOUNCE_MIN_FT)
+        if rec.get("skips") and self.times["on"] is not None:
+            self.landing["skips"] = (self.landing.get("skips") or 0) + int(rec["skips"])
         pg = rec.get("tdPeakG")
         if pg and pg.get("n") == 1 and self.times["on"] is not None and self.landing["peakG"] is None:
             self.landing["peakG"] = pg.get("peakG")
@@ -134,7 +137,7 @@ class FlightSummary:
             self._climb_check = False               # touch-and-go: back to flying the same flight
             self.times["on"] = self.fuel["onKg"] = None
             self.runways["arrival"] = None
-            self.landing = {"fpm": None, "tdSim": None, "peakG": None, "bounces": None}
+            self.landing = {"fpm": None, "tdSim": None, "peakG": None, "bounces": None, "skips": None}
         if on_ground is False and self.times["off"] is not None:
             alt =rec.get("pressAlt") if rec.get("pressAlt") is not None else rec.get("alt")
             if alt is not None:

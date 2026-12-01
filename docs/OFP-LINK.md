@@ -104,6 +104,8 @@ Owner's decision: keep both.
 
 The fast-polling path is built in the recorder prototype but **not yet tried on a real landing**: compare it with Volanta and TechLog on the next flight. A bounce gives one touchdown reading per contact; the page keeps the first.
 
+Owner's decision (1.17.19): a contact after the landing is a **bounce** only if the wheels were at least 2 ft off the ground (`PLANE ALT ABOVE GROUND MINUS CG`) for at least 1 s in between. Anything less is a **skip**: no touchdown entry, `"skips": n` on the sample line instead, and the screens say "skipped" when there's no bounce.
+
 ## The FMS plan (Fenix)
 
 `{"type":"plan","source":…,"origin","destination","alternate","flightNumber","cruiseLevel","phase","legs":[…],"runways":[…]}`, sent when it changes. The site reads it in `toPlan` (`src/lib/feed/core.ts`).
@@ -122,7 +124,7 @@ On connect OFP Tower sends, in this order: `hello`, `plan`, `track`, `summary`, 
   - `flight`: `origin`, `destination`, `flightNumber` (the MCDU's FLT NBR), `callsign`, `reg` (ATC ID), `aircraft`;
   - `times`: `out`, `off`, `on`, `in` (UTC epoch ms);
   - `runways`: `departure`, `arrival` (the ones used: arrival is the plan's destination runway at touchdown);
-  - `landing`: `fpm`, `tdSim`, `peakG`, `bounces`;
+  - `landing`: `fpm`, `tdSim`, `peakG`, `bounces`, `skips`;
   - `maxAltFt`, `maxGsKt`, `distanceNm` (airborne track, take-off to touchdown);
   - `fuel`: `outKg`, `offKg`, `onKg`, `inKg`, `tripKg` (off − on), `cruiseFfKgH`;
   - `complete`: true from on-blocks.
