@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.20.1**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.20.2**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -58,7 +58,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.20.1
 | 1.19.0 | Look option `td` (strip only; `Look.td`, StreamStudio checkbox): T/D tile from `PMDG:todNm` else `descentAhead`, the fix it follows from `routeAhead(…, 60)`; replaces the level V/S tile. Released with typecheck + build + one render only (owner asked for no long test) | |
 | 1.19.1 | `liveFacts(…, probe)`: toGo = `PMDG:destNm` when airborne; descent/approach calc at max(150, (min(gs, 450) + 150) / 2) kt (`FINAL_KT`). The Y-shaped water SE of DAC is the Meghna estuary in Natural Earth's coastline, not the even-odd fill (same with nonzero) | |
 | 1.20.0 | Tower `pmdg777_route.py` (from the PC, live there since 2026-12-08 21:01): 777 LEGS pages + its navdata → a `plan` (`source: "pmdg777-fmc"`), same shape as the Fenix one; `recorder.py` starts `start_route_thread` when linked and feeds `note_position`. Board unchanged. Test needs the PC's navdata | |
-| 1.20.1 | `fmsTd(s, phase, mcdu, probe)` (deck.ts): T/D from `PMDG:todNm`, else the Fenix PERF CRZ DIST (page < 20 min old, minus gs × age), else its (T/D) UTC (PERF CRZ / F-PLN); `TopOfDescent.fms` drops "est"; GateViews `td = fmsTd(…) || descentAhead(…)`. `LiveFacts.etaSrc` FMS/FMC/est in the Arrives/Landing tile labels and the eta line. Autobrake labels unchanged (777 numbered, A320 LO/MED/MAX, A350 ARMED until its knob L:var is found). Semver rule hooks in ~/.claude/hooks + .claude/settings.local.json (untracked) | this release |
+| 1.20.1 | `fmsTd(s, phase, mcdu, probe)` (deck.ts): T/D from `PMDG:todNm`, else the Fenix PERF CRZ DIST (page < 20 min old, minus gs × age), else its (T/D) UTC (PERF CRZ / F-PLN); `TopOfDescent.fms` drops "est"; GateViews `td = fmsTd(…) || descentAhead(…)`. `LiveFacts.etaSrc` FMS/FMC/est in the Arrives/Landing tile labels and the eta line. Autobrake labels unchanged (777 numbered, A320 LO/MED/MAX, A350 ARMED until its knob L:var is found). Semver rule hooks in ~/.claude/hooks + .claude/settings.local.json (untracked) | |
+| 1.20.2 | Tower `tower_log.py` (from the PC, live there 2026-12-08 22:30): `recorder.py` calls `tower_log.start()` when run as a program; stdout/stderr tee to `%TEMP%\\ofp-tower\\tower-<time>-<pid>.log`, CRASH / thread-died stamps, faulthandler, exit stamp, 30-day prune. For the two unexplained Tower stops (26 Nov, 5 Dec). `tools/tower_log_test.py` runs anywhere | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
