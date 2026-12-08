@@ -896,6 +896,21 @@ async function run() {
             ? pass("gate feed: the PMDG 777's figures from OFP Tower: A/P, A/T, LNAV, VNAV, flaps in degrees, gear, autobrake 1–4, spoilers armed, its lights; the Fenix L:vars at 0 aren't read; pop-ups say A/P and LNAV; the Flight deck's top of descent, levels and V-speeds from its FMC; its CDU pages kept by their Boeing titles, no Airbus figures read from them; the active waypoint from LEGS page 1 (DEMKI, 174 nm); the destination's ETA from PROGRESS page 1 (VGHS 1840Z)")
             : fail(`gate feed: 777 ${JSON.stringify({ pmdg: smp.pmdg, b, down: [down.flaps, down.gear, down.autobrake, down.speedbrake], ev, rows, gnd, kinds: [pg?.kind, pg2?.kind, pg3?.kind], act })}`);
         }
+        // 1.20.1: the flight computer's own top of descent (Fenix MCDU, 777 FMC), the board's estimate only without one
+        {
+          const t0 = Date.UTC(2026, 11, 8, 22, 40);
+          const sm = { t: t0, gs: 480 };
+          const fresh = dk.fmsTd(sm, "cruise", [dk.mcduPage(1, t0 - 60_000, crz)], null);
+          const old = dk.fmsTd(sm, "cruise", [dk.mcduPage(1, t0 - 30 * 60_000, crz)], null);
+          const fplOnly = dk.fmsTd(sm, "climb", [dk.mcduPage(1, t0 - 30 * 60_000, fpl)], null);
+          const desc = dk.fmsTd(sm, "descent", [dk.mcduPage(1, t0 - 60_000, crz)], null);
+          const b777 = dk.fmsTd(sm, "cruise", [dk.mcduPage(1, t0 - 60_000, crz)], { "PMDG:todNm": 300 });
+          const none = dk.fmsTd(sm, "cruise", [], null);
+          fresh?.fms && Math.abs(fresh.nm - 17) < 0.01 && old?.fms && Math.abs(old.nm - 120) < 0.01 && Math.abs(old.min - 15) < 0.01 && fplOnly?.fms && Math.abs(fplOnly.nm - 120) < 0.01 &&
+          desc === null && b777?.nm === 300 && none === null
+            ? pass("gate feed: the top of descent from the flight computer: the Fenix's PERF CRZ distance flown on since it was read (25 nm a minute ago at 480 kt: 17 nm), else its (T/D) time (22:55, 15 min: 120 nm), on F-PLN too; the 777's FMC distance; none in the descent or without pages")
+            : fail(`gate feed: fmsTd ${JSON.stringify({ fresh, old, fplOnly, desc, b777, none })}`);
+        }
         // pop-ups: what changed (not what was unknown before), 30 s, the newest of each kind; the look's option in links
         const evs = dk.statusEvents(a, later, 5000);
         const texts = evs.map((e) => e.text).join("|");

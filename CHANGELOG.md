@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.1 — 2026-12-08
+
+- **The Fenix's own top of descent.** The strip's T/D tile, the route card and the plan side now take the T/D from the Fenix's MCDU: the PERF CRZ distance, flown on at the ground speed since it was read, else the (T/D) time on PERF CRZ or F-PLN. The 777 already used its FMC's. The board's estimate (3 nm per 1,000 ft) is only the backup, still marked "est".
+- **Where the landing time comes from, lightly.** The Arrives and Landing tiles and the "eta" line add a small FMS (Fenix), FMC (777) or est (the board's calculation). No new space is taken.
+
 ## 1.20.0 — 2026-12-08
 
 - **New: the PMDG 777's own route on the map (OFP Tower).** Tower now reads the active route's LEGS pages from the 777's CDU and looks each fix up in the aircraft's own navigation data (read-only). It sends the route to the board in the same form as the Fenix's. Fixes already flown stay in front, marked as passed. The selected STAR and approach are completed down to the runway, even when the last LEGS page is never opened. Unexecuted (MOD) pages and route reloads are ignored. The board needs no change. So far this is tested on a replay of the Dhaka flight, not yet on a live one.

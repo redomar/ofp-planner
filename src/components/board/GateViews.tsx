@@ -9,7 +9,7 @@ import { plannedFobAt, type GateFlight, type GateState } from "@/lib/board/gate"
 import { goTarget } from "@/lib/board/countdown";
 import { ENDING_KEY, endStats, landingFeel, readEnding, routeKey, type EndingRecord } from "@/lib/board/ending";
 import { BACKS, layers, layersTo, lookFrom, SHOWS_VS, shownBacks, stepAt, turnsFrom, turnsOf, turnsTo, VIEW_INFO, type Layers, type Look, type LookBack, type ShownView, type Turns } from "@/lib/board/looks";
-import { activeLeg777, aircraftStatus, progressEta777, deckPage, deckRows, fmsFigures, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
+import { activeLeg777, aircraftStatus, progressEta777, deckPage, deckRows, fmsFigures, fmsTd, type TopOfDescent, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
 import { afterContact, bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
 import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
@@ -70,6 +70,8 @@ export interface LiveFacts {
   /** Minutes to landing, from the distance left and the ground speed. */
   minLeft: number | null;
   arrives: number | null;
+  /** 1.20.1: where the landing time comes from: the flight computer ("FMS" Fenix, "FMC" 777) or the board's calculation ("est"); null when landed or scheduled. */
+  etaSrc: "FMS" | "FMC" | "est" | null;
   /** Share of the route flown (0–1). */
   flown: number;
   pos: { lat: number; lon: number } | null;
@@ -163,6 +165,7 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
       toGo: null,
       minLeft: null,
       arrives: plannedEta,
+      etaSrc: null,
       flown: 0,
       pos: null,
       hdg: null,
@@ -206,6 +209,7 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
   const fmsMin = fmsOn != null ? Math.max(0, (fmsOn - s.t) / MIN) : null;
   const trust = fmsMin != null && (at777 == null || fmsArrival(plan, f.to, s.t) != null || calcMin == null || Math.abs(fmsMin - calcMin) <= 30);
   const minLeft = around ? null : trust ? fmsMin : calcMin;
+  const etaSrc: LiveFacts["etaSrc"] = live.stamps.on != null || minLeft == null ? null : trust ? (fmsArrival(plan, f.to, s.t) != null ? "FMS" : "FMC") : "est";
   // no time while going round: the schedule's would read as a fresh estimate
   const arrives = live.stamps.on ?? (minLeft != null ? s.t + minLeft * MIN : around ? null : plannedEta);
   const flown = live.stage === "arrived" || !air ? (live.stamps.on != null ? 1 : 0) : Math.min(1, Math.max(0, 1 - toGo / Math.max(1, byRoute?.total ?? total)));
@@ -239,6 +243,7 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
     toGo: live.stage === "arrived" || live.stamps.on != null ? null : toGo,
     minLeft,
     arrives,
+    etaSrc,
     flown,
     pos: { lat: s.lat, lon: s.lon },
     hdg: s.hdg,
@@ -762,7 +767,7 @@ export function routeAhead(f: GateFlight, given: FlightPlan | null | undefined, 
 export const deg = (d: number) => `${String(Math.round(d) % 360 || 360).padStart(3, "0")}°`;
 
 /** The top of descent, estimated (3 nm per 1,000 ft to lose): nm and minutes to it; null when not before it. */
-export function descentAhead(f: GateFlight, live: FlightState | null, toGo: number | null): { nm: number; min: number } | null {
+export function descentAhead(f: GateFlight, live: FlightState | null, toGo: number | null): TopOfDescent | null {
   const s = live?.last;
   if (!s || toGo == null || s.gs < 100 || !(live.phase === "cruise" || live.phase === "climb")) return null;
   const nm = toGo - ((levelFt(s) - (f.to.elevFt ?? 0)) / 1000) * 3;
@@ -862,13 +867,13 @@ function NextBig({ ahead, now }: { ahead: RouteAhead | null; now: number | null 
 }
 
 /** Passed, now, next, the top of descent (estimated) and the destination, as a line of stops. */
-function Timeline({ f, ahead, td, facts, now }: { f: GateFlight; ahead: RouteAhead | null; td: { nm: number; min: number } | null; facts: LiveFacts; now: number | null }) {
+function Timeline({ f, ahead, td, facts, now }: { f: GateFlight; ahead: RouteAhead | null; td: TopOfDescent | null; facts: LiveFacts; now: number | null }) {
   type Row = { k: string; id: string; info: string; at: string; cls: string };
   const rows: Row[] = [];
   if (ahead?.passed) rows.push({ k: "p", id: ahead.passed.id, info: ahead.passed.via ?? "", at: "", cls: "is-past" });
   for (const [i, x] of (ahead?.next.slice(0, 2) ?? []).entries()) rows.push({ k: `n${i}`, id: x.id, info: `${nmText(x.nm)} · ${deg(x.crs)}`, at: x.eta ?? "", cls: i === 0 ? "is-to" : "" });
   if (td && now != null) {
-    const r = { k: "td", id: "T/D (est)", info: `in ${Math.round(td.min)} min`, at: zClock(now + td.min * MIN), cls: "is-td" };
+    const r = { k: "td", id: td.fms ? "T/D" : "T/D (est)", info: `in ${Math.round(td.min)} min`, at: zClock(now + td.min * MIN), cls: "is-td" };
     const after = rows.findIndex((x) => x.k.startsWith("n") && (ahead?.next[+x.k.slice(1)]?.nm ?? 0) > td.nm);
     if (after >= 0) rows.splice(after, 0, r);
     else rows.push(r);
@@ -889,7 +894,7 @@ function Timeline({ f, ahead, td, facts, now }: { f: GateFlight; ahead: RouteAhe
 }
 
 /** The back side of a flip card. */
-function BackSide({ back, f, facts, live, plan, ahead, td, dest, probe, mcdu }: { back: LookBack; f: GateFlight; facts: LiveFacts; live: FlightState | null; plan: FlightPlan | null; ahead: RouteAhead | null; td: { nm: number; min: number } | null; dest: string; probe?: ProbeValues | null; mcdu?: McduPage[] | null }) {
+function BackSide({ back, f, facts, live, plan, ahead, td, dest, probe, mcdu }: { back: LookBack; f: GateFlight; facts: LiveFacts; live: FlightState | null; plan: FlightPlan | null; ahead: RouteAhead | null; td: TopOfDescent | null; dest: string; probe?: ProbeValues | null; mcdu?: McduPage[] | null }) {
   const s = live?.last ?? null;
   const n0 = ahead?.next[0];
   const top = (title: string) => (
@@ -1011,7 +1016,7 @@ function BackSide({ back, f, facts, live, plan, ahead, td, dest, probe, mcdu }: 
         <div className="gv-counts is-4">
           <Tile k="Off" v={live?.stamps.off != null ? zClock(live.stamps.off) : null} />
           <Tile k="Flown" v={flownMin != null ? mins(flownMin) : null} />
-          <Tile k="Landing" v={facts.arrives != null ? zClock(facts.arrives) : null} />
+          <Tile k={facts.etaSrc ? `Landing · ${facts.etaSrc}` : "Landing"} v={facts.arrives != null ? zClock(facts.arrives) : null} />
           <Tile k={`Fuel at ${f.to.iata ?? f.to.icao}`} v={efob != null ? (efob / 1000).toFixed(1) : null} unit="t" />
         </div>
         <div className="gv-card-facts mono">
@@ -1299,11 +1304,11 @@ export function sampleDeck(stage: ViewStage, f: GateFlight): { probe: ProbeValue
 
 const INIT_ROWS = ["INIT FUEL PREDICTION £¢", "sTAXI           ZFW/ZFWCG", "cs0.2lw          c 53.2/w c27.9w", "sTRIP/TIME          BLOCK", "gs  1.8l/s0047lw           c4.6w", "sRTE RSV/%", "c  0.6/s5.0lw", "sALTN/TIME      TOW/   LW", "cs0.9lw/gs0020lw    gs57.6lw/ gs55.8lw", "sFINAL/TIME     TRIP WIND", "c  c1.0csc/0028clw         csHDl000w", "sMIN DEST FOB  EXTRA/TIME", "sc1.9wl         gs  0.1/0002lw"];
 
-function McduTd({ td, t, crz }: { td: { nm: number; min: number }; t: number; crz: number | null }) {
+function McduTd({ td, t, crz }: { td: TopOfDescent; t: number; crz: number | null }) {
   return (
     <div className="gv-mcdu-r is-td" role="row">
       <span>(T/D)</span>
-      <span>est</span>
+      <span>{td.fms ? "" : "est"}</span>
       <span>{zClock(t + td.min * MIN).replace("Z", "")}</span>
       <span>{crz ? `FL${Math.round(crz / 100)}` : ""}</span>
     </div>
@@ -1448,7 +1453,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const inAir = !!p.live && p.live.stage === "flying" && p.live.phase !== "landed" && p.live.phase !== "taxiIn";
   const act777 = activeLeg777(p.mcdu)?.id ?? null;
   const ahd = sm && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, sm, 6, act777) : null;
-  const td = descentAhead(f, p.live, facts.toGo);
+  // 1.20.1: the flight computer's (Fenix, 777) first, the board's estimate as the backup
+  const td = (p.live && fmsTd(p.live.last, p.live.phase, p.mcdu, p.probe)) || descentAhead(f, p.live, facts.toGo);
   const belt = lk.belt && <Belt live={p.live} />;
   let v2: ShownView = view;
 
@@ -1613,7 +1619,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
             <Tile k="Altitude" v={facts.alt} />
             <Tile k="Speed" v={facts.gs} unit="kt" />
             {view === "map" && <Tile k="To go" v={facts.toGo?.toLocaleString("en-GB") ?? null} unit="nm" />}
-            {view === "map" && <Tile k="Arrives" v={arrives} />}
+            {view === "map" && <Tile k={facts.etaSrc ? `Arrives · ${facts.etaSrc}` : "Arrives"} v={arrives} />}
           </div>
           <Status facts={facts} />
         </div>
@@ -1650,7 +1656,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
             <Progress f={f} facts={facts} />
             <div className="gv-under-times mono">
               <span>{p.live?.stamps.off != null ? `off ${localClock(p.live.stamps.off, f.from.tz)}` : f.source === "fms" ? "" : `std ${localClock(f.stdMs, f.from.tz)}`}</span>
-              <span>{arrives ? `${p.live?.stamps.on != null ? "on" : "eta"} ${arrives}` : ""}</span>
+              <span>{arrives ? `${p.live?.stamps.on != null ? "on" : "eta"} ${arrives}${facts.etaSrc ? ` · ${facts.etaSrc}` : ""}` : ""}</span>
             </div>
           </div>
         </div>
@@ -1720,12 +1726,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
 
   if (v2 === "strip") {
     // 1.19.0, .td: the top of descent, when and where, in the climb and cruise. Its distance from the
-    // 777's FMC, else the board's estimate (3 nm per 1,000 ft); where: the route fix it comes after
-    const tdNm = (() => {
-      if (!lk.td || !sm || !p.live || !(p.live.phase === "climb" || p.live.phase === "cruise")) return null;
-      const fmc = p.probe?.["PMDG:todNm"];
-      return typeof fmc === "number" && fmc >= 0 ? fmc : (td?.nm ?? null);
-    })();
+    // flight computer (Fenix, 777; 1.20.1), else the board's estimate (3 nm per 1,000 ft); where: the route fix it comes after
+    const tdNm = lk.td && sm && p.live && (p.live.phase === "climb" || p.live.phase === "cruise") ? (td?.nm ?? null) : null;
     const tdTile = (() => {
       if (tdNm == null || !sm || sm.gs < 100) return null;
       const when = zClock(sm.t + (tdNm / sm.gs) * 3_600_000);
