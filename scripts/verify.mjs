@@ -2724,7 +2724,7 @@ async function run() {
   });
 
   /* ---------- every page × width × theme ---------- */
-  const pages = ["/?al=EZY&dep=EGKK", "/?al=EZY&dep=EGKK&view=places", "/?al=&view=places&cc=GB", "/?al=&dep=EGBB&arr=LOWI", "/?al=&dep=LEMD&arr=C:ES&view=map", "/brief", "/settings", "/journeys", "/journeys?from=EGBB&to=LOWI&legs=5", "/journeys?from=EGBB&via=EHAM&to=LEMD&t=1&sort=quickest", "/board", "/board?ap=EGKK&h=12", "/range"];
+  const pages = ["/?al=EZY&dep=EGKK", "/?al=EZY&dep=EGKK&view=places", "/?al=&view=places&cc=GB", "/?al=&dep=EGBB&arr=LOWI", "/?al=&dep=LEMD&arr=C:ES&view=map", "/brief", "/settings", "/journeys", "/journeys?from=EGBB&to=LOWI&legs=5", "/journeys?from=EGBB&via=EHAM&to=LEMD&t=1&sort=quickest", "/board", "/board?ap=EGKK&h=12", "/range", "/landings"];
   for (const theme of ["light", "dark"])
     for (const width of [1280, 390])
       for (const path of pages) {
@@ -3637,6 +3637,72 @@ async function run() {
   });
 
   /* ---------- range rings: origin, payload, your airports ---------- */
+  // 1.21.0: the Landings page: OFP Tower recordings read in the browser, each landing in its runway's frame
+  await section("landings", async () => {
+    // a recording: header, a loading-screen spot, a Fenix plan, a 3° final to EGLL 27R, touchdown ~450 m in, a bounce, the exit left
+    const thr = { lat: 51.47768, lon: -0.43323 }, hdg = 269.7, k = Math.PI / 180, R = 6371000;
+    const at = (a, c) => {
+      const h = hdg * k, x = a * Math.sin(h) + c * Math.cos(h), y = a * Math.cos(h) - c * Math.sin(h);
+      return { lat: +(thr.lat + y / R / k).toFixed(6), lon: +(thr.lon + x / (R * Math.cos(thr.lat * k)) / k).toFixed(6) };
+    };
+    const L = [JSON.stringify({ v: 2, kind: "ofp-recording", sim: "MSFS2024", started: 1796500000000, title: "A319", atcId: "G-ABCD", profile: "Fenix" })];
+    L.push(JSON.stringify({ t: 1796500000500, zulu: 1, lat: 0.0, lon: 90.0003, alt: 0, gs: 0, onGround: true }));
+    L.push(JSON.stringify({ type: "plan", source: "fenix-fms", origin: "EDDF", destination: "EGLL", destinationRunway: "27R", flightNumber: "DLH920", t: 1796500001000 }));
+    const T0 = 1796502000000, tdT = T0 + 600000;
+    let a = 0;
+    for (let i = 0; i <= 720; i++) {
+      const t = T0 + i * 1000, gs = t < tdT ? 140 : Math.max(10, 140 - ((t - tdT) / 1000) * 3);
+      let h = 0, c = 0, g = false, o = {};
+      if (t < tdT) {
+        a = 450 - ((tdT - t) / 1000) * gs * 0.5144;
+        h = a > 0 ? ((450 - a) / 450) * 30 : 50 + (-a * Math.tan(3 * k)) / 0.3048;
+      } else {
+        a += gs * 0.5144;
+        g = true;
+        if (t - tdT > 50000 && gs < 40) c = -((t - tdT - 50000) / 1000) * 6;
+      }
+      if (t === tdT) o = { touchdowns: [{ n: 1, bounce: false, landingRate: -147, tdSim: -150 }], landingRate: -147, tdSim: -150 };
+      if (t === tdT + 2000) o = { touchdowns: [{ n: 2, bounce: true, landingRate: -40 }], tdPeakG: { n: 1, peakG: 1.12 } };
+      L.push(JSON.stringify({ t, zulu: 60000 + i, ...at(a, c), alt: 78 + h, agl: h + 11, gs, ias: gs, vs: t < tdT ? -700 : 0, hdg, trk: hdg, onGround: g, ...o }));
+      if (i % 50 === 0) L.push(JSON.stringify({ type: "mcdu", unit: 1, rows: ["x"] }));
+    }
+    const lib = await import(join(process.cwd(), "src/lib/landings.ts"));
+    const rows = JSON.parse(readFileSync(join(process.cwd(), "public/data/runways.json"), "utf8")).runways;
+    const sc = await lib.scanLines("r.jsonl", L);
+    const ref = sc.landings[0];
+    const d = lib.buildLanding(await lib.windowLines(L, ref.t), ref, rows);
+    const egll = rows.filter((r) => r[0] === "EGLL");
+    const ok =
+      sc.landings.length === 1 && ref.rate === -147 && ref.peakG === 1.12 && ref.bounces === 1 && ref.plan?.destination === "EGLL" && ref.plan?.runway === "27R" &&
+      ref.start && Math.abs(ref.start.lat) > 1 &&
+      d.known && d.runway.ident === "27R" && Math.abs(d.stats.touchdownPastThrM - 450) < 5 && Math.abs(d.stats.touchdownOffC) < 2 &&
+      d.stats.at1000 && Math.abs(lib.devOf(d.stats.at1000)) < 10 && d.stats.exit && d.stats.exit.c < 0 && d.stats.contactRates.join() === "-147,-40" &&
+      // the plan's runway wins over a nearer centreline; a touchdown off any runway gets none
+      lib.matchRunway(egll, { lat: 51.4771, lon: -0.46, trk: 270 }, "27L")?.ident !== undefined &&
+      lib.matchRunway(egll, { lat: 51.49, lon: -0.46, trk: 270 }) === null &&
+      lib.isPlaceholder(0.0002, 90) && !lib.isPlaceholder(51.47, -0.45);
+    ok
+      ? pass("landings: a recording's landing found (rate, peak g, a bounce, the Fenix plan's EGLL 27R), the loading spot skipped; in 27R's frame 450 m past the threshold on the centreline, the 1,000 ft gate on the path, the exit to the left")
+      : fail(`landings: lib ${JSON.stringify({ n: sc.landings.length, ref, rw: d?.runway, st: d && { ...d.stats, at1000: null, at500: null, exit: d.stats.exit?.c } })}`);
+
+    const { ctx, page, errors } = await open("/landings");
+    await page.locator("input[type=file]").setInputFiles({ name: "r.jsonl", mimeType: "application/json", buffer: Buffer.from(L.join("\n")) });
+    await page.waitForSelector(".ld-row");
+    const row = (await page.locator(".ld-row").first().innerText()).replace(/\s+/g, " ");
+    await page.locator(".ld-row").first().click();
+    await page.waitForSelector(".ld-view");
+    const head = (await page.locator(".ld-head").innerText()).replace(/\s+/g, " ");
+    const sum = await page.locator(".ld-summary").innerText();
+    const gates = (await page.locator(".ld-gates").innerText()).replace(/\s+/g, " ");
+    /London/.test(row) && /FRA → LHR · 27R · DLH920/.test(row) && /-147 fpm/.test(row) && /1\.12 g · 1 bounce/.test(row) &&
+    /DLH920 into London 27R/.test(head) && /Touchdown was 450 m past the threshold, on the centreline, at -147 fpm/.test(sum) && /turned off to the left/.test(sum) &&
+    /1,000 FT GATE/i.test(gates) && /2nd contact -40 fpm/.test(gates) && (await page.locator(".ld-scene canvas, .ld-err").count()) === 1
+      ? pass("landings: the page lists it (London, FRA → LHR · 27R · DLH920, -147 fpm, 1.12 g · 1 bounce) and opens it: heading, the summary in words, the gates and the 3D view")
+      : fail(`landings: page ${JSON.stringify({ row, head, sum, gates })}`);
+    await checkPage("landings 1280 light", page, errors);
+    await ctx.close();
+  });
+
   await section("range", async () => {
     const { ctx, page, errors } = await open("/range");
     await page.waitForSelector(".range-ring", { timeout: 20000 });

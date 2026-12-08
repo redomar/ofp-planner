@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.21.0 — 2026-12-08
+
+- **New: Landings.** A new page that replays every landing in your OFP Tower recordings in 3D, modelled on the BAW393 Heathrow page.
+  - **Your recordings stay on your computer.** Pick Tower's recordings folder once (Chrome and Edge remember it; other browsers pick it each time), or choose single files. They're read in the browser; nothing is uploaded.
+  - **The list:** every landing, newest first, with the date, where from and to (the flight computer's plan, else the airports nearest the start and the touchdown), the runway, the aircraft, the landing rate, the peak g and any bounce.
+  - **One landing:** 10 minutes before touchdown to the exit, on its runway (OurAirports' thresholds). The 3° path, the track coloured above / on / below it, the touchdown band, the gates at 1,000 and 500 ft, the touchdown and the exit, a side profile, and a short summary written from the numbers.
+  - **Moving around:** WASD or the arrows walk the way you face, left-drag looks around, right-drag orbits the aircraft (up and down damped), Space rises, Shift sinks, Ctrl goes faster, the wheel zooms. Approach, Side, Top, Flare and Chase jump to set views. Play at 10, 25 or 60×, or scrub.
+  - A landing flown with Tower off isn't in the recordings, so it can't be shown.
+
 ## 1.20.3 — 2026-12-08
 
 - **OFP Tower waits for the sim instead of quitting (from the PC).** Before, Tower stopped after 15 s without an answer from the sim, which also happened on freezes, loading screens and trips to the menu, and is the likely cause of the stops on 26 Nov and 5 Dec. Now it says it's waiting, checks every 15 s whether MSFS is still running, and reminds every 5 min. It stops only when MSFS says it's closing or is no longer running. A failed sim read now counts as no answer instead of ending the loop. After a menu reload into a different aircraft, Tower still keeps the profile it started with.
