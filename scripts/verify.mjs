@@ -848,6 +848,34 @@ async function run() {
             ? pass("gate feed: the iniBuilds A350's cockpit from its L:INI_ fields (AP1/AP2, A/THR, spoilers and autobrake armed, APU, chocks, seatbelts, brakes 100 → 368 °C) and the standard lights, flaps, gear and squawk; the Fenix's L:vars at 0 aren't read")
             : fail(`gate feed: A350 ${JSON.stringify({ x, gate, ev, sw })}`);
         }
+        // 1.18.1: the PMDG 777 (OFP Tower 1.18.0 sends its SDK figures on each sample as "pmdg")
+        {
+          const pm = { flt: "SVA802", crzFt: 33000, v1: 152, vr: 158, v2: 164, toFlaps: 15, vref: 142, ldgFlaps: 30, thrLim: "CLB 1", todNm: 1820.4, destNm: 2493.1, perfDone: true, flaps: 0, gearDown: false, speedbrake: 0, autobrake: 1, ap: true, at: true, lnav: true, vnav: false, mcpAlt: 33000, mcpHdg: 90, mcpSpd: 0.84, apu: false, chocks: false, fuelKg: 61234, lights: { land: false, taxi: false, strobe: true, nav: true, logo: false, wing: false, rwyTurnoff: false }, doorsAll: [1, 1], junk: { x: 1 } };
+          const smp = core.toSample({ lat: 30, lon: 60, alt: 33000, gs: 520, onGround: false, beacon: true, seatbelts: false, pmdg: pm }, 1e12);
+          const fenixZeros = { "L:I_FCU_AP1": 0, "L:S_FC_FLAPS": 0, "L:S_OH_EXT_LT_STROBE": 0, "TURB ENG N1:1": 88.2, "TURB ENG N1:2": 88.4, "TRANSPONDER CODE:1": 2345, "TRANSPONDER STATE:1": 4, "GEAR TOTAL PCT EXTENDED": 0 };
+          const pr = dk.mergeProbe(dk.mergeProbe(null, fenixZeros), dk.pmdgProbe(smp.pmdg, smp));
+          const b = dk.aircraftStatus(pr);
+          const down = dk.aircraftStatus(dk.mergeProbe(pr, dk.pmdgProbe({ ...smp.pmdg, flaps: 20, gearDown: true, autobrake: 4, ap: false, lnav: false, speedbrake: 25 }, smp)));
+          const ev = dk.statusEvents(b, down, 9).map((e) => e.text).sort().join(",");
+          const fig = dk.pmdgFigures(pr, "CRZ", Date.UTC(2026, 11, 8, 13, 0), 520);
+          const rows = dk.deckRows(fig, { arrival: "17:17", efob: 9.8, tdUtc: null, tdNm: null, fob: null, crzFl: "FL330" }).map((r) => `${r.k}=${r.v}`).join("|");
+          const gnd = dk.deckRows(dk.pmdgFigures(pr, "PRE", null, 0), { arrival: null, efob: null, tdUtc: null, tdNm: null, fob: 61.2, crzFl: "FL330" }).map((r) => `${r.k}=${r.v}`).join("|");
+          const pg = dk.mcduPage(1, 5, ["          lwACT RTE 1 LEGS   1/3", "swORIGIN", "lcOEJN"], true);
+          const pg2 = dk.mcduPage(1, 6, ["      lwACT ECON CRZ   1/1"], true);
+          const pg3 = dk.mcduPage(1, 7, ["          lwMENU"], true);
+          const ok777 =
+            smp.pmdg && !("junk" in smp.pmdg) && !("doorsAll" in smp.pmdg) && smp.pmdg.lights.strobe === true &&
+            b.boeing && b.ap1 === true && b.athr === true && b.lnav === true && b.vnav === false && b.ap2 === null && b.flaps === "UP" && b.gear === "up" && b.autobrake === "off" &&
+            b.lights.strobe === "on" && b.lights.landing === "off" && b.lights.beacon === true && b.n1[0] === 88 && b.xpdrCode === "2345" && b.seatbelts === false &&
+            down.flaps === "20" && down.gear === "down" && down.autobrake === "2" && down.speedbrake === "armed" &&
+            ev === "A/P OFF,Autobrake 2,Flaps 20,Gear DOWN,LNAV OFF,Spoilers ARMED" &&
+            rows === "Arrival · est=17:17Z|Fuel at arrival · est=9.8 t|Top of descent=16:30Z · 1820 nm|Levels=FL330" &&
+            gnd === "V1 / VR / V2=152 / 158 / 164|Take-off=Flaps 15 · CLB 1" &&
+            pg.kind === "fpln" && pg.b777 && pg2.kind === "perf" && pg3.kind === "other" && Object.keys(dk.pageFigures(pg)).length === 0;
+          ok777
+            ? pass("gate feed: the PMDG 777's figures from OFP Tower: A/P, A/T, LNAV, VNAV, flaps in degrees, gear, autobrake 1–4, spoilers armed, its lights; the Fenix L:vars at 0 aren't read; pop-ups say A/P and LNAV; the Flight deck's top of descent, levels and V-speeds from its FMC; its CDU pages kept by their Boeing titles, no Airbus figures read from them")
+            : fail(`gate feed: 777 ${JSON.stringify({ pmdg: smp.pmdg, b, down: [down.flaps, down.gear, down.autobrake, down.speedbrake], ev, rows, gnd, kinds: [pg?.kind, pg2?.kind, pg3?.kind] })}`);
+        }
         // pop-ups: what changed (not what was unknown before), 30 s, the newest of each kind; the look's option in links
         const evs = dk.statusEvents(a, later, 5000);
         const texts = evs.map((e) => e.text).join("|");
@@ -1317,7 +1345,7 @@ async function run() {
       ]) {
         const o = await open1(view, { width: w, height: h });
         const txt = (await o.page.locator(".gs-frame").innerText()).replace(/\s+/g, " ");
-        (view === "pill" ? /KCLT → KJFK · \d+ min to go/ : view === "line" ? /KCLT → KJFK · \d+ min to go Cruising/i : /CRUIS/i).test(txt) ? pass(`gate view ${view} ${w}: shows the recorded flight cruising`) : fail(`gate view ${view} ${w}: ${txt.slice(0, 160)}`);
+        (view === "pill" ? /CLT → JFK · \d+ min to go/ : view === "line" ? /CLT → JFK · \d+ min to go Cruising/i : /CRUIS/i).test(txt) ? pass(`gate view ${view} ${w}: shows the recorded flight cruising`) : fail(`gate view ${view} ${w}: ${txt.slice(0, 160)}`);
         await checkPage(`gate view ${view} ${w}`, o.page, o.errors);
         if (view !== "full") {
           const clear = await o.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -1534,7 +1562,7 @@ async function run() {
       })();
       /DEPARTURES · CHARLOTTE/i.test(fids.text) && fids.me === 1 && fids.rows === 5 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && !/BAW228/.test(fids.text) &&
       /TAXIING/.test(fids.text) && /BOARDING/.test(fids.text) && /SCHEDULED/.test(fids.text) && /KATL/.test(fids.text) && /LONDON/.test(fids.text) && fids.srcs.includes("VAT") && fids.srcs.includes("IVAO") && fids.srcs.includes("LIVE") && !/\bYOU\b/.test(fids.text) &&
-      /Departures · .*KCLT/.test(conn.text) && /HBIOO departs/.test(conn.text) && conn.rows === 4 && /KATL/.test(conn.text) && /London/.test(conn.text) &&
+      /Departures · Charlotte CLT/.test(conn.text) && /HBIOO departs/.test(conn.text) && conn.rows === 4 && /KATL/.test(conn.text) && /London/.test(conn.text) &&
       quiet && !fids.errors.length && !conn.errors.length
         ? pass("gate views: the departures board (G10) and connections card (G10b) at the origin: VATSIM and IVAO departures in time order with their status and source, the flight in green among them, the arrival left out; the feeds are only fetched while one of them is on screen")
         : fail(`gate views: traffic ${JSON.stringify({ fids: [fids.text.slice(0, 400), fids.rows, fids.me, fids.srcs, order], conn: [conn.text.slice(0, 300), conn.rows], quiet, errors: [...fids.errors, ...conn.errors].slice(0, 2) })}`);
@@ -1576,7 +1604,7 @@ async function run() {
       const win = await open("view=fidsw.arr");
       const shown = await open(`view=strip&show=conn.arr!${Math.round(t0 / 1000) + 600}`);
       const over = await open(`view=strip&show=conn.arr!${Math.round(t0 / 1000) - 60}`);
-      win.win && /Arrivals · .*KJFK/.test(win.winText) && /DAL400/.test(win.winText) && /BAW228/.test(win.winText) && !/AAL1907/.test(win.winText) && win.clear === "rgba(0, 0, 0, 0)" &&
+      win.win && /Arrivals · New York JFK/.test(win.winText) && /DAL400/.test(win.winText) && /BAW228/.test(win.winText) && !/AAL1907/.test(win.winText) && win.clear === "rgba(0, 0, 0, 0)" &&
       shown.strip && /Arrivals/.test(shown.card) && /BAW228/.test(shown.card) && over.strip && over.card === "" && ![win, shown, over].some((x) => x.errors.length)
         ? pass("gate views: the board with a window (G10c) shows the destination's arrivals beside the game, the page clear around it; a card shown on the stream by hand sits over the strip until its time is up")
         : fail(`gate views: window board / show ${JSON.stringify({ win, shown, over })}`);
@@ -1613,7 +1641,7 @@ async function run() {
       await ctx.close();
       const at = (cs) => rows.findIndex((r) => r.includes(cs));
       const row = (cs) => (rows[at(cs)] ?? "").replace(/\s+/g, " ");
-      /DEPARTURES · JOHN F KENNEDY/i.test(text) && /BAW178/.test(row("BAW178")) && /B25/.test(row("BAW178")) && /SKY/.test(row("BAW178")) && /LONDON/.test(row("BAW178")) &&
+      /DEPARTURES · NEW YORK/i.test(text) && /BAW178/.test(row("BAW178")) && /B25/.test(row("BAW178")) && /SKY/.test(row("BAW178")) && /LONDON/.test(row("BAW178")) &&
       /B23/.test(row("JBU1234")) && /AT GATE/.test(row("JBU1234")) && /SI/.test(row("JBU1234")) && /TAXIING/.test(row("DAL400")) &&
       at("BAW178") >= 0 && at("BAW178") < at("DAL400") && at("DAL400") < at("JBU1234") && at("AAL100") < 0 && /ON BLOCKS/.test(row("HBIOO")) && /--:--/.test(row("HBIOO")) && !errors.length
         ? pass("gate views: OFP Tower's traffic at the destination where the aircraft is parked (no take-off seen): the board is JFK's, SkyNet and SI aircraft with gates from the stands they sit on, a timed departure before the untimed, moving before parked, an arrival left out, the flight ON BLOCKS")
@@ -1751,7 +1779,7 @@ async function run() {
       await page.waitForTimeout(1500);
       const hd = ((await page.locator(".gv-end2 .tv-end .tv-board-hd").innerText().catch(() => "")) || "").replace(/\s+/g, " ");
       await ctx.close();
-      /CONNECTIONS · JOHN F KENNEDY/i.test(hd)
+      /CONNECTIONS · NEW YORK/i.test(hd)
         ? pass("gate views: the ending with no feed shows the destination's connections, not the origin's departures")
         : fail(`gate views: ending connections without a feed "${hd}"`);
     }
@@ -1772,7 +1800,7 @@ async function run() {
       };
       const a = await endHd("view=ending&eb=arr.flap");
       const b = await endHd("view=ending.flip.f10");
-      /ARRIVALS · JOHN F KENNEDY/i.test(a.hd) && /is-flap/.test(a.cls) && /(CONNECTIONS|ARRIVALS) · JOHN F KENNEDY/i.test(b.hd) && /is-dot/.test(b.cls) && b.flip === 1
+      /ARRIVALS · NEW YORK/i.test(a.hd) && /is-flap/.test(a.cls) && /(CONNECTIONS|ARRIVALS) · NEW YORK/i.test(b.hd) && /is-dot/.test(b.cls) && b.flip === 1
         ? pass("gate views: the ending's board from Stream settings (arrivals, split-flaps), and from the link's own look (both in turn, dot matrix)")
         : fail(`gate views: ending board ${JSON.stringify({ a, b })}`);
     }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cityName, dur, isoDay, onDay } from "@/lib/data/flight";
-import { findFlight, loadRoutes, useDataset, useManifest, type FlightRow } from "@/lib/data/load";
+import { findFlight, loadRoutes, loadWorldAirports, useDataset, useManifest, type Airport, type FlightRow } from "@/lib/data/load";
 import { hiddenAirlines, useDisplay } from "@/lib/display";
 import { routeColor } from "@/lib/colors";
 import { nextFocus, reveal, type LineFocus } from "@/lib/lineFocus";
@@ -268,16 +268,20 @@ export function BoardApp() {
   // 1.15: which flight, Auto (the OFP, then the timetable flight, then the FMS or a watched pilot's
   // plan) unless a source is pinned (fs=), so a link's sb= can't hide the flight being flown
   const useOfp = !!gate.sb && (gate.fs == null || gate.fs === "ofp");
+  // 1.18.1: an OFP or FMS flight's ends the timetables don't serve (Dhaka, Addis Ababa): the world
+  // table, so they get their IATA code, city and time zone, not the ICAO code and UTC
+  const [world, setWorld] = useState<Map<string, Airport> | null>(null);
+  const endAirports = useMemo(() => (airports && world ? new Map([...world, ...airports]) : airports), [airports, world]);
   const useTt = !!gate.f && (gate.fs == null ? !gate.sb : gate.fs === "tt");
   const baseFlight = useMemo<GateFlight | null>(() => {
     if (!airports) return null;
-    if (useOfp) return ofp?.user === gate.sb && ofp.ofp ? fromOfp(ofp.ofp, airports, airlines) : null;
+    if (useOfp) return ofp?.user === gate.sb && ofp.ofp ? fromOfp(ofp.ofp, endAirports, airlines) : null;
     if (!useTt || !snapFlight || snapFlight.id !== gate.f) return null;
     const f = applyFn(snapFlight, fnOv);
     const std = (gate.d ? depOn(f, gate.d) : null) ?? nextDep(f, minute - 30 * MIN);
     // block, taxi and typical lateness from the times of the day it departs
     return std != null ? fromSnapshot(onDay(f, isoDay(new Date(std))), std, airports, airlines.get(f.al) ?? null) : null;
-  }, [airports, airlines, useOfp, useTt, gate.sb, gate.f, gate.d, ofp, snapFlight, fnOv, minute]);
+  }, [airports, endAirports, airlines, useOfp, useTt, gate.sb, gate.f, gate.d, ofp, snapFlight, fnOv, minute]);
 
   // 1.9: a live feed (OFP Tower, a recorded flight or VATSIM) moves the screen with the aircraft
   const feedCtx = useMemo<FlightContext>(
@@ -288,6 +292,19 @@ export function BoardApp() {
     [baseFlight],
   );
   const live = useFlightFeed(rehearse ?? feedCfg, feedCtx, airports);
+  const ends = [ofp?.ofp?.o, ofp?.ofp?.d, live.plan?.origin, live.plan?.destination].filter((x): x is string => !!x);
+  const missingEnd = !!airports && ends.some((x) => !airports.has(x));
+  useEffect(() => {
+    if (!missingEnd || world) return;
+    let on = true;
+    loadWorldAirports().then(
+      (m) => on && setWorld(m),
+      () => {},
+    );
+    return () => {
+      on = false;
+    };
+  }, [missingEnd, world]);
   // &as=BRB: this source shows the grid's BRB column whatever scene is live (one source per scene, Studio Mode)
   const [asScene, setAsScene] = useState<string | null>(null);
   useEffect(() => {
@@ -301,8 +318,8 @@ export function BoardApp() {
   // Tower, Fenix), or the plan a watched VATSIM pilot filed
   const usePlan = gate.fs == null ? !baseFlight && !gate.f && !gate.sb : gate.fs === "fms" || gate.fs === "vatsim";
   const planFlight = useMemo(
-    () => (usePlan && live.plan && live.planAt != null ? fromPlan(live.plan, live.planAt, airports, airlines) : null),
-    [usePlan, live.plan, live.planAt, airports, airlines],
+    () => (usePlan && live.plan && live.planAt != null ? fromPlan(live.plan, live.planAt, endAirports, airlines) : null),
+    [usePlan, live.plan, live.planAt, endAirports, airlines],
   );
   // the operator the names are kept under: the OFP's airline, the timetable flight's, else the
   // flight number's letters (an FMS flight: EWG71W → EWG)

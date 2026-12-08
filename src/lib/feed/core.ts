@@ -56,6 +56,8 @@ export interface FeedSample {
   touchdowns?: { n: number; bounce: boolean; landingRate: number | null }[] | null;
   /** 1.17.19: contacts after the landing too small to be bounces (OFP Tower: under 2 ft or 1 s off the ground). */
   skips?: number | null;
+  /** 1.18.1: the PMDG 777's own figures (OFP Tower 1.18.0, tower/pmdg777.py), checked field by field. */
+  pmdg?: Record<string, number | string | boolean | null | Record<string, boolean>> | null;
   /** The peak G of the landing (contact n), sent a couple of seconds after it. */
   tdPeakG?: { n: number; peakG: number } | null;
 }
@@ -105,6 +107,24 @@ const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null)
 const tri = (v: unknown): FeedSample["noSmoking"] => (v === "off" || v === "on" ? v : v === "auto" || v === "arm" ? "auto" : null);
 const down = (v: number | null) => (v == null ? null : -Math.abs(v));
 
+/** The PMDG 777's figures: numbers, short strings and booleans only, and the lights as booleans. */
+const PMDG_KEYS = ["flt", "crzFt", "v1", "vr", "v2", "toFlaps", "vref", "ldgFlaps", "thrLim", "todNm", "destNm", "perfDone", "flaps", "gearDown", "speedbrake", "autobrake", "ap", "at", "lnav", "vnav", "mcpAlt", "mcpHdg", "mcpSpd", "apu", "chocks", "fuelKg"];
+function pmdgOf(v: unknown): FeedSample["pmdg"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const m = v as Record<string, unknown>;
+  const out: NonNullable<FeedSample["pmdg"]> = {};
+  for (const k of PMDG_KEYS) {
+    const x = m[k];
+    if (typeof x === "number" ? Number.isFinite(x) : typeof x === "boolean" || x === null || (typeof x === "string" && x.length <= 12)) out[k] = x as number | string | boolean | null;
+  }
+  if (m.lights && typeof m.lights === "object") {
+    const l: Record<string, boolean> = {};
+    for (const [k, x] of Object.entries(m.lights as Record<string, unknown>)) if (typeof x === "boolean" && k.length <= 12) l[k] = x;
+    out.lights = l;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /**
  * One reading in the shared shape from a recorder line or an OFP Tower message (same field names).
  * Version 1 recordings: parking brake unknown, "td" is the sim's touchdown velocity.
@@ -150,6 +170,7 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
       const n = num(r.skips);
       return n != null && n >= 1 && n <= 20 ? Math.round(n) : null;
     })(),
+    pmdg: pmdgOf(r.pmdg),
     tdPeakG: (() => {
       const p = r.tdPeakG as Record<string, unknown> | undefined;
       const n = p ? num(p.n) : null;

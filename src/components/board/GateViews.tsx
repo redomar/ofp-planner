@@ -9,7 +9,7 @@ import { plannedFobAt, type GateFlight, type GateState } from "@/lib/board/gate"
 import { goTarget } from "@/lib/board/countdown";
 import { ENDING_KEY, endStats, landingFeel, readEnding, routeKey, type EndingRecord } from "@/lib/board/ending";
 import { BACKS, layers, layersTo, lookFrom, SHOWS_VS, shownBacks, stepAt, turnsFrom, turnsOf, turnsTo, VIEW_INFO, type Layers, type Look, type LookBack, type ShownView, type Turns } from "@/lib/board/looks";
-import { aircraftStatus, deckPage, deckRows, fmsFigures, mcduPage, mcduRuns, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
+import { aircraftStatus, deckPage, deckRows, fmsFigures, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
 import { afterContact, bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
 import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
@@ -285,7 +285,7 @@ export function GateMap({
   f,
   facts,
   W,
-  H,
+  H: H0,
   label,
   trail = [],
   plan = null,
@@ -305,6 +305,21 @@ export function GateMap({
 }) {
   const outlines = useOutlines();
   const terrain = useTerrain();
+  // 1.18.1: the map is fitted to the box it's shown in (its height for W across), so a card of
+  // another shape doesn't crop the route's ends (the SVG covers its box: "slice")
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [boxH, setBoxH] = useState<number | null>(null);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (width > 0 && height > 0) setBoxH(Math.round((W * height) / width));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [W]);
+  const H = boxH ?? H0;
   const from: [number, number] = [f.from.lon, f.from.lat];
   const to: [number, number] = [f.to.lon, f.to.lat];
   const lon = facts.pos?.lon;
@@ -509,7 +524,7 @@ export function GateMap({
   }, [routeLegs, geo]);
   const missed = legs && routeLegs ? [routeLegs[routeLegs.length - 1], ...legs.filter((l) => l.missed)].map((l): [number, number] => [l.lon, l.lat]) : [];
   return (
-    <svg className="gm" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
+    <svg ref={svgRef} className="gm" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
       <rect className="gm-sea" width={W} height={H} />
       <path className="gm-grid" d={base.minor} strokeWidth={1.5 * k} />
       <path className="gm-land" d={base.land} />
@@ -862,7 +877,9 @@ function BackSide({ back, f, facts, live, plan, ahead, td, dest, probe, mcdu }: 
       fob: s?.fobKg != null ? s.fobKg / 1000 : null,
       crzFl: crz ? `FL${String(Math.round(crz / 100)).padStart(3, "0")}` : null,
     };
-    return <DeckSide a={aircraftStatus(probe ?? null)} fms={fmsFigures(pages)} est={est} pg={deckPage(pages)} top={top("flight deck")} />;
+    // 1.18.1: the PMDG 777's figures from its FMC (sent by OFP Tower), not from its CDU's text
+    const fms = isPmdgProbe(probe ?? null) ? pmdgFigures(probe ?? null, deckPhase(live), now, s?.gs ?? null) : fmsFigures(pages);
+    return <DeckSide a={aircraftStatus(probe ?? null)} fms={fms} est={est} pg={deckPage(pages)} top={top("flight deck")} />;
   }
   if (back === "plan") {
     const rows = ahead?.next.slice(0, 7) ?? [];
@@ -1040,7 +1057,7 @@ function Lamp({ k, v }: { k: string; v: boolean | Light | null }) {
 }
 
 const sbText = (a: AircraftStatus) => (a.speedbrake == null ? null : a.speedbrake === "armed" ? "ARMED" : a.speedbrake === "retracted" ? "RET" : `${a.speedbrake}%`);
-const flapsText = (a: AircraftStatus) => (a.flaps == null ? null : a.flaps === "UP" ? "UP" : `CONF ${a.flaps}`);
+const flapsText = (a: AircraftStatus) => (a.flaps == null ? null : a.flaps === "UP" ? "UP" : a.boeing ? a.flaps : `CONF ${a.flaps}`);
 const gearText = (a: AircraftStatus) => (a.gear == null ? null : a.gear === "moving" ? "IN TRANSIT" : a.gear.toUpperCase());
 
 function Lamps({ a }: { a: AircraftStatus }) {
@@ -1057,6 +1074,22 @@ function Lamps({ a }: { a: AircraftStatus }) {
 }
 
 const fmaBox = (k: string, v: boolean | null) => <span className={`gv-fma${v ? " is-on" : ""}${v == null ? " is-none" : ""}`}>{k}</span>;
+/** The autoflight boxes: AP1, AP2, A/THR on an Airbus; A/P, A/T, LNAV, VNAV on the 777 (1.18.1). */
+const fmaBoxes = (a: AircraftStatus) =>
+  a.boeing ? (
+    <>
+      {fmaBox("A/P", a.ap1)}
+      {fmaBox("A/T", a.athr)}
+      {fmaBox("LNAV", a.lnav ?? null)}
+      {fmaBox("VNAV", a.vnav ?? null)}
+    </>
+  ) : (
+    <>
+      {fmaBox("AP1", a.ap1)}
+      {fmaBox("AP2", a.ap2)}
+      {fmaBox("A/THR", a.athr)}
+    </>
+  );
 
 function AircraftSide({ a, top }: { a: AircraftStatus; top: ReactNode }) {
   const sb = sbText(a);
@@ -1134,16 +1167,23 @@ function Mcdu({ pg }: { pg: McduPage }) {
   );
 }
 
+/** The board's own phase in the FMS's words, for an aircraft whose FMS phase isn't read (the 777). */
+function deckPhase(st: FlightState | null): string | null {
+  if (!st) return null;
+  const p = st.phase;
+  if (!st.airborne) return p === "takeoff" ? "T/O" : "PRE";
+  return p === "climb" ? "CLB" : p === "cruise" ? "CRZ" : p === "descent" ? "DES" : p === "approach" ? "APPR" : p === "landed" || p === "taxiIn" || p === "gate" ? "DONE" : p === "takeoff" ? "T/O" : null;
+}
+
 function DeckSide({ a, fms, est, pg, top }: { a: AircraftStatus; fms: FmsFigures; est?: DeckEstimates | null; pg: McduPage | null; top: ReactNode }) {
-  const box = fmaBox;
+  // the 777's thrust limit next to the phase in flight ("CLB · CLB 1"; on the ground it's in the Take-off row)
+  const thr = fms.thrust && fms.thrust !== fms.phase && fms.phase !== "PRE" && fms.phase !== "T/O" ? ` · ${fms.thrust}` : "";
   return (
     <>
       {top}
       <div className="gv-fmas" aria-label="Autoflight">
-        {box("AP1", a.ap1)}
-        {box("AP2", a.ap2)}
-        {box("A/THR", a.athr)}
-        <span className="gv-fma-x mono">{fms.phase ? `${fms.phase}${fms.costIndex != null ? ` · CI ${fms.costIndex}` : ""}` : fms.costIndex != null ? `CI ${fms.costIndex}` : ""}</span>
+        {fmaBoxes(a)}
+        <span className="gv-fma-x mono">{fms.phase ? `${fms.phase}${thr}${fms.costIndex != null ? ` · CI ${fms.costIndex}` : ""}` : fms.costIndex != null ? `CI ${fms.costIndex}` : ""}</span>
       </div>
       <div className="gv-deck">
         <dl className="gv-kv gv-fms mono">
@@ -1632,9 +1672,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
           <Tile k="Speedbrake" v={sbText(a)} />
           <Tile k="Autobrake" v={a.autobrake == null ? null : a.autobrake === "off" ? "OFF" : a.autobrake} />
           <div className="gv-fmas">
-            {fmaBox("AP1", a.ap1)}
-            {fmaBox("AP2", a.ap2)}
-            {fmaBox("A/THR", a.athr)}
+            {fmaBoxes(a)}
           </div>
         </div>
       </div>

@@ -984,6 +984,8 @@ html.screen-mode body > :not(.screen-root) {
 }
 .gm-land {
   fill: color-mix(in srgb, var(--gs-ink) 16%, var(--gs-bg));
+  /* 1.18.1: the land's holes (the Caspian) are sea, as on the planner's map */
+  fill-rule: evenodd;
 }
 /* as on the design sheet: coast in light ink, borders dashed, a faint grid */
 .gm-grid {

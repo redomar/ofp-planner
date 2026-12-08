@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { standsFrom, type Stand } from "./traffic";
-import { aircraftStatus, isA350Probe, keepEvents, keepPages, mcduPage, mergeProbe, statusEvents, type DeckEvent, type McduPage, type ProbeValues } from "./deck";
+import { aircraftStatus, isA350Probe, isPmdgProbe, keepEvents, keepPages, mcduPage, mergeProbe, pmdgProbe, statusEvents, type DeckEvent, type McduPage, type ProbeValues } from "./deck";
 import { fitToRoute, mergeTrail, startState, step, type FeedSample, type FeedSource, type FlightContext, type FlightPlan, type FlightState, type FlightSummary } from "./core";
 import { LINK_PORT, linkSource, replaySource, vatsimSource, type FeedStatus } from "./sources";
 
@@ -149,8 +149,14 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       }
       const path = trail;
       put({ state: now, using: from, trail: path });
-      // 1.16.5: the A350 has no engine master value; the sample's running engines go into its cockpit
-      if (probe && isA350Probe(probe) && s.engines && s.engines.length >= 2) {
+      // 1.18.1: the PMDG 777's own figures ride on each sample; they go into the cockpit as "PMDG:" values
+      if (s.pmdg) {
+        b777 = true;
+        knownCockpit = true;
+        onProbe(pmdgProbe(s.pmdg, s), false);
+      }
+      // 1.16.5: the A350 (and the 777) have no engine master value; the sample's running engines go into the cockpit
+      if (probe && (isA350Probe(probe) || isPmdgProbe(probe)) && s.engines && s.engines.length >= 2) {
         const v = { "GENERAL ENG COMBUSTION:1": s.engines[0] ? 1 : 0, "GENERAL ENG COMBUSTION:2": s.engines[1] ? 1 : 0 };
         if (Object.entries(v).some(([k, x]) => probe![k] !== x)) onProbe(v, false);
       }
@@ -199,6 +205,8 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
     // the probe's cockpit fields are read for a Fenix (its L:vars) and the iniBuilds A350 (its L:INI_ ones,
     // 1.16.5); any other aircraft reads the Fenix's as 0, which would say beacon off and gear up
     let knownCockpit = true;
+    // 1.18.1: a PMDG 777 (OFP Tower's profile, or its figures on a sample): its CDU pages are Boeing's
+    let b777 = false;
     const onProbe = (v: Record<string, unknown>, full: boolean, quiet = false) => {
       if (!knownCockpit) return;
       const before = probe ? aircraftStatus(probe) : null;
@@ -213,7 +221,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       put({ probe, events });
     };
     const onMcdu = (unit: number, rows: unknown, t: number) => {
-      const pg = mcduPage(unit, t, rows);
+      const pg = mcduPage(unit, t, rows, b777);
       if (!pg) return;
       pages = keepPages(pages, pg);
       put({ mcdu: pages });
@@ -221,7 +229,8 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
     // OFP Tower (re)connected: it resends what it holds right after, so drop what an earlier run sent
     // (a Fenix's cockpit and pages on a screen left open into an A350 flight)
     const onHello = (profile: string | null | undefined) => {
-      knownCockpit = profile === undefined || (profile != null && /fenix|a350/i.test(profile));
+      knownCockpit = profile === undefined || (profile != null && /fenix|a350|777/i.test(profile));
+      b777 = profile != null && /777/.test(profile);
       probe = null;
       pages = [];
       events = [];
