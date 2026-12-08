@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.1 — 2026-12-08
+
+- **Fixed: "7 min to landing" on the way down into Dhaka, when it was nearer 15.** In the descent the landing time took the current ground speed all the way to the runway. It also took the straight-line distance, because the SimBrief route ends where the arrival procedure starts. Now:
+  - On the PMDG 777, the distance to go is its FMC's, along the arrival (48 nm against the straight line's 33).
+  - In the descent and approach, the landing time takes the speed falling to about 150 kt on the final: the average of the current speed and that.
+  - The flight computer's own landing time still comes first when there's a recent one.
 ## 1.19.0 — 2026-12-08
 
 - **The strip can show the top of descent: when, and where on the route.** A new option for the strip look ("Top of descent" in the Stream panel, `.td` in a look code, e.g. `strip.s.td`). In the climb and cruise it adds "T/D · after CEA 17:12Z". The distance is the PMDG 777 FMC's, else the board's estimate (3 nm per 1,000 ft to lose). The place is the route fix it comes after ("at" when within 5 nm). In the cruise it takes the level V/S tile's place, so the strip stays one row. It goes once the descent starts.
