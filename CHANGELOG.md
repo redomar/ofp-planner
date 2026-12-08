@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.0 — 2026-12-08
+
+- **New: the PMDG 777's own route on the map (OFP Tower).** Tower now reads the active route's LEGS pages from the 777's CDU and looks each fix up in the aircraft's own navigation data (read-only). It sends the route to the board in the same form as the Fenix's. Fixes already flown stay in front, marked as passed. The selected STAR and approach are completed down to the runway, even when the last LEGS page is never opened. Unexecuted (MOD) pages and route reloads are ignored. The board needs no change. So far this is tested on a replay of the Dhaka flight, not yet on a live one.
+
 ## 1.19.1 — 2026-12-08
 
 - **Fixed: "7 min to landing" on the way down into Dhaka, when it was nearer 15.** In the descent the landing time took the current ground speed all the way to the runway. It also took the straight-line distance, because the SimBrief route ends where the arrival procedure starts. Now:

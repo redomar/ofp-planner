@@ -322,6 +322,7 @@ def main():
     if probe_log and profile and profile.get("name") == "Fenix":
         start_mcdu_thread(plan_q)            # MCDU pages go into the recording with the plan lines
     pmdg = None
+    pmdg_route = None
     if profile and profile.get("pmdg") == "777":
         # PMDG 777: cockpit state + CDU screens from its SDK data areas (read-only, own connection).
         # Needs [SDK] EnableDataBroadcast=1 / EnableCDUBroadcast.0/.1=1 in 777_Options.ini.
@@ -332,6 +333,14 @@ def main():
             if probe_log or link:
                 pmdg777.start_cdu_thread(pmdg, plan_q)
             overrides = overrides + [f for f in pmdg777.OVERRIDES if f not in overrides]
+            if link:
+                # The FMC route with positions (LEGS pages + the 777's own navdata), as a "plan".
+                try:
+                    import pmdg777_route
+                    pmdg_route = pmdg777_route.RouteBuilder()
+                    pmdg777_route.start_route_thread(pmdg, pmdg_route, link, plan_q, data_fn=pmdg.latest)
+                except Exception as e:
+                    print(f"OFP Tower: 777 route off ({type(e).__name__}: {e})", file=sys.stderr)
 
     # pendingTd: touchdowns not yet written (a short bounce can put two between 1 Hz lines).
     # tdCount numbers the contacts of one landing: 1 = the landing, 2+ = bounces.
@@ -484,6 +493,8 @@ def main():
                             pmdg777.apply(rec, pd)        # the 777's own switches, doors and FMC figures
                         except Exception as e:
                             rec["pmdgError"] = f"{type(e).__name__}: {e}"
+                    if pmdg_route is not None:
+                        pmdg_route.note_position(rec.get("lat"), rec.get("lon"))
                 if raw:
                     rec["raw"] = raw
                 if replay_guard.check(rec):
