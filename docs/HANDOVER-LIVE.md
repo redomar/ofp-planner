@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.18.2**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.19.0**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -54,7 +54,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.18.2
 | 1.17.19 | Bounce rule: Tower `recorder.note_ground` counts a contact after the landing as a bounce only after ≥ `BOUNCE_MIN_FT` (2 ft gear height) for ≥ `BOUNCE_MIN_S` (1 s); less is `rec["skips"]`, summary `landing.skips`. Board: `FeedSample.skips`, `Stamps.skips`, `afterContact()` → " · skipped" only without a bounce; `tools/skip_test.py` | |
 | 1.18.0 | Tower `pmdg777.py` (from the PC, live there since 2026-12-08): profile "PMDG 777" (`pmdg: "777"`), `Reader` on its own SimConnect connection to `PMDG_777X_Data` + CDU 0/1; `apply()` overrides park brake, signs, emer lights, beacon, doors and adds `rec.pmdg`; `start_cdu_thread` → `mcdu` lines; `tools/pmdg777_test.py`. Board unchanged | |
 | 1.18.1 | 777 on the board: `toSample` keeps `pmdg` (`pmdgOf`); the feed puts it into the probe as `PMDG:` values (`pmdgProbe`), `aircraftStatus` → `pmdg777Status` (`boeing`, `lnav`, `vnav`), `pmdgFigures` for the deck, `mcduPage(…, b777)` with `kind777`, `pageFigures` skips 777 pages; `fmaBoxes`. World airports: `loadWorldAirports()` + BoardApp `endAirports` when an OFP/FMS end is missing. `.gm-land` even-odd. `GateMap` measures its box (ResizeObserver) for H | |
-| 1.18.2 | `activeLeg777(pages)` (deck.ts: LEGS 1/N, first `lm` row, NM on the row above) → `routeAhead(…, activeId)` picks the 777's next fix like the Fenix's `plan.active`; `withSummaryTimes(st, summary, now)` (core.ts) fills OUT/OFF from OFP Tower's summary after a reload, not from a landed summary; `progressEta777(pages, dest)` (PROGRESS 1/N, the DEST row's hhmmZ) → `liveFacts(…, mcdu)` as the FMS arrival when under 10 min old and within 30 min of the calculation | this release |
+| 1.18.2 | `activeLeg777(pages)` (deck.ts: LEGS 1/N, first `lm` row, NM on the row above) → `routeAhead(…, activeId)` picks the 777's next fix like the Fenix's `plan.active`; `withSummaryTimes(st, summary, now)` (core.ts) fills OUT/OFF from OFP Tower's summary after a reload, not from a landed summary; `progressEta777(pages, dest)` (PROGRESS 1/N, the DEST row's hhmmZ) → `liveFacts(…, mcdu)` as the FMS arrival when under 10 min old and within 30 min of the calculation | |
+| 1.19.0 | Look option `td` (strip only; `Look.td`, StreamStudio checkbox): T/D tile from `PMDG:todNm` else `descentAhead`, the fix it follows from `routeAhead(…, 60)`; replaces the level V/S tile. Released with typecheck + build + one render only (owner asked for no long test) | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
