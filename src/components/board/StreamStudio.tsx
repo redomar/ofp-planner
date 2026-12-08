@@ -801,6 +801,15 @@ function LookEditor({
               <small className="muted">Flaps, gear, lights, spoilers, autobrake, AP and A/THR, engines, APU, baro, squawk: a change shows for 30 s, then the look is as it was. From OFP Tower (Fenix, A350).</small>
             </div>
           )}
+          {cur.v === "strip" && (
+            <label className="st-check">
+              <input type="checkbox" checked={!!cur.td} onChange={(e) => setCur({ td: e.target.checked })} />
+              <span>
+                Top of descent
+                <small>In the climb and cruise: when (UTC) and where on the route, from the FMC (PMDG 777) or the board&apos;s estimate.</small>
+              </span>
+            </label>
+          )}
           {SHOWS_VS.includes(cur.v) && (
             <label className="st-check">
               <input type="checkbox" checked={cur.vs} onChange={(e) => setCur({ vs: e.target.checked })} />

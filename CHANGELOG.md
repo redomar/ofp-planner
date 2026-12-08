@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.0 — 2026-12-08
+
+- **The strip can show the top of descent: when, and where on the route.** A new option for the strip look ("Top of descent" in the Stream panel, `.td` in a look code, e.g. `strip.s.td`). In the climb and cruise it adds "T/D · after CEA 17:12Z". The distance is the PMDG 777 FMC's, else the board's estimate (3 nm per 1,000 ft to lose). The place is the route fix it comes after ("at" when within 5 nm). In the cruise it takes the level V/S tile's place, so the strip stays one row. It goes once the descent starts.
 ## 1.18.2 — 2026-12-08
 
 - **The 777's next waypoint, as the Fenix's.** The route cards, the route view and the Flight plan side now take the PMDG 777's next waypoint from its CDU, as they take the Fenix's from its FMS. The active waypoint is the first large magenta row on its LEGS page 1. Between LEGS pages, or for a waypoint not on the SimBrief route (a direct-to), the next fix is worked out from the aircraft's position, as before.

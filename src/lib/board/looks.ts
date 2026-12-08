@@ -81,6 +81,8 @@ export interface Look {
   belt: boolean;
   /** 1.13.3, strip and pills: the vertical speed (climbing and descending only, on the pills). */
   vs: boolean;
+  /** 1.19.0, strip: the top of descent, when and where (climb and cruise only). */
+  td?: boolean;
   /** 1.14, flip cards: the back sides only, `hold` s each (a rotation step that shows the numbers or the plan). */
   only: boolean;
   /** 1.16, strip and pills: cockpit changes (flaps, gear, lights, AP…) pop up for 30 s on this side. */
@@ -186,6 +188,7 @@ export function lookFrom(token: string): Look | null {
     else if (p === "nb") l.belt = false;
     else if (p === "wb") l.belt = true;
     else if (p === "nvs") l.vs = false;
+    else if (p === "td") l.td = true;
     else if (p === "bo") l.only = true;
     else if (p === "nl") l.notify = "l";
     else if (p === "nr") l.notify = "r";
@@ -214,6 +217,7 @@ export function lookTo(l: Look): string {
   }
   if (l.belt !== d.belt) out.push(l.belt ? "wb" : "nb");
   if (!l.vs && SHOWS_VS.includes(l.v)) out.push("nvs");
+  if (l.td && l.v === "strip") out.push("td");
   if (l.notify !== "r" && SHOWS_VS.includes(l.v)) out.push(l.notify === "l" ? "nl" : "nx");
   if (BOARD_VIEWS.includes(l.v)) {
     if (l.side !== d.side) out.push(l.side);

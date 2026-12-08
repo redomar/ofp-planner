@@ -1711,6 +1711,21 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   }
 
   if (v2 === "strip") {
+    // 1.19.0, .td: the top of descent, when and where, in the climb and cruise. Its distance from the
+    // 777's FMC, else the board's estimate (3 nm per 1,000 ft); where: the route fix it comes after
+    const tdNm = (() => {
+      if (!lk.td || !sm || !p.live || !(p.live.phase === "climb" || p.live.phase === "cruise")) return null;
+      const fmc = p.probe?.["PMDG:todNm"];
+      return typeof fmc === "number" && fmc >= 0 ? fmc : (td?.nm ?? null);
+    })();
+    const tdTile = (() => {
+      if (tdNm == null || !sm || sm.gs < 100) return null;
+      const when = zClock(sm.t + (tdNm / sm.gs) * 3_600_000);
+      const fixes = (routeAhead(f, p.plan, sm, 60, act777)?.next ?? []).filter((x) => x.nm <= tdNm + 5);
+      const at = fixes[fixes.length - 1];
+      const where = at ? (Math.abs(tdNm - at.nm) <= 5 ? `at ${at.id}` : `after ${at.id}`) : null;
+      return { k: where ? `T/D · ${where}` : "T/D", v: when };
+    })();
     return (
       <div className="gv gv-over" style={style} {...at} role="region" aria-label={label}>
         <div className="gv-strip">
@@ -1724,7 +1739,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
           <Progress f={f} facts={facts} showToGo={false} />
           <Tile k="Level" v={facts.alt} />
           <Tile k="Speed" v={facts.gs} unit="kt" />
-          {lk.vs && facts.vs && <Tile k="V/S" v={facts.vs.text} unit={facts.vs.dir !== "level" ? "fpm" : undefined} />}
+          {tdTile ? <Tile k={tdTile.k} v={tdTile.v} /> : null}
+          {lk.vs && facts.vs && !(tdTile && facts.vs.dir === "level") && <Tile k="V/S" v={facts.vs.text} unit={facts.vs.dir !== "level" ? "fpm" : undefined} />}
           <div className={`gv-strip-st gs-${facts.tone}`} aria-live="polite">
             <small>{facts.minLeft != null ? `${facts.status} · landing in` : facts.status}</small>
             <b className="mono">{facts.minLeft != null ? mins(facts.minLeft) : (facts.line ?? facts.status)}</b>
