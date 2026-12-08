@@ -151,6 +151,10 @@ The board's "Aircraft status" and "Flight deck" sides, the Cockpit strip and the
   - The Flight deck shows four of these by phase (`deckRows`): on the ground trip, block, V-speeds and take-off; in climb and cruise arrival, fuel at arrival, T/D, managed speed (then levels, FOB); in descent and approach arrival, fuel, the approach and the next fix (then VDEV).
   - Fenix's "SIMULATOR CONTROL" (an MCDU2 menu) is an "other" page and is never chosen for the deck.
 - Without these messages (OFP Tower from before, another aircraft) the sides and the strip are skipped, never shown empty.
+- **PMDG 777 (OFP Tower 1.18.0, `tower/pmdg777.py`)**: no L:vars or probe. OFP Tower opens its own read-only SimConnect connection to PMDG's SDK data areas (`PMDG_777X_Data`, 684 bytes, and the left/right CDU screens `PMDG_777X_CDU_0`/`_1`, which only answer timed requests). It needs `[SDK] EnableDataBroadcast=1`, `EnableCDUBroadcast.0=1`, `EnableCDUBroadcast.1=1` in the aircraft's `work\777_Options.ini` and an aircraft reload. Nothing is written to the sim.
+  - The sample's `parkBrake`, `seatbelts` (AUTO resolved: on with gear down, flaps out or below 10,300 ft), `noSmoking`, `emerExitLt`, `beacon` and `doors` (1L, 1R, 2L, 2R, % open) come from the 777, and the header lists them in `overrides`.
+  - A new sample field `pmdg`: `flt`, `crzFt`, `v1`/`vr`/`v2`, `toFlaps`, `vref`, `ldgFlaps`, `thrLim`, `todNm`, `destNm`, `perfDone`, `flaps` (deg), `gearDown`, `speedbrake`, `autobrake`, `ap`/`at`/`lnav`/`vnav`, `mcpAlt`/`mcpHdg`/`mcpSpd` (Mach below 10), `apu`, `chocks`, `fuelKg`, `lights{…}`, `doorsAll` (16 raw PMDG door states). Empty FMC values are null; a failure is `pmdgError`. The board doesn't read it yet.
+  - CDU pages go out as the same `mcdu` messages, in the Fenix's code style (PMDG red → `a`, its arrows → `<` `>`). The recording line also has `rows` (all 14) and `"src":"pmdg777"`. The board's deck card picks only Airbus pages, so a 777 page is never shown there yet.
 
 ## Traffic and stands (1.17)
 

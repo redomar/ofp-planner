@@ -21,6 +21,13 @@
         "seatbelts":  { "var": "L:INI_SEATBELTS_ON",      "unit": "number", "type": "bool", "confirmed": true },
         "noSmoking":  { "var": "L:INI_NO_SMOKING_SWITCH", "unit": "number", "type": "enum", "values": { "0": "on", "1": "auto", "2": "off" }, "confirmed": true }
       }
+    },
+    {
+      "name": "PMDG 777",
+      "match": "777",
+      "pmdg": "777",
+      "_comment": "Cockpit fields (park brake, signs, emergency lights, beacon, doors) and the left/right CDU screens come from the PMDG SDK data areas (pmdg777.py), not L:vars. Needs [SDK] EnableDataBroadcast=1, EnableCDUBroadcast.0=1, EnableCDUBroadcast.1=1 in LocalState\\WASM\\MSFS2024\\pmdg-aircraft-77w\\work\\777_Options.ini (set 2026-12-08) and an aircraft reload. Without them the standard SimVars are used.",
+      "vars": {}
     }
   ]
 }

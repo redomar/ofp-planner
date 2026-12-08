@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.17.19**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.18.0**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -51,7 +51,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.17.1
 | 1.17.16 | `fuelAtDest(s, toGo, f)`: OFP plan_landing + (FOB − `plannedFobAt`, from navlog `fuel_plan_onboard`), the flow projection as fallback; `deckRows(fms, est)` fills from `DeckEstimates`, hides empty rows when no FMS page; Tower `fuel_rate.py` + profile `fuelUsed` → ffKgH (A350) | |
 | 1.17.17 | Tower `sim_ready.py`: `placeholder()` (0°N at 0/90/180°E), `wait_for_aircraft()` before the profile; touchdowns need ≥ 30 kt, take-offs ≥ 40 kt (`MIN_TOUCHDOWN_GS_KT`, `MIN_TAKEOFF_GS_KT`) | |
 | 1.17.18 | Board side of the same: `realPos()` in `src/lib/feed/core.ts` matches Tower's placeholder spots; `step()` won't leave the ground below `RULE.takeoffGs` before take-off; `toSummary()` drops an `on` before `out` with its landing figures; verify section "sim loading" | |
-| 1.17.19 | Bounce rule: Tower `recorder.note_ground` counts a contact after the landing as a bounce only after ≥ `BOUNCE_MIN_FT` (2 ft gear height) for ≥ `BOUNCE_MIN_S` (1 s); less is `rec["skips"]`, summary `landing.skips`. Board: `FeedSample.skips`, `Stamps.skips`, `afterContact()` → " · skipped" only without a bounce; `tools/skip_test.py` | this release |
+| 1.17.19 | Bounce rule: Tower `recorder.note_ground` counts a contact after the landing as a bounce only after ≥ `BOUNCE_MIN_FT` (2 ft gear height) for ≥ `BOUNCE_MIN_S` (1 s); less is `rec["skips"]`, summary `landing.skips`. Board: `FeedSample.skips`, `Stamps.skips`, `afterContact()` → " · skipped" only without a bounce; `tools/skip_test.py` | |
+| 1.18.0 | Tower `pmdg777.py` (from the PC, live there since 2026-12-08): profile "PMDG 777" (`pmdg: "777"`), `Reader` on its own SimConnect connection to `PMDG_777X_Data` + CDU 0/1; `apply()` overrides park brake, signs, emer lights, beacon, doors and adds `rec.pmdg`; `start_cdu_thread` → `mcdu` lines; `tools/pmdg777_test.py`. Board unchanged | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

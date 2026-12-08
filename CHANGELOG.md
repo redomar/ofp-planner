@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0 — 2026-12-08
+
+- **OFP Tower reads the PMDG 777.** A new "PMDG 777" profile reads the aircraft's own cockpit state and both CDU screens through PMDG's data feed, over its own read-only connection: nothing is written to the sim.
+  - The park brake, seatbelt and no-smoking signs, emergency lights, beacon and the four main doors now come from the 777 itself, so the board's boarding, doors and signs follow the real switches.
+  - OFP Tower also sends the 777's FMC and panel figures (V-speeds, thrust limit, flaps, autopilot modes, MCP settings, lights, fuel) and its CDU pages. The board doesn't show these yet.
+  - Needs PMDG's data feed switched on in the aircraft's `777_Options.ini` (`[SDK] EnableDataBroadcast=1`, `EnableCDUBroadcast.0=1`, `EnableCDUBroadcast.1=1`), then an aircraft reload. Restart OFP Tower to get it; nothing changes on the site.
 ## 1.17.19 — 2026-12-01
 
 - **A skip after touchdown is no longer a bounce.** On BAW393 at Heathrow (29 Nov) the wheels came up a few inches for under 2 s after a −267 fpm touchdown, and the board said "1 bounce". Now a contact after the landing counts as a bounce only if the wheels were at least 2 ft off the ground for at least 1 s in between. A smaller one is a skip: the landing reads "−267 fpm · skipped", and the ending card says "G · skipped". A real bounce still says "1 bounce".

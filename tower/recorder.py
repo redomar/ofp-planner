@@ -321,6 +321,17 @@ def main():
     replay_guard = ReplayGuard()
     if probe_log and profile and profile.get("name") == "Fenix":
         start_mcdu_thread(plan_q)            # MCDU pages go into the recording with the plan lines
+    pmdg = None
+    if profile and profile.get("pmdg") == "777":
+        # PMDG 777: cockpit state + CDU screens from its SDK data areas (read-only, own connection).
+        # Needs [SDK] EnableDataBroadcast=1 / EnableCDUBroadcast.0/.1=1 in 777_Options.ini.
+        import pmdg777
+        dll = args.dll or (FALLBACK_DLL if os.path.exists(FALLBACK_DLL) else None)
+        if dll:
+            pmdg = pmdg777.Reader(dll).start()
+            if probe_log or link:
+                pmdg777.start_cdu_thread(pmdg, plan_q)
+            overrides = overrides + [f for f in pmdg777.OVERRIDES if f not in overrides]
 
     # pendingTd: touchdowns not yet written (a short bounce can put two between 1 Hz lines).
     # tdCount numbers the contacts of one landing: 1 = the landing, 2+ = bounces.
@@ -466,6 +477,13 @@ def main():
                 if td_g:
                     rec["tdPeakG"] = td_g                 # written ~2 s after the first contact
                 rec["g"] = num(d[BASE["g"]], 2)
+                if pmdg is not None:
+                    pd = pmdg.latest()
+                    if pd is not None:
+                        try:
+                            pmdg777.apply(rec, pd)        # the 777's own switches, doors and FMC figures
+                        except Exception as e:
+                            rec["pmdgError"] = f"{type(e).__name__}: {e}"
                 if raw:
                     rec["raw"] = raw
                 if replay_guard.check(rec):
