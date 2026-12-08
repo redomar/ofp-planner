@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.19.1**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.20.0**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -56,7 +56,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.19.1
 | 1.18.1 | 777 on the board: `toSample` keeps `pmdg` (`pmdgOf`); the feed puts it into the probe as `PMDG:` values (`pmdgProbe`), `aircraftStatus` → `pmdg777Status` (`boeing`, `lnav`, `vnav`), `pmdgFigures` for the deck, `mcduPage(…, b777)` with `kind777`, `pageFigures` skips 777 pages; `fmaBoxes`. World airports: `loadWorldAirports()` + BoardApp `endAirports` when an OFP/FMS end is missing. `.gm-land` even-odd. `GateMap` measures its box (ResizeObserver) for H | |
 | 1.18.2 | `activeLeg777(pages)` (deck.ts: LEGS 1/N, first `lm` row, NM on the row above) → `routeAhead(…, activeId)` picks the 777's next fix like the Fenix's `plan.active`; `withSummaryTimes(st, summary, now)` (core.ts) fills OUT/OFF from OFP Tower's summary after a reload, not from a landed summary; `progressEta777(pages, dest)` (PROGRESS 1/N, the DEST row's hhmmZ) → `liveFacts(…, mcdu)` as the FMS arrival when under 10 min old and within 30 min of the calculation | |
 | 1.19.0 | Look option `td` (strip only; `Look.td`, StreamStudio checkbox): T/D tile from `PMDG:todNm` else `descentAhead`, the fix it follows from `routeAhead(…, 60)`; replaces the level V/S tile. Released with typecheck + build + one render only (owner asked for no long test) | |
-| 1.19.1 | `liveFacts(…, probe)`: toGo = `PMDG:destNm` when airborne; descent/approach calc at max(150, (min(gs, 450) + 150) / 2) kt (`FINAL_KT`). The Y-shaped water SE of DAC is the Meghna estuary in Natural Earth's coastline, not the even-odd fill (same with nonzero) | this release |
+| 1.19.1 | `liveFacts(…, probe)`: toGo = `PMDG:destNm` when airborne; descent/approach calc at max(150, (min(gs, 450) + 150) / 2) kt (`FINAL_KT`). The Y-shaped water SE of DAC is the Meghna estuary in Natural Earth's coastline, not the even-odd fill (same with nonzero) | |
+| 1.20.0 | Tower `pmdg777_route.py` (from the PC, live there since 2026-12-08 21:01): 777 LEGS pages + its navdata → a `plan` (`source: "pmdg777-fmc"`), same shape as the Fenix one; `recorder.py` starts `start_route_thread` when linked and feeds `note_position`. Board unchanged. Test needs the PC's navdata | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
