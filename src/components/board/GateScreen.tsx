@@ -9,7 +9,7 @@ import type { GateFlight, GateState } from "@/lib/board/gate";
 import { aircraft } from "@/lib/aircraft";
 import { landingText, phaseLabel, type FlightPhase, type FlightPlan, type FlightState } from "@/lib/feed/core";
 import { altText, Belt, liveFacts } from "./GateViews";
-import type { McduPage } from "@/lib/feed/deck";
+import type { McduPage, ProbeValues } from "@/lib/feed/deck";
 
 /** Destination weather for the info strip. */
 export interface GateWx {
@@ -118,6 +118,7 @@ export function GateScreen({
   source = null,
   plan = null,
   mcdu = null,
+  probe = null,
   belt = true,
   countdown,
 }: {
@@ -132,6 +133,8 @@ export function GateScreen({
   plan?: FlightPlan | null;
   /** 1.18.2: the CDU pages (the PMDG 777's PROGRESS page gives its time at the destination). */
   mcdu?: McduPage[] | null;
+  /** 1.19.1: the cockpit values (the PMDG 777's FMC distance to the destination). */
+  probe?: ProbeValues | null;
   /** The seatbelt sign while it's on (a look's setting). */
   belt?: boolean;
   /**
@@ -240,7 +243,7 @@ export function GateScreen({
   // with a live feed past the gate, the steps run on to the arrival gate and the times are the
   // ones stamped (est. for what's still to come)
   const inFlight = !!live && live.stage !== "ready" && !g.pin && !g.cancelled;
-  const lf = live ? liveFacts(f, g, live, now, plan, mcdu) : null;
+  const lf = live ? liveFacts(f, g, live, now, plan, mcdu, probe) : null;
   const fIdx = inFlight ? FLIGHT_STEPS.findIndex((x) => x.of.includes(live!.phase)) : -1;
   const fTime = (k: string): string => {
     if (!live) return "";

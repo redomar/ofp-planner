@@ -143,8 +143,10 @@ export function routeToGo(f: GateFlight, given: FlightPlan | null | undefined, p
 
 /** The average ground speed of a descent and approach (kt), for the landing time without the FMS's. */
 const DESCENT_KT = 300;
+/** About the ground speed on the final approach (kt). */
+const FINAL_KT = 150;
 
-export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null, mcdu: McduPage[] | null = null): LiveFacts {
+export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null, mcdu: McduPage[] | null = null, probe: ProbeValues | null = null): LiveFacts {
   const t = screenNow(now, f, g);
   const etd = f.stdMs + g.delay * MIN;
   const plannedEta = f.block != null ? etd + f.block * MIN : null;
@@ -170,7 +172,10 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
   const air = live.stage === "flying" && live.phase !== "landed" && live.phase !== "taxiIn";
   // along the programmed route when there is one (OFP Tower, Fenix), else straight to the airport
   const byRoute = routeToGo(f, plan, s);
-  const toGo = Math.round(byRoute?.toGo ?? distNm(s, f.to));
+  // 1.19.1: the PMDG 777's FMC distance to the destination (along its arrival, which the SimBrief route
+  // doesn't have) over the route's or the straight line's
+  const fmcDest = probe?.["PMDG:destNm"];
+  const toGo = Math.round(air && typeof fmcDest === "number" && fmcDest > 0 ? fmcDest : (byRoute?.toGo ?? distNm(s, f.to)));
   // the FMS's time at the runway (OFP Tower, Fenix) knows the descent and the approach; else the
   // distance at the ground speed, which takes the cruise speed all the way down
   // after a go-around: no landing time until the next approach (vectors, a hold: nobody knows yet)
@@ -193,7 +198,10 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
   // has it) at about 300 kt over the ground, not the cruise's speed all the way to the runway
   const descNm = live.phase === "cruise" || live.phase === "climb" ? Math.max(0, ((levelFt(s) - (f.to.elevFt ?? 0)) / 1000) * 3) : 0;
   const descKt = Math.min(speed, DESCENT_KT);
-  const calcMin = air && s.gs > 60 ? (Math.max(0, toGo - descNm) / speed + Math.min(toGo, descNm) / descKt) * 60 : null;
+  // 1.19.1: on the way down the speed keeps falling, to about 150 kt on the final: the average of now's and that
+  const down = live.phase === "descent" || live.phase === "approach";
+  const downKt = Math.max(FINAL_KT, (Math.min(speed, DESCENT_KT * 1.5) + FINAL_KT) / 2);
+  const calcMin = air && s.gs > 60 ? (down ? toGo / downKt : Math.max(0, toGo - descNm) / speed + Math.min(toGo, descNm) / descKt) * 60 : null;
   // a 777 CDU time more than 30 min off the calculation isn't trusted (a stale page, another route)
   const fmsMin = fmsOn != null ? Math.max(0, (fmsOn - s.t) / MIN) : null;
   const trust = fmsMin != null && (at777 == null || fmsArrival(plan, f.to, s.t) != null || calcMin == null || Math.abs(fmsMin - calcMin) <= 30);
@@ -1404,7 +1412,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   // sides while OFP Tower (Fenix) isn't sending them (a preview asked for a side shows it anyway)
   const lk = VIEW_INFO[p.look.v].flip ? { ...p.look, backs: shownBacks(p.look.backs, p.back != null ? {} : deckHas(p.probe, p.mcdu)) } : p.look;
   const view = lk.v;
-  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} mcdu={p.mcdu ?? null} belt={lk.belt} />;
+  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} mcdu={p.mcdu ?? null} probe={p.probe ?? null} belt={lk.belt} />;
   if (view === "countdown") {
     // the stream's start: from the page loading, a clock time, or the flight's off-block (its delay too)
     const std = p.flight.source === "fms" ? null : (p.state.stdAt ?? p.flight.stdMs) + p.state.delay * MIN;
@@ -1414,14 +1422,14 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   if (view === "ending") return <EndingView {...p} look={lk} />;
   if (view === "fids" || view === "conn" || view === "fidsw") {
     const T = view === "fids" ? DeparturesBoard : view === "conn" ? ConnectionsCard : BoardWindow;
-    return <T f={p.flight} live={p.live} now={p.now} arrives={liveFacts(p.flight, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null).arrives} look={lk} towerTraffic={p.towerTraffic} stands={p.stands} preview={p.preview} />;
+    return <T f={p.flight} live={p.live} now={p.now} arrives={liveFacts(p.flight, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null, p.probe ?? null).arrives} look={lk} towerTraffic={p.towerTraffic} stands={p.stands} preview={p.preview} />;
   }
   const at = { "data-size": lk.size, "data-pos": lk.pos } as Record<string, string>;
   const f = p.flight;
   const bg = routeColor(f.brand);
   const ink = textOn(bg);
   const accent = f.brand?.colors.secondary && /^#[0-9a-f]{6}$/i.test(f.brand.colors.secondary) && f.brand.colors.secondary.toLowerCase() !== bg.toLowerCase() ? f.brand.colors.secondary : ink;
-  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null);
+  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null, p.probe ?? null);
   const t = screenNow(p.now, f, p.state);
   // two airports in one city (London City → Heathrow): their own names
   const sameCity = cityName(f.to) != null && cityName(f.to) === cityName(f.from);
@@ -1858,7 +1866,7 @@ function EndingView(p: ViewProps & { look?: Look }) {
   const ink = textOn(bg);
   const accent = f.brand?.colors.secondary && /^#[0-9a-f]{6}$/i.test(f.brand.colors.secondary) && f.brand.colors.secondary.toLowerCase() !== bg.toLowerCase() ? f.brand.colors.secondary : ink;
   const style = { "--gs-bg": bg, "--gs-ink": ink, "--gs-accent": accent } as CSSProperties;
-  const facts = liveFacts(f, p.state, p.live, p.now, plan, p.mcdu ?? null);
+  const facts = liveFacts(f, p.state, p.live, p.now, plan, p.mcdu ?? null, p.probe ?? null);
   const fromName = cityName(f.from) ?? f.from.name;
   const toName = cityName(f.to) ?? f.to.name;
   const t = (ms: number | null, tz: string | null) => (ms == null ? null : localClock(ms, tz));
