@@ -665,6 +665,41 @@ export function fmsFigures(pages: McduPage[]): FmsFigures {
   return out;
 }
 
+/** The top of descent: nm and minutes to it; `fms` when the flight computer's, not the board's estimate. */
+export type TopOfDescent = { nm: number; min: number; fms?: boolean };
+
+/** "hh:mm" UTC as a time (ms) near `t` (the next day when it reads more than 12 hours earlier). */
+function utcNear(hhmm: string, t: number): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  const at = t - (t % 86_400_000) + (h * 60 + m) * 60_000;
+  return at < t - 43_200_000 ? at + 86_400_000 : at;
+}
+
+/**
+ * 1.20.1: the flight computer's own top of descent, in the climb and cruise: the PMDG 777's FMC
+ * distance; the Fenix's (T/D) from its MCDU, the PERF CRZ distance (read in the last 20 min, flown
+ * on at the ground speed since), else the (T/D) time on PERF CRZ or F-PLN. Null without one.
+ */
+export function fmsTd(s: { t: number; gs: number } | null | undefined, phase: string | null | undefined, mcdu: McduPage[] | null | undefined, probe: ProbeValues | null | undefined): TopOfDescent | null {
+  if (!s || s.gs < 100 || !(phase === "cruise" || phase === "climb")) return null;
+  const at = (nm: number): TopOfDescent | null => (nm > 1 ? { nm, min: (nm / s.gs) * 60, fms: true } : null);
+  const fmc = probe?.["PMDG:todNm"];
+  if (typeof fmc === "number") return fmc >= 0 ? at(fmc) : null;
+  const pages = [...(mcdu ?? [])].filter((pg) => !pg.b777).sort((a, b) => b.t - a.t);
+  for (const pg of pages) {
+    const x = pageFigures(pg);
+    if (x.tdNm != null && s.t - pg.t < 20 * 60_000) return at(x.tdNm - (s.gs * Math.max(0, s.t - pg.t)) / 3_600_000);
+  }
+  for (const pg of pages) {
+    const x = pageFigures(pg);
+    if (x.tdUtc) {
+      const when = utcNear(x.tdUtc, s.t);
+      return when > s.t + 60_000 ? at((s.gs * (when - s.t)) / 3_600_000) : null;
+    }
+  }
+  return null;
+}
+
 /** One line of the Flight deck's figures. */
 export interface DeckRow {
   k: string;
