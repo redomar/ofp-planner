@@ -96,6 +96,16 @@ export function loadWorldAirports(): Promise<Map<string, Airport>> {
   return worldP;
 }
 
+/** 1.21.0: every airliner runway (OurAirports), for the Landings page. Built by scripts/build-runways.mjs. */
+let runwaysP: Promise<import("@/lib/landings").RunwayRow[]> | null = null;
+export function loadRunways(): Promise<import("@/lib/landings").RunwayRow[]> {
+  runwaysP ??= loadManifest()
+    .then((m) => json<{ runways: import("@/lib/landings").RunwayRow[] }>(`${BASE}runways.json?v=${v(m)}`))
+    .then((f) => f.runways);
+  runwaysP.catch(() => (runwaysP = null));
+  return runwaysP;
+}
+
 export function loadAirline(info: AirlineInfo, m: Manifest): Promise<FlightRow[]> {
   let p = airlineP.get(info.icao);
   if (!p) {

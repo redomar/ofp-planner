@@ -69,6 +69,13 @@ const ICONS = {
       <path d="M8.5 3.5v17M11.5 9.5l2.2 1.2 2.6-3.2M11.5 14.5h4.5" />
     </>
   ),
+  landings: (
+    <>
+      <path d="M3 19.5h18" />
+      <path d="M4.5 9.5l6.2 2.6 3.6-1.1c1.2-.4 2.4.3 2.6 1.5l.1.5-8.3 2.5-5.2-4.3z" />
+      <path d="M13 17.2h5" strokeDasharray="1.6 1.4" />
+    </>
+  ),
   range: (
     <>
       <circle cx="12" cy="12" r="1.6" />
@@ -90,6 +97,7 @@ const PAGES = [
   ["board", "Board", "/board"],
   ["brief", "Brief", "/brief"],
   ["logbook", "Logbook", "/logbook"],
+  ["landings", "Landings", "/landings"],
   ["range", "Range", "/range"],
   ["settings", "Settings", "/settings"],
 ] as const;
