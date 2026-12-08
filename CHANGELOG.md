@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.3 — 2026-12-08
+
+- **OFP Tower waits for the sim instead of quitting (from the PC).** Before, Tower stopped after 15 s without an answer from the sim, which also happened on freezes, loading screens and trips to the menu, and is the likely cause of the stops on 26 Nov and 5 Dec. Now it says it's waiting, checks every 15 s whether MSFS is still running, and reminds every 5 min. It stops only when MSFS says it's closing or is no longer running. A failed sim read now counts as no answer instead of ending the loop. After a menu reload into a different aircraft, Tower still keeps the profile it started with.
+
 ## 1.20.2 — 2026-12-08
 
 - **OFP Tower keeps a log (from the PC).** Everything Tower shows in its window now also goes to a log file in `%TEMP%\ofp-tower`, one file per run, kept 30 days. A crash or an error in a background thread is stamped with its details, and so is the exit. Next time Tower stops on its own, the log will say why. Nothing else in Tower changes, and the site only shows the new version number.
