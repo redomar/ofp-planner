@@ -444,6 +444,38 @@ export function mcduPage(unit: number, t: number, rows: unknown, b777 = false): 
   return { unit: unit === 2 ? 2 : 1, t, rows: r, kind, title: title.slice(0, 30) };
 }
 
+/**
+ * 1.18.2: the 777's active waypoint, from its newest LEGS page 1 (title "… LEGS   1/N"): the first
+ * large magenta row starts with it ("lmDEMKI        sw.832/FL350"), and the small row above has the
+ * course and distance to it ("sw091°    174NM"). Null without one.
+ */
+export function activeLeg777(pages: McduPage[] | null | undefined): { id: string; nm: number | null; t: number } | null {
+  const pg = [...(pages ?? [])].filter((x) => x.b777 && /LEGS/.test(x.title) && /\b1\/\d+$/.test(x.title)).sort((a, b) => b.t - a.t)[0];
+  if (!pg) return null;
+  for (let i = 1; i < pg.rows.length; i++) {
+    const m = /^\s*lm([A-Z0-9]{2,7})\b/.exec(pg.rows[i]);
+    if (!m) continue;
+    const d = /(\d{1,5}(?:\.\d)?)\s*NM\b/.exec(mcduPlain(pg.rows[i - 1] ?? ""));
+    return { id: m[1], nm: d ? Number(d[1]) : null, t: pg.t };
+  }
+  return null;
+}
+
+/**
+ * 1.18.2: the 777's FMC time at the destination, from its newest PROGRESS page 1: the row that
+ * starts with the destination's ICAO code has its ETA as "1717Z". "HH:MM" UTC and when the page
+ * was read, or null.
+ */
+export function progressEta777(pages: McduPage[] | null | undefined, destIcao: string): { hhmm: string; t: number } | null {
+  const pg = [...(pages ?? [])].filter((x) => x.b777 && /PROGRESS/.test(x.title) && /\b1\/\d+$/.test(x.title)).sort((a, b) => b.t - a.t)[0];
+  if (!pg) return null;
+  for (const r of pg.rows) {
+    const m = new RegExp(`^\\s*${destIcao}\\b.*?\\b([01]\\d|2[0-3])([0-5]\\d)Z\\b`).exec(mcduPlain(r));
+    if (m) return { hhmm: `${m[1]}:${m[2]}`, t: pg.t };
+  }
+  return null;
+}
+
 const hhmm = (s: string | undefined) => (s && /^\d{4}$/.test(s) ? `${s.slice(0, 2)}:${s.slice(2)}` : null);
 const toNum = (s: string | undefined) => {
   if (!s) return null;
