@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.2 — 2026-12-08
+
+- **OFP Tower keeps a log (from the PC).** Everything Tower shows in its window now also goes to a log file in `%TEMP%\ofp-tower`, one file per run, kept 30 days. A crash or an error in a background thread is stamped with its details, and so is the exit. Next time Tower stops on its own, the log will say why. Nothing else in Tower changes, and the site only shows the new version number.
+
 ## 1.20.1 — 2026-12-08
 
 - **The Fenix's own top of descent.** The strip's T/D tile, the route card and the plan side now take the T/D from the Fenix's MCDU: the PERF CRZ distance, flown on at the ground speed since it was read, else the (T/D) time on PERF CRZ or F-PLN. The 777 already used its FMC's. The board's estimate (3 nm per 1,000 ft) is only the backup, still marked "est".

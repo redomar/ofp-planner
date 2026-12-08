@@ -551,4 +551,9 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        import tower_log                  # mirror the window to %TEMP%\ofp-tower\tower-<time>-<pid>.log
+        tower_log.start()
+    except Exception as e:
+        print(f"OFP Tower: no log file ({type(e).__name__}: {e})", file=sys.stderr)
     main()
