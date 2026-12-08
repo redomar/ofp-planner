@@ -29,14 +29,14 @@ from datetime import datetime, timezone
 from SimConnect import SimConnect
 from SimConnect.RequestList import Request
 
-from sim_ready import placeholder, near, MIN_TOUCHDOWN_GS_KT
+from sim_ready import placeholder, near, MIN_TOUCHDOWN_GS_KT, StallWatch
 
 FALLBACK_DLL = r"C:\Program Files (x86)\MSFSAddonsLinker\Simconnect_2024\SimConnect.dll"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAST_BELOW_FT = 200      # gear height that switches on fast touchdown polling
 FAST_DT = 0.1            # seconds between fast polls
 FRESH_TIMEOUT = 0.25     # max wait for fresh answers per batch
-SIM_LOST_AFTER = 15      # consecutive 1 s samples with no fresh answer = sim gone
+SIM_LOST_AFTER = 15      # consecutive 1 s samples with no fresh answer = say so, then wait (see StallWatch)
 
 # Standard SimVars used for every aircraft. (name, unit)
 BASE = {
@@ -380,7 +380,8 @@ def main():
             state["onGround"] = on_ground
 
     lines = 0
-    stale = 0
+    stall = StallWatch(quiet_after=SIM_LOST_AFTER)   # waits through freezes / loading; stops when MSFS closes
+    fetch_err = None
     in_menu = False
     try:
         with open(path, "a", encoding="utf-8") as f:
@@ -393,12 +394,21 @@ def main():
             next_tick = time.monotonic()
             while True:
                 t_ms = int(time.time() * 1000)
-                d = sv.fetch(full_keys)
-                stale = 0 if sv.fresh else stale + 1
-                if getattr(sm, "quit", 0) or stale >= SIM_LOST_AFTER:
-                    print("Sim closed or not answering: stopping.", file=sys.stderr)
+                try:
+                    d = sv.fetch(full_keys)
+                    fresh = bool(sv.fresh)
+                    fetch_err = None
+                except Exception as e:                   # a dead / busy connection: treat as no answer
+                    fresh = False
+                    if fetch_err is None:
+                        print(f"OFP Tower: sim read failed ({type(e).__name__}: {e})", file=sys.stderr)
+                    fetch_err = e
+                stop, msg = stall.tick(fresh, getattr(sm, "quit", 0))
+                if msg:
+                    print(f"OFP Tower: {msg}", file=sys.stderr)
+                if stop:
                     break
-                if stale:
+                if not fresh:
                     next_tick += 1.0
                     time.sleep(max(0.0, next_tick - time.monotonic()))
                     continue        # no fresh data: don't write a stale line
