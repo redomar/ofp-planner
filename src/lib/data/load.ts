@@ -76,6 +76,26 @@ export function loadAirports(): Promise<Map<string, Airport>> {
   return airportsP;
 }
 
+/**
+ * 1.18.1: every airport with an IATA code and scheduled service (or a large / medium one), with its
+ * time zone: the ends of an OFP or FMS flight the timetables don't serve (Dhaka, Addis Ababa).
+ * Loaded only when such an end comes up. Built by scripts/build-airports-world.mjs.
+ */
+let worldP: Promise<Map<string, Airport>> | null = null;
+export function loadWorldAirports(): Promise<Map<string, Airport>> {
+  worldP ??= loadManifest()
+    .then((m) => json<AirportsFile>(`${BASE}airports-world.json?v=${v(m)}`))
+    .then((f) => {
+      const map = new Map<string, Airport>();
+      for (const [icao, r] of Object.entries(f.airports) as [string, AirportRow][]) {
+        map.set(icao, { icao, iata: r[0], name: r[1], city: r[2], country: r[3], lat: r[4], lon: r[5], elevFt: r[6], tz: r[7] });
+      }
+      return map;
+    });
+  worldP.catch(() => (worldP = null));
+  return worldP;
+}
+
 export function loadAirline(info: AirlineInfo, m: Manifest): Promise<FlightRow[]> {
   let p = airlineP.get(info.icao);
   if (!p) {

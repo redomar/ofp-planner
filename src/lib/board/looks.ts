@@ -147,7 +147,7 @@ export const BACKS: { k: LookBack; name: string; note: string; ready: boolean; n
   { k: "plan", name: "The FMS plan", note: "The next fixes in the MCDU's colours, constraints and V-speeds.", ready: true },
   { k: "route", name: "The whole route", note: "Every fix on one line, where you are, the trip's times.", ready: true },
   { k: "aircraft", name: "Aircraft status", note: "Lights, flaps, gear, speedbrake, autobrake, engines, APU, transponder, baro. From OFP Tower (Fenix, A350); skipped while it isn't sending.", ready: true },
-  { k: "deck", name: "Flight deck", note: "Autopilot and autothrust, the FMS's arrival time, fuel at arrival, top of descent, and the MCDU page in its colours. From OFP Tower (Fenix; the A350 gives the autopilot only); skipped while it isn't sending.", ready: true },
+  { k: "deck", name: "Flight deck", note: "Autopilot and autothrust, the FMS's arrival time, fuel at arrival, top of descent, and the MCDU page in its colours. From OFP Tower (Fenix, PMDG 777; the A350 gives the autopilot only); skipped while it isn't sending.", ready: true },
 ];
 
 /**

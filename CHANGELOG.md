@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.18.1 — 2026-12-08
+
+- **The PMDG 777 on the board.** With OFP Tower 1.18.0 sending the 777's own figures:
+  - **Flight deck card:** A/P, A/T, LNAV and VNAV, and figures from the 777's FMC by phase: V-speeds, take-off flaps and thrust limit on the ground; top of descent, cruise level and fuel in flight; VREF and landing flaps on approach. The thrust limit shows next to the phase in flight ("CLB · CLB 1"). The CDU page shown is the newest useful one (PROGRESS, the VNAV and REF pages, LEGS, PERF INIT), in its colours.
+  - **Aircraft status side and the cockpit strip:** the 777's lights, flaps in degrees, gear, speedbrake, autobrake (RTO, 1–4, MAX AUTO), engines, APU and chocks. The Fenix L:vars, which read 0 on the 777, aren't used.
+  - **Pop-ups:** "A/P ON", "LNAV ON", "Flaps 20", "Autobrake 2" and the rest, as for the Fenix.
+- **Fixed: airports the timetables don't serve showed as ICAO codes in UTC.** Dhaka was "VGHS", arriving at "17:55Z". An OFP or FMS flight's end that isn't in the timetables' airports now comes from a world table: 5,249 airports with IATA codes, cities and time zones (`public/data/airports-world.json`, from OurAirports and mwgg/Airports, built by `scripts/build-airports-world.mjs`). It loads only when needed. Dhaka now reads DAC, and the arrival is in Dhaka time.
+- **Fixed: the Caspian Sea was drawn as land** on the board's maps (it already showed as water on the planner's).
+- **Fixed: the map cut off the route's ends** ("ED" for JED) on a card of a different shape from the one it was drawn for. The map now fits the route to the box it's shown in.
 ## 1.18.0 — 2026-12-08
 
 - **OFP Tower reads the PMDG 777.** A new "PMDG 777" profile reads the aircraft's own cockpit state and both CDU screens through PMDG's data feed, over its own read-only connection: nothing is written to the sim.

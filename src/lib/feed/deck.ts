@@ -42,8 +42,8 @@ export interface AircraftStatus {
   gear: "down" | "up" | "moving" | null;
   /** "armed", "retracted", or deployed (0–100 %). */
   speedbrake: "armed" | "retracted" | number | null;
-  /** "ARMED": the A350 says armed, not the setting. */
-  autobrake: "LO" | "MED" | "MAX" | "ARMED" | "off" | null;
+  /** "ARMED": the A350 says armed, not the setting. The 777's: RTO, DISARM, 1–4, MAX AUTO. */
+  autobrake: "LO" | "MED" | "MAX" | "ARMED" | "off" | "RTO" | "DISARM" | "1" | "2" | "3" | "4" | "MAX AUTO" | null;
   ap1: boolean | null;
   ap2: boolean | null;
   athr: boolean | null;
@@ -67,6 +67,10 @@ export interface AircraftStatus {
   chocks: boolean | null;
   /** Anything at all from the cockpit. */
   any: boolean;
+  /** 1.18.1: a Boeing (the PMDG 777): A/P, A/T, LNAV and VNAV instead of AP1, AP2 and A/THR; flaps in degrees. */
+  boeing?: boolean;
+  lnav?: boolean | null;
+  vnav?: boolean | null;
 }
 
 const LIGHT3: Record<number, Light> = { 0: "off", 1: "auto", 2: "on" };
@@ -80,6 +84,7 @@ export const isA350Probe = (v: ProbeValues | null) => !!v && Object.keys(v).some
 /** The cockpit as the probe last saw it. */
 export function aircraftStatus(v: ProbeValues | null): AircraftStatus {
   const p = v ?? {};
+  if (isPmdgProbe(p)) return pmdg777Status(p);
   if (isA350Probe(p)) return a350Status(p);
   const pick = <T>(k: string, m: Record<number, T>) => {
     const x = num(p, k);
@@ -213,6 +218,136 @@ function a350Status(p: ProbeValues): AircraftStatus {
   };
 }
 
+/* ---------- 1.18.1: the PMDG 777 ---------- */
+
+/**
+ * The PMDG 777 has no L:vars the probe reads: OFP Tower (1.18.0, tower/pmdg777.py) sends its SDK
+ * figures on every sample as `pmdg`. The feed puts them in the probe as "PMDG:" values, so the
+ * status side, the strip, the pop-ups and the Flight deck read them like the Fenix's. The probe's
+ * Fenix L:vars read 0 on the 777 and are never used for it; the standard SimVars (N1, transponder,
+ * baro, cabin, weight, gear travel) are.
+ */
+export const isPmdgProbe = (v: ProbeValues | null) => !!v && Object.keys(v).some((k) => k.startsWith("PMDG:"));
+
+/** The PMDG figures of a sample (as the feed parsed them) as probe values. */
+export function pmdgProbe(pm: Record<string, unknown>, s: { beacon?: boolean | null; seatbelts?: boolean | null }): ProbeValues {
+  const out: ProbeValues = {};
+  const put = (k: string, x: unknown) => {
+    if (typeof x === "boolean") out[`PMDG:${k}`] = x ? 1 : 0;
+    else if (typeof x === "number" && Number.isFinite(x)) out[`PMDG:${k}`] = x;
+    else if (typeof x === "string" && x.length <= 20) out[`PMDG:${k}`] = x;
+    else if (x === null) out[`PMDG:${k}`] = null;
+  };
+  for (const [k, x] of Object.entries(pm)) if (k !== "lights") put(k, x);
+  const l = pm.lights && typeof pm.lights === "object" ? (pm.lights as Record<string, unknown>) : {};
+  for (const k of ["land", "taxi", "strobe", "nav", "logo", "wing", "rwyTurnoff"]) put(`light.${k}`, l[k]);
+  put("beacon", s.beacon ?? null);
+  put("seatbelts", s.seatbelts ?? null);
+  return out;
+}
+
+/** BRAKES_AutobrakeSelector: 0 RTO, 1 OFF, 2 DISARM, 3–6 = 1–4, 7 MAX AUTO. */
+const B777_AB: AircraftStatus["autobrake"][] = ["RTO", "off", "DISARM", "1", "2", "3", "4", "MAX AUTO"];
+
+function pmdg777Status(p: ProbeValues): AircraftStatus {
+  const b = (k: string) => on(p, `PMDG:${k}`);
+  const lamp = (k: string): Light | null => {
+    const x = b(`light.${k}`);
+    return x == null ? null : x ? "on" : "off";
+  };
+  const fl = num(p, "PMDG:flaps");
+  const gearDown = b("gearDown");
+  const gearPct = num(p, "GEAR TOTAL PCT EXTENDED");
+  // FCTL_Speedbrake_Lever: 0 down, 25 armed, more is out (to 100)
+  const sbl = num(p, "PMDG:speedbrake");
+  const ab = num(p, "PMDG:autobrake");
+  const taxi = b("light.taxi");
+  const xcode = num(p, "TRANSPONDER CODE:1");
+  const xst = num(p, "TRANSPONDER STATE:1");
+  const kohl = num(p, "KOHLSMAN SETTING MB:1");
+  const lb = num(p, "TOTAL WEIGHT");
+  const cab = num(p, "PRESSURIZATION CABIN ALTITUDE");
+  const n1 = (k: string) => {
+    const x = num(p, k);
+    return x == null ? null : Math.round(x);
+  };
+  const n1s: [number | null, number | null] = [n1("TURB ENG N1:1"), n1("TURB ENG N1:2")];
+  return {
+    lights: {
+      beacon: b("beacon"),
+      strobe: lamp("strobe"),
+      nav: b("light.nav"),
+      landing: lamp("land"),
+      // the 777's taxi lights are on the nose gear
+      nose: taxi == null ? null : taxi ? "taxi" : "off",
+      turnoff: b("light.rwyTurnoff"),
+    },
+    flaps: fl == null ? null : fl === 0 ? "UP" : String(Math.round(fl)),
+    gear: gearPct != null && gearPct > 0.02 && gearPct < 0.98 ? "moving" : gearDown == null ? null : gearDown ? "down" : "up",
+    speedbrake: sbl == null ? null : sbl < 5 ? "retracted" : sbl <= 26 ? "armed" : Math.min(100, Math.round(((sbl - 25) / 75) * 100)),
+    autobrake: ab == null ? null : (B777_AB[Math.round(ab)] ?? null),
+    ap1: b("ap"),
+    ap2: null,
+    athr: b("at"),
+    lnav: b("lnav"),
+    vnav: b("vnav"),
+    // the samples' GENERAL ENG COMBUSTION (the feed puts it in), else N1
+    engines: [0, 1].map((i) => on(p, `GENERAL ENG COMBUSTION:${i + 1}`) ?? (n1s[i] == null ? null : n1s[i]! > 15)) as [boolean | null, boolean | null],
+    n1: n1s,
+    engMode: null,
+    apu: b("apu"),
+    apuBleed: null,
+    extPower: on(p, "EXTERNAL POWER AVAILABLE:1"),
+    xpdrCode: xcode != null && xcode >= 0 && xcode <= 7777 ? String(Math.round(xcode)).padStart(4, "0") : null,
+    xpdrOn: xst == null ? null : xst >= 3,
+    baro: kohl == null ? null : Math.abs(kohl - 1013.25) < 0.6 ? "STD" : Math.round(kohl),
+    cabinAltFt: cab != null ? Math.round(cab / 10) * 10 : null,
+    weightKg: lb != null && lb > 1000 ? Math.round((lb * 0.45359237) / 100) * 100 : null,
+    brakesC: null,
+    seatbelts: b("seatbelts"),
+    chocks: b("chocks"),
+    any: true,
+    boeing: true,
+  };
+}
+
+/**
+ * The Flight deck's figures from the 777's FMC (its SDK, not its CDU text). `phase` is the board's
+ * own ("CLB", "CRZ", …); the top of descent's time is its distance at the ground speed.
+ */
+export function pmdgFigures(p: ProbeValues | null, phase: string | null, now: number | null, gs: number | null): FmsFigures {
+  const out: FmsFigures = { ...EMPTY, phase };
+  if (!p || !isPmdgProbe(p)) return out;
+  const n = (k: string) => num(p, `PMDG:${k}`);
+  const spd = (k: string) => {
+    const x = n(k);
+    return x != null && x > 50 && x < 300 ? Math.round(x) : null;
+  };
+  out.v1 = spd("v1");
+  out.vr = spd("vr");
+  out.v2 = spd("v2");
+  const tf = n("toFlaps");
+  out.toFlaps = tf ? String(Math.round(tf)) : null;
+  const thr = p["PMDG:thrLim"];
+  out.thrust = typeof thr === "string" && thr ? thr : null;
+  const crz = n("crzFt");
+  out.crzFl = crz && crz > 1000 ? `FL${String(Math.round(crz / 100)).padStart(3, "0")}` : null;
+  const tod = n("todNm");
+  out.tdNm = tod != null && tod >= 0 ? tod : null;
+  if (out.tdNm != null && now != null && gs != null && gs > 100) {
+    const at = new Date(now + (out.tdNm / gs) * 3_600_000);
+    out.tdUtc = `${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}`;
+  }
+  out.destNm = n("destNm");
+  const vref = spd("vref");
+  out.vapp = vref;
+  const lf = n("ldgFlaps");
+  out.ldgConf = lf ? `Flaps ${Math.round(lf)}` : null;
+  const fuel = n("fuelKg");
+  out.fob = fuel != null && fuel > 0 ? fuel / 1000 : null;
+  return out;
+}
+
 /* ---------- the MCDU ---------- */
 
 /**
@@ -264,15 +399,31 @@ export interface McduPage {
   kind: McduKind;
   /** The page's title, plain ("CRZ", "INIT FUEL PREDICTION", "FROM TST123"). */
   title: string;
+  /** 1.18.1: a PMDG 777 CDU page (Boeing titles; no figures are read from its text). */
+  b777?: boolean;
+}
+
+/**
+ * 1.18.1: a 777 CDU page's kind, from its title: PROGRESS, the VNAV pages (ECON CLB / CRZ / PATH DES)
+ * and TAKEOFF / APPROACH REF, RTE LEGS, PERF INIT. "ACT" / "MOD" and the page number don't matter.
+ */
+function kind777(title: string): McduKind {
+  const t = title.replace(/\b(ACT|MOD)\b/g, "").replace(/\d+\/\d+\s*$/, "").replace(/\s+/g, " ").trim();
+  if (/PROGRESS/.test(t)) return "prog";
+  if (/\b(CLB|CRZ|DES)\b/.test(t) || /(TAKEOFF|APPROACH) REF/.test(t)) return "perf";
+  if (/LEGS/.test(t)) return "fpln";
+  if (/PERF INIT/.test(t)) return "initfuel";
+  return "other";
 }
 
 /** What page a screen is, from its plain text (recordings before the title fix carry codes in it). */
-export function mcduPage(unit: number, t: number, rows: unknown): McduPage | null {
+export function mcduPage(unit: number, t: number, rows: unknown, b777 = false): McduPage | null {
   if (!Array.isArray(rows)) return null;
   const r = rows.filter((x): x is string => typeof x === "string").slice(0, 16).map((x) => x.slice(0, 80));
   if (!r.length) return null;
   const plain = r.map(mcduPlain);
   const title = (plain[0] ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+  if (b777) return { unit: unit === 2 ? 2 : 1, t, rows: r, kind: kind777(title), title: title.slice(0, 30), b777: true };
   const all = plain.join("\n");
   // PROG first: its title is the phase ("CRUISE TST123", "GO AROUND TST123"), which can read like a PERF page's
   const kind: McduKind =
@@ -348,6 +499,8 @@ export interface FmsFigures {
   flex: number | null;
   toRwy: string | null;
   toFlaps: string | null;
+  /** 1.18.1, the 777: the thrust limit ("TO 1", "D-TO"). */
+  thrust?: string | null;
   /** PERF APPR: the approach ("ILS22L"), VAPP and VLS (kt), landing flaps ("FULL", "CONF3"). */
   approach: string | null;
   vapp: number | null;
@@ -361,6 +514,8 @@ const EMPTY: FmsFigures = { phase: null, utcDest: null, efob: null, costIndex: n
 
 /** The figures from one page (only those it carries). */
 export function pageFigures(pg: McduPage): Partial<FmsFigures> {
+  // the 777's figures come from its SDK (pmdgFigures), not from its CDU's text
+  if (pg.b777) return {};
   const p = pg.rows.map(mcduPlain);
   const out: Partial<FmsFigures> = {};
   const after = (re: RegExp) => {
@@ -543,7 +698,7 @@ export function deckRows(fms: FmsFigures, e: DeckEstimates | null = null): DeckR
         { k: "Trip", v: f.trip != null ? join(t1(f.trip), f.tripTime) : null },
         { k: "Block", v: t1(f.block) },
         { k: "V1 / VR / V2", v: speeds },
-        { k: "Take-off", v: join(f.toRwy && `Rwy ${f.toRwy}`, f.toFlaps && `Flaps ${f.toFlaps}`, f.flex != null && `Flex ${f.flex}°`) },
+        { k: "Take-off", v: join(f.toRwy && `Rwy ${f.toRwy}`, f.toFlaps && `Flaps ${f.toFlaps}`, f.flex != null && `Flex ${f.flex}°`, f.thrust) },
         { k: "Take-off weight", v: t1(f.tow) },
         { k: "Landing weight", v: t1(f.lw) },
       ]
@@ -623,10 +778,13 @@ export function statusEvents(a: AircraftStatus, b: AircraftStatus, t: number): D
   if (b.gear !== "moving") add("gear", a.gear === "moving" ? null : a.gear, b.gear, `Gear ${b.gear?.toUpperCase()}`, b.gear === "down" ? "on" : "off");
   const sb = (x: AircraftStatus["speedbrake"]) => (x == null ? null : typeof x === "number" ? "out" : x);
   add("speedbrake", sb(a.speedbrake), sb(b.speedbrake), sb(b.speedbrake) === "armed" ? "Spoilers ARMED" : sb(b.speedbrake) === "out" ? "Speedbrake OUT" : "Speedbrake RETRACTED", sb(b.speedbrake) === "retracted" ? "off" : "on");
-  add("autobrake", a.autobrake, b.autobrake, b.autobrake === "off" ? "Autobrake OFF" : `Autobrake ${b.autobrake}`, b.autobrake === "off" ? "off" : "on");
-  add("ap1", a.ap1, b.ap1, `AP1 ${onOff(b.ap1)}`, b.ap1 ? "on" : "off");
+  add("autobrake", a.autobrake, b.autobrake, b.autobrake === "off" ? "Autobrake OFF" : `Autobrake ${b.autobrake}`, b.autobrake === "off" || b.autobrake === "DISARM" ? "off" : "on");
+  const boeing = !!b.boeing;
+  add("ap1", a.ap1, b.ap1, `${boeing ? "A/P" : "AP1"} ${onOff(b.ap1)}`, b.ap1 ? "on" : "off");
   add("ap2", a.ap2, b.ap2, `AP2 ${onOff(b.ap2)}`, b.ap2 ? "on" : "off");
-  add("athr", a.athr, b.athr, `A/THR ${onOff(b.athr)}`, b.athr ? "on" : "off");
+  add("athr", a.athr, b.athr, `${boeing ? "A/T" : "A/THR"} ${onOff(b.athr)}`, b.athr ? "on" : "off");
+  add("lnav", a.lnav, b.lnav, `LNAV ${onOff(b.lnav ?? null)}`, b.lnav ? "on" : "off");
+  add("vnav", a.vnav, b.vnav, `VNAV ${onOff(b.vnav ?? null)}`, b.vnav ? "on" : "off");
   add("eng1", a.engines[0], b.engines[0], `Engine 1 ${onOff(b.engines[0])}`, b.engines[0] ? "on" : "off");
   add("eng2", a.engines[1], b.engines[1], `Engine 2 ${onOff(b.engines[1])}`, b.engines[1] ? "on" : "off");
   add("apu", a.apu, b.apu, `APU ${onOff(b.apu)}`, b.apu ? "on" : "off");
