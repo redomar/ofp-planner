@@ -989,6 +989,22 @@ const rwy = (v: unknown) => {
   return m && Number(m[1]) >= 1 && Number(m[1]) <= 36 ? `${m[1].padStart(2, "0")}${m[2].toUpperCase()}` : null;
 };
 
+/**
+ * 1.18.2: a page opened (or reloaded) after take-off didn't see the off-blocks or the take-off: OFP
+ * Tower's summary has them. Its OUT and OFF fill the ones this page doesn't have (never replace
+ * one it saw), when they're from the last day and not ahead of the latest reading, and only while
+ * the summary has no landing (a landed one may be the previous flight's).
+ */
+export function withSummaryTimes(st: FlightState, sum: FlightSummary | null, now: number): FlightState {
+  // a landed or finished summary may be the last flight's, while this page is at the gate for the next
+  if (!sum || sum.on != null || sum.complete) return st;
+  const ok = (t: number | null): t is number => t != null && t <= now + 60_000 && now - t < 86_400_000;
+  const out = st.stamps.out ?? (ok(sum.out) ? sum.out : null);
+  const off = st.stamps.off ?? (ok(sum.off) && (out == null || sum.off >= out) ? sum.off : null);
+  if (out === st.stamps.out && off === st.stamps.off) return st;
+  return { ...st, stamps: { ...st.stamps, out, off } };
+}
+
 /** A "summary" message, checked field by field; null when it isn't one. */
 export function toSummary(m: Record<string, unknown>, now: number): FlightSummary | null {
   if (m.type !== "summary" || (m.v != null && m.v !== 1)) return null;

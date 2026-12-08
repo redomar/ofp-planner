@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { standsFrom, type Stand } from "./traffic";
 import { aircraftStatus, isA350Probe, isPmdgProbe, keepEvents, keepPages, mcduPage, mergeProbe, pmdgProbe, statusEvents, type DeckEvent, type McduPage, type ProbeValues } from "./deck";
-import { fitToRoute, mergeTrail, startState, step, type FeedSample, type FeedSource, type FlightContext, type FlightPlan, type FlightState, type FlightSummary } from "./core";
+import { fitToRoute, mergeTrail, startState, step, withSummaryTimes, type FeedSample, type FeedSource, type FlightContext, type FlightPlan, type FlightState, type FlightSummary } from "./core";
 import { LINK_PORT, linkSource, replaySource, vatsimSource, type FeedStatus } from "./sources";
 
 /** Which feed the gate screen follows, from its URL: &feed=link|replay|vatsim (none = the clock, as before 1.9). */
@@ -139,7 +139,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       if (from === "link") linkAt = Date.now();
       else if (source === "auto" && Date.now() - linkAt < 10_000) return;
       const s = withBurn(raw);
-      st = step(st, s, ctxNow());
+      st = withSummaryTimes(step(st, s, ctxNow()), lastSum, s.t);
       const now = st;
       const last = trail[trail.length - 1];
       if (!last || s.t - trailAt >= 30_000 || Math.hypot(s.lon - last[0], s.lat - last[1]) > 0.033) {
@@ -198,7 +198,14 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
         return { ...base, key: k, plan: p, planAt: newRoute ? Date.now() : (base.planAt ?? Date.now()) };
       });
     };
-    const onSummary = (sum: FlightSummary) => put({ summary: sum });
+    // 1.18.2: OFP Tower's out/off times fill the ones a page opened mid-flight missed
+    let lastSum: FlightSummary | null = null;
+    const onSummary = (sum: FlightSummary) => {
+      lastSum = sum;
+      const before = st;
+      st = withSummaryTimes(st, sum, st.last?.t ?? Date.now());
+      put(st !== before ? { summary: sum, state: st } : { summary: sum });
+    };
     let probe: ProbeValues | null = null;
     let pages: McduPage[] = [];
     let events: DeckEvent[] = [];

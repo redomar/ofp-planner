@@ -9,7 +9,7 @@ import { plannedFobAt, type GateFlight, type GateState } from "@/lib/board/gate"
 import { goTarget } from "@/lib/board/countdown";
 import { ENDING_KEY, endStats, landingFeel, readEnding, routeKey, type EndingRecord } from "@/lib/board/ending";
 import { BACKS, layers, layersTo, lookFrom, SHOWS_VS, shownBacks, stepAt, turnsFrom, turnsOf, turnsTo, VIEW_INFO, type Layers, type Look, type LookBack, type ShownView, type Turns } from "@/lib/board/looks";
-import { aircraftStatus, deckPage, deckRows, fmsFigures, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
+import { activeLeg777, aircraftStatus, progressEta777, deckPage, deckRows, fmsFigures, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
 import { afterContact, bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
 import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
@@ -83,7 +83,11 @@ const feet = (ft: number) => (ft < 1000 ? `${Math.max(0, Math.round(ft / 10) * 1
 export const fl = (ft: number) => (ft >= 10_000 ? `FL${String(Math.round(ft / 100)).padStart(3, "0")}` : feet(ft));
 /** The aircraft's level as the crew reads it: a flight level from pressure altitude at FL100 and above, the altimeter's feet below. */
 export const altText = (s: FeedSample) => (levelFt(s) >= 10_000 ? fl(levelFt(s)) : feet(s.indAlt ?? s.alt));
-const mins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.max(1, Math.round(m))} min`);
+// 1.18.2: whole minutes first, so 179.6 reads "3h 00m", not "2h 60m"
+const mins = (x: number) => {
+  const m = Math.max(1, Math.round(x));
+  return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`;
+};
 
 /**
  * 1.17.13: the route to draw and measure. OFP Tower's FMS plan when it has sent one (the Fenix); else the
@@ -137,7 +141,10 @@ export function routeToGo(f: GateFlight, given: FlightPlan | null | undefined, p
   return { toGo, total: distNm(f.from, pos) + toGo };
 }
 
-export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null): LiveFacts {
+/** The average ground speed of a descent and approach (kt), for the landing time without the FMS's. */
+const DESCENT_KT = 300;
+
+export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null, mcdu: McduPage[] | null = null): LiveFacts {
   const t = screenNow(now, f, g);
   const etd = f.stdMs + g.delay * MIN;
   const plannedEta = f.block != null ? etd + f.block * MIN : null;
@@ -169,7 +176,12 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
   // after a go-around: no landing time until the next approach (vectors, a hold: nobody knows yet)
   const around = wentAround(live);
   // held against the Fenix's minute rounding (19:57 / 19:58 every 10 s)
-  const fmsOn = steadyTime(`${f.from.icao}-${f.to.icao}`, air && !around ? fmsArrival(plan, f.to, s.t) : null, s.t);
+  // 1.18.2: the PMDG 777's from its CDU's PROGRESS page (the newest one read), like the Fenix's from its plan
+  // (the owner's call: the flight computer's time first, the calculation as the backup). Read in the
+  // last 10 min, not gone, and within 30 min of the calculation (else it's the calculation)
+  const eta777 = progressEta777(mcdu, f.to.icao);
+  const at777 = eta777 != null && s.t - eta777.t < 10 * MIN ? utcAt(eta777.hhmm, s.t) : null;
+  const fmsOn = steadyTime(`${f.from.icao}-${f.to.icao}`, air && !around ? (fmsArrival(plan, f.to, s.t) ?? (at777 != null && at777 > s.t - 10 * MIN ? at777 : null)) : null, s.t);
   // 1.17.13: in the climb the ground speed is far below the cruise's (262 kt at 5,000 ft read 16 h to New York):
   // the OFP's average speed (its distance over its air time) until the aircraft is faster
   const airMin = f.block != null && f.block - f.taxiOut > 30 ? f.block - f.taxiOut - 5 : null;
@@ -177,7 +189,15 @@ export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null,
   const planNm = ofp ? ofp.legs.reduce((sum, l, i) => (i ? sum + distNm(ofp.legs[i - 1], l) : 0), 0) : f.nm;
   const planGs = airMin != null && planNm ? (planNm / airMin) * 60 : null;
   const speed = (live.phase === "takeoff" || live.phase === "climb") && planGs != null ? Math.max(s.gs, planGs) : s.gs;
-  const minLeft = around ? null : fmsOn != null ? Math.max(0, (fmsOn - s.t) / MIN) : air && s.gs > 60 ? (toGo / speed) * 60 : null;
+  // 1.18.2: in the climb and cruise, the descent and approach (3 nm per 1,000 ft to lose, as descentAhead
+  // has it) at about 300 kt over the ground, not the cruise's speed all the way to the runway
+  const descNm = live.phase === "cruise" || live.phase === "climb" ? Math.max(0, ((levelFt(s) - (f.to.elevFt ?? 0)) / 1000) * 3) : 0;
+  const descKt = Math.min(speed, DESCENT_KT);
+  const calcMin = air && s.gs > 60 ? (Math.max(0, toGo - descNm) / speed + Math.min(toGo, descNm) / descKt) * 60 : null;
+  // a 777 CDU time more than 30 min off the calculation isn't trusted (a stale page, another route)
+  const fmsMin = fmsOn != null ? Math.max(0, (fmsOn - s.t) / MIN) : null;
+  const trust = fmsMin != null && (at777 == null || fmsArrival(plan, f.to, s.t) != null || calcMin == null || Math.abs(fmsMin - calcMin) <= 30);
+  const minLeft = around ? null : trust ? fmsMin : calcMin;
   // no time while going round: the schedule's would read as a fresh estimate
   const arrives = live.stamps.on ?? (minLeft != null ? s.t + minLeft * MIN : around ? null : plannedEta);
   const flown = live.stage === "arrived" || !air ? (live.stamps.on != null ? 1 : 0) : Math.min(1, Math.max(0, 1 - toGo / Math.max(1, byRoute?.total ?? total)));
@@ -676,7 +696,7 @@ export interface RouteAhead {
  * route and the time over each. From the FMS (OFP Tower, Fenix: its "active" legs), else from the
  * aircraft's position on the FMS route or the SimBrief OFP's; null without a route.
  */
-export function routeAhead(f: GateFlight, given: FlightPlan | null | undefined, s: FeedSample, count = 3): RouteAhead | null {
+export function routeAhead(f: GateFlight, given: FlightPlan | null | undefined, s: FeedSample, count = 3, activeId: string | null = null): RouteAhead | null {
   const plan = planOf(f, given);
   type Fix = { id: string; lat: number; lon: number; via: string | null; eta?: string | null; hide?: boolean; alt?: string | null };
   let fixes: Fix[] = [];
@@ -687,6 +707,16 @@ export function routeAhead(f: GateFlight, given: FlightPlan | null | undefined, 
     if (plan.active && plan.active.to < fixes.length && !plan.legs.slice(0, plan.active.to).some((l) => l.missed)) to = plan.active.to;
   } else if (f.route && f.route.length > 1) fixes = f.route;
   if (fixes.length < 2) return null;
+  // 1.18.2: the 777's active waypoint (its CDU's LEGS page), like the Fenix's active leg: the first
+  // fix of that name from the one nearest the aircraft on (a route can pass a fix twice)
+  if (to < 0 && activeId) {
+    let near = 0;
+    fixes.forEach((x, i) => {
+      if (distNm(s, x) < distNm(s, fixes[near])) near = i;
+    });
+    const i = fixes.findIndex((x, k) => k >= Math.max(1, near - 1) && x.id === activeId);
+    if (i > 0) to = i;
+  }
   if (to < 0) {
     // by position: the fix after the nearest, unless the aircraft hasn't reached the nearest yet
     let near = 0;
@@ -1374,7 +1404,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   // sides while OFP Tower (Fenix) isn't sending them (a preview asked for a side shows it anyway)
   const lk = VIEW_INFO[p.look.v].flip ? { ...p.look, backs: shownBacks(p.look.backs, p.back != null ? {} : deckHas(p.probe, p.mcdu)) } : p.look;
   const view = lk.v;
-  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} belt={lk.belt} />;
+  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} mcdu={p.mcdu ?? null} belt={lk.belt} />;
   if (view === "countdown") {
     // the stream's start: from the page loading, a clock time, or the flight's off-block (its delay too)
     const std = p.flight.source === "fms" ? null : (p.state.stdAt ?? p.flight.stdMs) + p.state.delay * MIN;
@@ -1384,14 +1414,14 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   if (view === "ending") return <EndingView {...p} look={lk} />;
   if (view === "fids" || view === "conn" || view === "fidsw") {
     const T = view === "fids" ? DeparturesBoard : view === "conn" ? ConnectionsCard : BoardWindow;
-    return <T f={p.flight} live={p.live} now={p.now} arrives={liveFacts(p.flight, p.state, p.live, p.now, p.plan ?? null).arrives} look={lk} towerTraffic={p.towerTraffic} stands={p.stands} preview={p.preview} />;
+    return <T f={p.flight} live={p.live} now={p.now} arrives={liveFacts(p.flight, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null).arrives} look={lk} towerTraffic={p.towerTraffic} stands={p.stands} preview={p.preview} />;
   }
   const at = { "data-size": lk.size, "data-pos": lk.pos } as Record<string, string>;
   const f = p.flight;
   const bg = routeColor(f.brand);
   const ink = textOn(bg);
   const accent = f.brand?.colors.secondary && /^#[0-9a-f]{6}$/i.test(f.brand.colors.secondary) && f.brand.colors.secondary.toLowerCase() !== bg.toLowerCase() ? f.brand.colors.secondary : ink;
-  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null);
+  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null);
   const t = screenNow(p.now, f, p.state);
   // two airports in one city (London City → Heathrow): their own names
   const sameCity = cityName(f.to) != null && cityName(f.to) === cityName(f.from);
@@ -1408,7 +1438,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const final = !!p.live && p.live.stage === "flying" && (down || (facts.toGo != null && facts.toGo <= FINAL_NM));
   const sm = p.live?.last ?? null;
   const inAir = !!p.live && p.live.stage === "flying" && p.live.phase !== "landed" && p.live.phase !== "taxiIn";
-  const ahd = sm && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, sm, 6) : null;
+  const act777 = activeLeg777(p.mcdu)?.id ?? null;
+  const ahd = sm && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, sm, 6, act777) : null;
   const td = descentAhead(f, p.live, facts.toGo);
   const belt = lk.belt && <Belt live={p.live} />;
   let v2: ShownView = view;
@@ -1498,7 +1529,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   if (view === "route") {
     const s = p.live?.last ?? null;
     const air = !!p.live && p.live.stage === "flying" && p.live.phase !== "landed" && p.live.phase !== "taxiIn";
-    const ahead = s && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, s) : null;
+    const ahead = s && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, s, 3, activeLeg777(p.mcdu)?.id ?? null) : null;
     const hdg = s ? (s.hdgMag ?? s.hdg) : null;
     const efob = s && air ? fuelAtDest(s, facts.toGo, f) : null;
     return (
@@ -1811,7 +1842,7 @@ function EndingView(p: ViewProps & { look?: Look }) {
   const ink = textOn(bg);
   const accent = f.brand?.colors.secondary && /^#[0-9a-f]{6}$/i.test(f.brand.colors.secondary) && f.brand.colors.secondary.toLowerCase() !== bg.toLowerCase() ? f.brand.colors.secondary : ink;
   const style = { "--gs-bg": bg, "--gs-ink": ink, "--gs-accent": accent } as CSSProperties;
-  const facts = liveFacts(f, p.state, p.live, p.now, plan);
+  const facts = liveFacts(f, p.state, p.live, p.now, plan, p.mcdu ?? null);
   const fromName = cityName(f.from) ?? f.from.name;
   const toName = cityName(f.to) ?? f.to.name;
   const t = (ms: number | null, tz: string | null) => (ms == null ? null : localClock(ms, tz));

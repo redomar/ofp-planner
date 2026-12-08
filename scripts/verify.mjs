@@ -848,6 +848,19 @@ async function run() {
             ? pass("gate feed: the iniBuilds A350's cockpit from its L:INI_ fields (AP1/AP2, A/THR, spoilers and autobrake armed, APU, chocks, seatbelts, brakes 100 → 368 °C) and the standard lights, flaps, gear and squawk; the Fenix's L:vars at 0 aren't read")
             : fail(`gate feed: A350 ${JSON.stringify({ x, gate, ev, sw })}`);
         }
+        // 1.18.2: a page reloaded in cruise gets OUT/OFF from OFP Tower's summary, never over its own, never from a landed one
+        {
+          const T = 1_800_000_000_000;
+          const st0 = { ...core.startState(), airborne: true, phase: "cruise" };
+          const sum = (x) => ({ out: null, off: null, on: null, in: null, complete: false, ...x });
+          const a = core.withSummaryTimes(st0, sum({ out: T - 3_600_000, off: T - 3_000_000 }), T);
+          const b = core.withSummaryTimes({ ...st0, stamps: { ...st0.stamps, off: T - 2_000_000 } }, sum({ out: T - 3_600_000, off: T - 3_000_000 }), T);
+          const c = core.withSummaryTimes(st0, sum({ out: T - 9e6, off: T - 8e6, on: T - 1e6 }), T);
+          const d = core.withSummaryTimes(st0, sum({ out: T - 2 * 86_400_000 }), T);
+          a.stamps.out === T - 3_600_000 && a.stamps.off === T - 3_000_000 && b.stamps.off === T - 2_000_000 && b.stamps.out === T - 3_600_000 && c === st0 && d.stamps.out == null
+            ? pass("gate feed: a page reloaded in flight takes OUT and OFF from OFP Tower's summary; its own times win; a landed summary (maybe the last flight's) and day-old times aren't used")
+            : fail(`gate feed: summary times ${JSON.stringify([a.stamps, b.stamps, c === st0, d.stamps.out])}`);
+        }
         // 1.18.1: the PMDG 777 (OFP Tower 1.18.0 sends its SDK figures on each sample as "pmdg")
         {
           const pm = { flt: "SVA802", crzFt: 33000, v1: 152, vr: 158, v2: 164, toFlaps: 15, vref: 142, ldgFlaps: 30, thrLim: "CLB 1", todNm: 1820.4, destNm: 2493.1, perfDone: true, flaps: 0, gearDown: false, speedbrake: 0, autobrake: 1, ap: true, at: true, lnav: true, vnav: false, mcpAlt: 33000, mcpHdg: 90, mcpSpd: 0.84, apu: false, chocks: false, fuelKg: 61234, lights: { land: false, taxi: false, strobe: true, nav: true, logo: false, wing: false, rwyTurnoff: false }, doorsAll: [1, 1], junk: { x: 1 } };
@@ -863,6 +876,13 @@ async function run() {
           const pg = dk.mcduPage(1, 5, ["          lwACT RTE 1 LEGS   1/3", "swORIGIN", "lcOEJN"], true);
           const pg2 = dk.mcduPage(1, 6, ["      lwACT ECON CRZ   1/1"], true);
           const pg3 = dk.mcduPage(1, 7, ["          lwMENU"], true);
+          // 1.18.2: the active waypoint from LEGS page 1 (first large magenta row; course and distance on the row above)
+          const legs1 = dk.mcduPage(1, 8, ["     lwACT RTE 1 LEGS   1/3", "sw091°    174NM", "lmDEMKI        sw.832/FL350", "sw095°    62NM", "lwPAXIM        sw.832/FL350"], true);
+          const legs2 = dk.mcduPage(1, 9, ["     lwACT RTE 1 LEGS   2/3", "sw095°    62NM", "lmPAXIM"], true);
+          const act = dk.activeLeg777([legs1]);
+          const prog = dk.mcduPage(1, 10, ["       lwPROGRESS     1/3", "swLAST     ALT   ATA   FUEL", "lgDEMKI    FL350 1302Z 45.6", "swTO        DTG  ETA   FUEL", "lmPAXIM     62  1310Z 44.9", "swDEST", "lwVGHS     1331  1840Z  9.8"], true);
+          const actOk = act?.id === "DEMKI" && act.nm === 174 && dk.activeLeg777([legs2]) === null && dk.activeLeg777([pg3]) === null &&
+            dk.progressEta777([prog, legs1], "VGHS")?.hhmm === "18:40" && dk.progressEta777([legs1], "VGHS") === null && dk.progressEta777([prog], "OMDB") === null;
           const ok777 =
             smp.pmdg && !("junk" in smp.pmdg) && !("doorsAll" in smp.pmdg) && smp.pmdg.lights.strobe === true &&
             b.boeing && b.ap1 === true && b.athr === true && b.lnav === true && b.vnav === false && b.ap2 === null && b.flaps === "UP" && b.gear === "up" && b.autobrake === "off" &&
@@ -871,10 +891,10 @@ async function run() {
             ev === "A/P OFF,Autobrake 2,Flaps 20,Gear DOWN,LNAV OFF,Spoilers ARMED" &&
             rows === "Arrival · est=17:17Z|Fuel at arrival · est=9.8 t|Top of descent=16:30Z · 1820 nm|Levels=FL330" &&
             gnd === "V1 / VR / V2=152 / 158 / 164|Take-off=Flaps 15 · CLB 1" &&
-            pg.kind === "fpln" && pg.b777 && pg2.kind === "perf" && pg3.kind === "other" && Object.keys(dk.pageFigures(pg)).length === 0;
+            pg.kind === "fpln" && pg.b777 && pg2.kind === "perf" && pg3.kind === "other" && Object.keys(dk.pageFigures(pg)).length === 0 && actOk;
           ok777
-            ? pass("gate feed: the PMDG 777's figures from OFP Tower: A/P, A/T, LNAV, VNAV, flaps in degrees, gear, autobrake 1–4, spoilers armed, its lights; the Fenix L:vars at 0 aren't read; pop-ups say A/P and LNAV; the Flight deck's top of descent, levels and V-speeds from its FMC; its CDU pages kept by their Boeing titles, no Airbus figures read from them")
-            : fail(`gate feed: 777 ${JSON.stringify({ pmdg: smp.pmdg, b, down: [down.flaps, down.gear, down.autobrake, down.speedbrake], ev, rows, gnd, kinds: [pg?.kind, pg2?.kind, pg3?.kind] })}`);
+            ? pass("gate feed: the PMDG 777's figures from OFP Tower: A/P, A/T, LNAV, VNAV, flaps in degrees, gear, autobrake 1–4, spoilers armed, its lights; the Fenix L:vars at 0 aren't read; pop-ups say A/P and LNAV; the Flight deck's top of descent, levels and V-speeds from its FMC; its CDU pages kept by their Boeing titles, no Airbus figures read from them; the active waypoint from LEGS page 1 (DEMKI, 174 nm); the destination's ETA from PROGRESS page 1 (VGHS 1840Z)")
+            : fail(`gate feed: 777 ${JSON.stringify({ pmdg: smp.pmdg, b, down: [down.flaps, down.gear, down.autobrake, down.speedbrake], ev, rows, gnd, kinds: [pg?.kind, pg2?.kind, pg3?.kind], act })}`);
         }
         // pop-ups: what changed (not what was unknown before), 30 s, the newest of each kind; the look's option in links
         const evs = dk.statusEvents(a, later, 5000);

@@ -44,8 +44,10 @@ export function hhmm(min: number | null | undefined): string | null {
 /** 135 → "2h 15m" */
 export function dur(min: number | null | undefined): string | null {
   if (min == null) return null;
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
+  // whole minutes first: 119.6 is "2h 00m", not "1h 60m"
+  const all = Math.round(min);
+  const h = Math.floor(all / 60);
+  const m = all % 60;
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
 

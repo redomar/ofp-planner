@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.2 — 2026-12-08
+
+- **The 777's next waypoint, as the Fenix's.** The route cards, the route view and the Flight plan side now take the PMDG 777's next waypoint from its CDU, as they take the Fenix's from its FMS. The active waypoint is the first large magenta row on its LEGS page 1. Between LEGS pages, or for a waypoint not on the SimBrief route (a direct-to), the next fix is worked out from the aircraft's position, as before.
+- **The 777's landing time from its flight computer, as the Fenix's.** The arrival time and "Landing in" use the 777's FMC time at the destination, from its CDU's PROGRESS page 1, the way the Fenix's come from its FMS. The calculation (distance ÷ ground speed) stays as the backup. The 777's time isn't used once it's more than 10 minutes old, or when it's more than 30 minutes off the calculation.
+- **Fixed: "Landing in 2h 60m".** Minutes are rounded first, so it reads "3h 00m".
+- **A steadier landing time without the flight computer's.** The calculation took the cruise's ground speed all the way to the runway, so the arrival came too early (12 minutes after the top of descent on a 777). In the climb and cruise it now takes about 300 kt for the descent and approach: 3 nm per 1,000 ft to lose, as the board's top of descent estimate.
+- **Fixed: a page reloaded in flight showed "std 14:50" instead of "off 15:14".** It had lost the off-blocks and take-off times it hadn't seen. They now come from OFP Tower's summary; the page's own times still win, and a summary that already has a landing (maybe the previous flight's) isn't used.
 ## 1.18.1 — 2026-12-08
 
 - **The PMDG 777 on the board.** With OFP Tower 1.18.0 sending the 777's own figures:
