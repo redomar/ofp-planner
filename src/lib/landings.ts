@@ -177,8 +177,10 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
   let header: RecHeader | null = null;
   const out: LandingRef[] = [];
   let plan: LandingRef["plan"] = null;
-  // the last spot on the ground, and the one the flight took off from
+  // the last spot on the ground, a lift-off from it, and the one the flight took off from: a lift-off
+  // counts once the aircraft has stayed airborne for a minute (a bounce or a blip doesn't)
   let ground: { lat: number; lon: number } | null = null;
+  let lift: { t: number; zulu: number | null; from: { lat: number; lon: number } } | null = null;
   let start: LandingRef["start"] = null;
   const guard = new ReplayGuard();
   let first = true;
@@ -204,10 +206,18 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
       continue;
     }
     if (guard.check(s)) continue;
-    if (s.onGround) ground = { lat: s.lat, lon: s.lon };
-    else if (s.gs > 50 && ground) {
-      start ??= ground;
-      ground = null;
+    if (s.onGround) {
+      ground = { lat: s.lat, lon: s.lon };
+      lift = null;
+    } else if (s.gs > 40) {
+      if (!lift && ground) lift = { t: s.t, zulu: s.zulu, from: ground };
+      // a minute on the wall clock or the sim's (sim rate)
+      const simS = lift && lift.zulu != null && s.zulu != null ? (((s.zulu - lift.zulu) % 86400) + 86400) % 86400 : 0;
+      if (lift && (s.t - lift.t >= 60_000 || (simS >= 60 && simS < 43200))) {
+        start = lift.from;
+        ground = null;
+        lift = null;
+      }
     }
     const pk = o.tdPeakG as Record<string, unknown> | undefined;
     if (pk && num(pk.n) === 1 && out.length && out[out.length - 1].peakG == null && s.t - out[out.length - 1].t < 30_000) out[out.length - 1].peakG = num(pk.peakG);
@@ -240,6 +250,7 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
     plan = null;
     start = null;
     ground = null;
+    lift = null;
   }
   return { header, landings: out };
 }
