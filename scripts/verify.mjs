@@ -3708,6 +3708,26 @@ async function run() {
         : fail(`landings: replay/origin ${JSON.stringify({ n: sc2.landings.length, l: sc2.landings.map((x) => [x.t, x.start, x.zulu]), flags })}`);
     }
 
+    // 1.21.2: a bounce isn't a take-off: BHX → BRU with the aircraft airborne again for a second after the touchdown (28 Nov)
+    {
+      const B = [JSON.stringify({ v: 2, kind: "ofp-recording", title: "A319", profile: "Fenix" })];
+      let t = 1796000000000, z = 40000;
+      const s = (o) => B.push(JSON.stringify({ t, zulu: z, alt: 300, gs: 0, onGround: true, ...o }));
+      for (let i = 0; i < 5; i++) s({ lat: 52.456, lon: -1.739 }), (t += 1000), (z += 1);
+      for (let i = 0; i <= 40; i++) {
+        if (i) (t += 1000), (z += 150);
+        s({ lat: 52.457 + ((50.902 - 52.457) * i) / 40, lon: -1.735 + ((4.49 + 1.735) * i) / 40, gs: i ? 400 : 150, onGround: false, alt: 20000 });
+      }
+      (t += 1000), (z += 1);
+      s({ lat: 50.902, lon: 4.49, gs: 140, onGround: true, touchdowns: [{ n: 1, landingRate: -300 }] }), (t += 1000), (z += 1);
+      s({ lat: 50.9022, lon: 4.492, gs: 138, onGround: false, alt: 310 }), (t += 4000), (z += 4);
+      s({ lat: 50.9025, lon: 4.496, gs: 130, onGround: true, touchdowns: [{ n: 2, landingRate: -409 }] });
+      const sb = await lib.scanLines("b.jsonl", B);
+      sb.landings.length === 1 && sb.landings[0].start && Math.abs(sb.landings[0].start.lat - 52.456) < 0.01 && sb.landings[0].bounces === 1
+        ? pass("landings: a bounce after the touchdown isn't a take-off: the origin stays Birmingham (a lift-off counts after a minute airborne, on the wall or the sim's clock)")
+        : fail(`landings: bounce origin ${JSON.stringify(sb.landings.map((x) => [x.start, x.bounces]))}`);
+    }
+
     const { ctx, page, errors } = await open("/landings");
     // 1.21.1: off by default: no tab elsewhere, a note here; one click turns it on (Settings → Display → Logbook switches it)
     {

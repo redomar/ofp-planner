@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.2 — 2026-12-09
+
+- **Fixed: Landings showed BRU → BRU for the 28 Nov flight from Birmingham.** A take-off now counts only once the aircraft has been airborne for a minute (on the wall clock or the sim's), so a bounce or a moment off the ground can't count as one. The origin is the last spot on the ground before the real take-off.
+
 ## 1.21.1 — 2026-12-08
 
 - **Fixed: holding Ctrl to go faster closed the tab (Ctrl+W) or bookmarked it (Ctrl+D).** Ctrl is no longer used, and the page leaves every Ctrl, Cmd and Alt shortcut to the browser. Fast is now a double-tap of W, held (as in Minecraft), or F to switch it on and off. The HUD shows which, and Space no longer scrolls the page.
