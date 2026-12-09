@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.3 — 2026-12-09
+
+- **Fixed: Landings still showed BRU → BRU for the 28 Nov flight.** The real cause was the Fenix's plan, not the bounce. 13 min before touchdown it read EBBR → EBBR with no flight number while the approach was reworked, and the page took the last plan it saw. A plan without both ends, or from and to the same airport, no longer replaces the flight's real one (EGBB → EBBR, BAW221); its runway still counts.
+
 ## 1.21.2 — 2026-12-09
 
 - **Fixed: Landings showed BRU → BRU for the 28 Nov flight from Birmingham.** A take-off now counts only once the aircraft has been airborne for a minute (on the wall clock or the sim's), so a bounce or a moment off the ground can't count as one. The origin is the last spot on the ground before the real take-off.
