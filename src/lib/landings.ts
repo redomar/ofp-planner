@@ -195,7 +195,11 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
     first = false;
     if (o.type === "plan") {
       const arr = Array.isArray(o.runways) ? (o.runways as Record<string, unknown>[]).find((r) => r?.role === "arrival") : null;
-      plan = { origin: str(o.origin), destination: str(o.destination), runway: str(o.destinationRunway) ?? str(arr?.runway), flight: str(o.flightNumber) };
+      const p = { origin: str(o.origin), destination: str(o.destination), runway: str(o.destinationRunway) ?? str(arr?.runway), flight: str(o.flightNumber) };
+      // 1.21.3: a plan without both ends, or from and to the same airport (the Fenix left EBBR → EBBR with no
+      // flight number while the approach was reworked), doesn't replace the flight's real one; its runway still counts
+      if (p.origin && p.destination && p.origin !== p.destination) plan = p;
+      else if (plan && p.runway && (!p.destination || p.destination === plan.destination)) plan = { ...(plan as NonNullable<LandingRef["plan"]>), runway: p.runway };
       continue;
     }
     const s = sampleOf(o);

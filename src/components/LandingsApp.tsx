@@ -58,7 +58,7 @@ async function filesIn(dir: DirHandle, depth = 0): Promise<File[]> {
 
 /* ---------- the scan, cached per file ---------- */
 
-const CACHE = "ofp-planner:landings-scan:v2";
+const CACHE = "ofp-planner:landings-scan:v3";
 const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 const readCache = (): Record<string, LandingRef[]> => {
   try {

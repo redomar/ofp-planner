@@ -3722,10 +3722,14 @@ async function run() {
       s({ lat: 50.902, lon: 4.49, gs: 140, onGround: true, touchdowns: [{ n: 1, landingRate: -300 }] }), (t += 1000), (z += 1);
       s({ lat: 50.9022, lon: 4.492, gs: 138, onGround: false, alt: 310 }), (t += 4000), (z += 4);
       s({ lat: 50.9025, lon: 4.496, gs: 130, onGround: true, touchdowns: [{ n: 2, landingRate: -409 }] });
+      // 1.21.3: the real plan (EGBB → EBBR BAW221), then the Fenix's EBBR → EBBR with no flight number 13 min out
+      B.splice(1, 0, JSON.stringify({ type: "plan", source: "fenix-fms", origin: "EGBB", destination: "EBBR", flightNumber: "BAW221", destinationRunway: "25R" }));
+      B.splice(30, 0, JSON.stringify({ type: "plan", source: "fenix-fms", origin: "EBBR", destination: "EBBR", flightNumber: null, destinationRunway: "25L" }));
       const sb = await lib.scanLines("b.jsonl", B);
-      sb.landings.length === 1 && sb.landings[0].start && Math.abs(sb.landings[0].start.lat - 52.456) < 0.01 && sb.landings[0].bounces === 1
-        ? pass("landings: a bounce after the touchdown isn't a take-off: the origin stays Birmingham (a lift-off counts after a minute airborne, on the wall or the sim's clock)")
-        : fail(`landings: bounce origin ${JSON.stringify(sb.landings.map((x) => [x.start, x.bounces]))}`);
+      sb.landings.length === 1 && sb.landings[0].start && Math.abs(sb.landings[0].start.lat - 52.456) < 0.01 && sb.landings[0].bounces === 1 &&
+      sb.landings[0].plan?.origin === "EGBB" && sb.landings[0].plan?.flight === "BAW221" && sb.landings[0].plan?.runway === "25L"
+        ? pass("landings: a plan from and to the same airport (EBBR → EBBR, no flight) doesn't replace the flight's (EGBB → EBBR BAW221), its runway still counts; a bounce after the touchdown isn't a take-off: the origin stays Birmingham (a lift-off counts after a minute airborne, on the wall or the sim's clock)")
+        : fail(`landings: bounce origin ${JSON.stringify(sb.landings.map((x) => [x.start, x.bounces, x.plan]))}`);
     }
 
     const { ctx, page, errors } = await open("/landings");

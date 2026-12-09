@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.21.2**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.21.3**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -63,7 +63,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.21.2
 | 1.20.3 | Tower `sim_ready.StallWatch` (from the PC, live there 2026-12-08 ~22:40): replaces `stale >= SIM_LOST_AFTER → break`; waits from 15 s, `tasklist` check every 15 s (FlightSimulator2024.exe / FlightSimulator.exe), stops on `sm.quit` or process gone, None = keep waiting; `sv.fetch` errors count as no answer. `tools/sim_wait_test.py` (last check Windows-only). Profile still fixed at start after a menu reload into another aircraft | |
 | 1.21.0 | Landings page (`/landings`, `LandingsApp.tsx`, `landings/scene.ts` on three 0.170, `lib/landings.ts`). Folder via `showDirectoryPicker` (handle in IndexedDB `ofp-planner-landings`), file input as fallback/extra; scan cached in localStorage per name|size|mtime. `scanLines` finds `touchdowns` n=1 (gs > 30, not replay, not placeholder), plan per flight, start position; `windowLines` −10/+2 min; `buildLanding` → runway frame (`matchRunway`: ±30°, on its length, nearest centreline, plan runway preferred; stand-in along the track if none), ground alt = median on-ground alt in the minute after TD, gates, exit = first |c| > w/2 + 5 m, track to exit + 12 s; `summaryText`. Runways: `scripts/build-runways.mjs` → `public/data/runways.json` (OurAirports, ≥1,200 m hard, displaced thresholds, 9,350). Spec from the PC (BAW393 artifact + its land_extract.py rules). Owner said "feature" | |
 | 1.21.1 | Landings fixes from the PC test (59 recordings, 36 landings): `ReplayGuard` (Tower replay.py port + 15 min cap) in `scanLines`/`windowLines`, touchdown within 3 min of a jump dropped; `LandingRef.start` = last on-ground spot before take-off (null → "?"); `zulu` + `simOff` (> 2 min) shows sim and real; `matchRunway` per row in the list; scan cache v2. Keys: no Ctrl (Ctrl/Meta/Alt combos ignored), fast = double-tap-held W or F toggle, HUD "Move"; full screen (`scene.fullscreen(box)`) + `navigator.keyboard.lock()` where available: then Ctrl = fast and Ctrl combos preventDefault. `Display.landings` (default false): tab hidden, page shows a turn-on note. `.landings` 1440 px like the top bar | |
-| 1.21.2 | `scanLines`: a lift-off (airborne, gs > 40, from the last ground spot) is the take-off only after 60 s airborne (wall or sim clock); a ground sample cancels it. Fixes 28 Nov BRU → BRU (bounce taken as take-off) | this release |
+| 1.21.2 | `scanLines`: a lift-off (airborne, gs > 40, from the last ground spot) is the take-off only after 60 s airborne (wall or sim clock); a ground sample cancels it. Fixes 28 Nov BRU → BRU (bounce taken as take-off) | |
+| 1.21.3 | `scanLines` plan lines: one without origin/destination or with origin = destination (Fenix EBBR → EBBR, no flight, mid-approach) keeps the previous real plan and only updates its runway | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
