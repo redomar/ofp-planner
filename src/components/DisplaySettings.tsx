@@ -153,6 +153,14 @@ const SETTINGS: Record<Key, Setting> = {
       ["extra", "Common + Extra+"],
     ],
   },
+  landings: {
+    name: "Landings page",
+    help: "3D replays of your OFP Tower recordings",
+    options: [
+      [false, "Hidden"],
+      [true, "In the menu"],
+    ],
+  },
   guessed: {
     name: "Guessed airports",
     help: "Flights seen only once airborne",
@@ -169,7 +177,7 @@ const GROUPS: { id: GroupId; title: string; keys: Key[] }[] = [
   { id: "list", title: "Flights list", keys: ["airlineTag", "flightFirst", "typeColour", "typeTheme", "variesMark", "pinShort"] },
   { id: "card", title: "Flight card", keys: ["pass", "passFlip", "tickets", "week"] },
   { id: "maps", title: "Maps", keys: ["mapCodes", "mapLines"] },
-  { id: "log", title: "Logbook", keys: ["logbook"] },
+  { id: "log", title: "Logbook", keys: ["logbook", "landings"] },
   { id: "listed", title: "What’s listed", keys: ["airlines", "guessed"] },
 ];
 const ALL_KEYS = GROUPS.flatMap((g) => g.keys);

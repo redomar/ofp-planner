@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.21.1 — 2026-12-08
+
+- **Fixed: holding Ctrl to go faster closed the tab (Ctrl+W) or bookmarked it (Ctrl+D).** Ctrl is no longer used, and the page leaves every Ctrl, Cmd and Alt shortcut to the browser. Fast is now a double-tap of W, held (as in Minecraft), or F to switch it on and off. The HUD shows which, and Space no longer scrolls the page.
+- **Fixed: fake landings from sim replays in older recordings.** Recordings from before OFP Tower marked replays could list a replay or a teleport as a landing (four at Keflavík and Cork on 16 Nov). The page now uses Tower's own replay rule, and a touchdown within 3 min of a jump isn't counted.
+- **Fixed: the origin without a flight plan.** It's now where the flight took off, not where the 10-minute window starts (28 Nov showed BRU → BRU instead of BHX → BRU). When Tower started in the air, it shows "?".
+- **Sim and real times:** when the sim's clock was set differently, the list and the heading show both, e.g. "06:14Z sim · 03:47Z real".
+- **Every row shows its runway**, matched while listing, not only the ones with a flight plan.
+- **Landings is now a setting, off by default.** Turn it on in Settings → Display → Logbook, or with the button on the page; it then has its tab in the menu.
+- **Landings uses the site's full width**, like the other pages.
+- **Fly full screen:** a button on the 3D view. In Chrome and Edge it also locks the keyboard, so there (and only there) holding Ctrl is fast; hold Esc to leave.
+
 ## 1.21.0 — 2026-12-08
 
 - **New: Landings.** A new page that replays every landing in your OFP Tower recordings in 3D, modelled on the BAW393 Heathrow page.

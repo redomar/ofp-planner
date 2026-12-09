@@ -2856,7 +2856,7 @@ async function run() {
     await page.waitForSelector(".dp-badges .dp-tr");
     // groups on the left with how many settings each holds
     const groups = await page.locator(".dp-nav-i").evaluateAll((b) => b.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
-    groups.join("|").toLowerCase() === "Finder layout 1|Flights list 6|Flight card 4|Maps 2|Logbook 1|What’s listed 2".toLowerCase()
+    groups.join("|").toLowerCase() === "Finder layout 1|Flights list 6|Flight card 4|Maps 2|Logbook 2|What’s listed 2".toLowerCase()
       ? pass(`display: groups with their counts (${groups.join(", ")})`)
       : fail(`display: groups ${JSON.stringify(groups)}`);
     // one row per setting, a segmented control of real radios, "changed · undo", Reset all
@@ -3674,7 +3674,7 @@ async function run() {
     const egll = rows.filter((r) => r[0] === "EGLL");
     const ok =
       sc.landings.length === 1 && ref.rate === -147 && ref.peakG === 1.12 && ref.bounces === 1 && ref.plan?.destination === "EGLL" && ref.plan?.runway === "27R" &&
-      ref.start && Math.abs(ref.start.lat) > 1 &&
+      ref.start === null &&
       d.known && d.runway.ident === "27R" && Math.abs(d.stats.touchdownPastThrM - 450) < 5 && Math.abs(d.stats.touchdownOffC) < 2 &&
       d.stats.at1000 && Math.abs(lib.devOf(d.stats.at1000)) < 10 && d.stats.exit && d.stats.exit.c < 0 && d.stats.contactRates.join() === "-147,-40" &&
       // the plan's runway wins over a nearer centreline; a touchdown off any runway gets none
@@ -3685,7 +3685,43 @@ async function run() {
       ? pass("landings: a recording's landing found (rate, peak g, a bounce, the Fenix plan's EGLL 27R), the loading spot skipped; in 27R's frame 450 m past the threshold on the centreline, the 1,000 ft gate on the path, the exit to the left")
       : fail(`landings: lib ${JSON.stringify({ n: sc.landings.length, ref, rw: d?.runway, st: d && { ...d.stats, at1000: null, at500: null, exit: d.stats.exit?.c } })}`);
 
+    // 1.21.1: no plan: the origin is where it took off (Birmingham), not where the window starts; a touchdown
+    // right after a teleport (a sim replay in a recording from before Tower marked them) isn't a landing
+    {
+      const samples = L.filter((x) => !x.includes('"type"') && !x.includes('"kind"') && !x.includes('"lat":0,'));
+      const bhx = [
+        JSON.stringify({ t: T0 - 7200000, zulu: 50000, lat: 52.4539, lon: -1.748, alt: 325, gs: 0, onGround: true }),
+        JSON.stringify({ t: T0 - 7199000, zulu: 50001, lat: 52.4545, lon: -1.745, alt: 400, gs: 160, onGround: false }),
+      ];
+      const lastT = T0 + 721000;
+      const tele = [
+        JSON.stringify({ t: lastT, zulu: 60721, lat: 51.5, lon: -0.2, alt: 1500, gs: 140, onGround: false }),
+        JSON.stringify({ t: lastT + 30000, zulu: 60751, lat: 51.47, lon: -0.25, alt: 80, gs: 130, onGround: true, touchdowns: [{ n: 1, landingRate: -90 }] }),
+      ];
+      const L2 = [L[0], ...bhx, ...samples, ...tele];
+      const sc2 = await lib.scanLines("r2.jsonl", L2);
+      const g = new lib.ReplayGuard();
+      const flags = [{ t: 0, zulu: 0, lat: 51, lon: 0, gs: 0, onGround: true }, { t: 1000, zulu: 1, lat: 51.2, lon: 0, gs: 0, onGround: true }, { t: 2000, zulu: 2, lat: 51.2, lon: 0, gs: 0, onGround: true }, { t: 3000, zulu: 3, lat: 51.0005, lon: 0, gs: 0, onGround: true }].map((x) => g.check(x));
+      sc2.landings.length === 1 && sc2.landings[0].plan === null && sc2.landings[0].start && Math.abs(sc2.landings[0].start.lat - 52.4539) < 0.01 && sc2.landings[0].zulu === 60600 &&
+      flags.join() === "false,true,true,false"
+        ? pass("landings: without a plan the origin is the spot it took off from (Birmingham); a touchdown 30 s after a 3 nm teleport is dropped; a replay ends when the aircraft is back where it was")
+        : fail(`landings: replay/origin ${JSON.stringify({ n: sc2.landings.length, l: sc2.landings.map((x) => [x.t, x.start, x.zulu]), flags })}`);
+    }
+
     const { ctx, page, errors } = await open("/landings");
+    // 1.21.1: off by default: no tab elsewhere, a note here; one click turns it on (Settings → Display → Logbook switches it)
+    {
+      const note = await page.locator(".ld-off").innerText().catch(() => "");
+      await page.goto(page.url().replace("/landings", "/logbook"), { waitUntil: "networkidle" });
+      const tabOff = await page.locator('.pagenav-tab[href="/landings"]').count();
+      await page.goto(page.url().replace("/logbook", "/landings"), { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Turn on Landings" }).click();
+      await page.waitForSelector(".ld-pick");
+      const tabOn = await page.locator('.pagenav-tab[href="/landings"]').count();
+      /Turn on Landings|off until you turn it on/.test(note) && tabOff === 0 && tabOn === 1
+        ? pass("landings: off by default (no tab in the menu, a note on the page); turned on, it has its tab")
+        : fail(`landings: setting ${JSON.stringify({ note, tabOff, tabOn })}`);
+    }
     await page.locator("input[type=file]").setInputFiles({ name: "r.jsonl", mimeType: "application/json", buffer: Buffer.from(L.join("\n")) });
     await page.waitForSelector(".ld-row");
     const row = (await page.locator(".ld-row").first().innerText()).replace(/\s+/g, " ");
@@ -3699,6 +3735,27 @@ async function run() {
     /1,000 FT GATE/i.test(gates) && /2nd contact -40 fpm/.test(gates) && (await page.locator(".ld-scene canvas, .ld-err").count()) === 1
       ? pass("landings: the page lists it (London, FRA → LHR · 27R · DLH920, -147 fpm, 1.12 g · 1 bounce) and opens it: heading, the summary in words, the gates and the 3D view")
       : fail(`landings: page ${JSON.stringify({ row, head, sum, gates })}`);
+    // 1.21.1: fast is a double-tap of W (held) or F; Ctrl is never taken (Ctrl+W closes the tab, Ctrl+D bookmarks)
+    {
+      const c = page.locator(".ld-scene canvas");
+      await c.focus();
+      const move = async () => (await page.locator(".ld-hud").innerText()).match(/Move\s+(.+)/)?.[1]?.trim();
+      await page.keyboard.press("KeyW");
+      await page.keyboard.down("KeyW");
+      const held = await move();
+      await page.keyboard.up("KeyW");
+      const after = await move();
+      await page.keyboard.press("KeyF");
+      const locked = await move();
+      await page.keyboard.press("KeyF");
+      const unlocked = await move();
+      const taken = await c.evaluate((el) => ["KeyW", "KeyD"].map((code) => { const e = new KeyboardEvent("keydown", { code, ctrlKey: true, cancelable: true, bubbles: true }); el.dispatchEvent(e); return e.defaultPrevented; }));
+      const space = await c.evaluate((el) => { const e = new KeyboardEvent("keydown", { code: "Space", cancelable: true, bubbles: true }); el.dispatchEvent(e); return e.defaultPrevented; });
+      const hint = await page.locator(".ld-keys").innerText();
+      held === "fast ×4" && after === "normal" && locked === "fast ×4" && unlocked === "normal" && taken.join() === "false,false" && space && /double-tap/.test(hint) && /full screen/.test(hint) && (await page.getByRole("button", { name: "Fly full screen" }).count()) === 1
+        ? pass("landings: double-tap and hold W is fast (shown in the HUD), released it's normal; F switches fast on and off; Ctrl+W / Ctrl+D are left to the browser; Space doesn't scroll the page")
+        : fail(`landings: keys ${JSON.stringify({ held, after, locked, unlocked, taken, space, hint })}`);
+    }
     await checkPage("landings 1280 light", page, errors);
     await ctx.close();
   });

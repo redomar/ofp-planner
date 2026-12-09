@@ -6,8 +6,10 @@
  *
  * Controls (the owner's): WASD / arrows walk along the ground the way you face, left-drag looks
  * around in place, right-drag orbits the aircraft (or the ground at the screen's centre when the
- * aircraft is off screen) with the up/down damped, Space rises, Shift sinks, Ctrl goes faster, the
- * wheel zooms. The view buttons are jump points.
+ * aircraft is off screen) with the up/down damped, Space rises, Shift sinks, the wheel zooms. Fast:
+ * double-tap W and hold it (as in Minecraft), or F to switch it on and off. Ctrl is never used:
+ * Ctrl+W and Ctrl+D are the browser's (close the tab, bookmark), and no Ctrl/Meta/Alt combination
+ * is taken. The view buttons are jump points.
  */
 import * as THREE from "three";
 import { FT2M, TCH_FT, pathFt, type LandingData, type TrackPoint } from "@/lib/landings";
@@ -42,6 +44,13 @@ export class LandingScene {
   private keys = new Set<string>();
   private drag: { btn: number; x: number; y: number } | null = null;
   private chase = false;
+  /** Fast: held after a double-tap of W, or switched on with F. */
+  private sprint = false;
+  private fastLock = false;
+  private lastW = 0;
+  /** Full screen with the keyboard locked (Chrome / Edge): only then is Ctrl the fast key. */
+  private locked = false;
+  private ctrlFast = false;
   private playing = false;
   private speed = 25;
   private acc = 0;
@@ -53,7 +62,7 @@ export class LandingScene {
   constructor(
     private canvas: HTMLCanvasElement,
     private d: LandingData,
-    private cb: { onIndex: (i: number) => void; onPlaying: (on: boolean) => void; onView: (v: ViewName | null) => void },
+    private cb: { onIndex: (i: number) => void; onPlaying: (on: boolean) => void; onView: (v: ViewName | null) => void; onFast?: (on: boolean) => void; onFullscreen?: (s: { on: boolean; locked: boolean }) => void },
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -279,6 +288,39 @@ export class LandingScene {
     this.cb.onIndex(this.idx);
   }
 
+  /* ---------- full screen ---------- */
+
+  /** Full screen on the view's box, then the keyboard locked where the browser can (Chrome / Edge). */
+  async fullscreen(box: HTMLElement) {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    const nav = navigator as Navigator & { keyboard?: { lock?: () => Promise<void>; unlock?: () => void } };
+    const done = () => {
+      if (document.fullscreenElement === box) return;
+      document.removeEventListener("fullscreenchange", done);
+      nav.keyboard?.unlock?.();
+      this.locked = false;
+      this.ctrlFast = false;
+      this.cb.onFast?.(this.sprint || this.fastLock);
+      this.cb.onFullscreen?.({ on: false, locked: false });
+    };
+    await box.requestFullscreen();
+    document.addEventListener("fullscreenchange", done);
+    this.off.push(() => document.removeEventListener("fullscreenchange", done));
+    if (nav.keyboard?.lock) {
+      try {
+        await nav.keyboard.lock();
+        this.locked = true;
+      } catch {
+        this.locked = false;
+      }
+    }
+    this.canvas.focus();
+    this.cb.onFullscreen?.({ on: true, locked: this.locked });
+  }
+
   /* ---------- the camera ---------- */
 
   private aim(pos: THREE.Vector3, target: THREE.Vector3) {
@@ -379,15 +421,60 @@ export class LandingScene {
       },
       { passive: false },
     );
-    const KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight"];
+    const KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "KeyF"];
+    const fast = () => this.cb.onFast?.(this.sprint || this.fastLock || this.ctrlFast);
+    const ctrl = (on: boolean) => {
+      if (this.ctrlFast !== on) {
+        this.ctrlFast = on;
+        fast();
+      }
+    };
     on(c, "keydown", (e) => {
+      // full screen with the keyboard locked: Ctrl is the fast key, and Ctrl+W/D/S are the page's
+      if (this.locked && (e.code === "ControlLeft" || e.code === "ControlRight")) {
+        e.preventDefault();
+        ctrl(true);
+        return;
+      }
+      if (this.locked && e.ctrlKey) e.preventDefault();
+      // otherwise the browser's own shortcuts (Ctrl/Cmd+W closes the tab, +D bookmarks) are never taken
+      else if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!KEYS.includes(e.code)) return;
       e.preventDefault();
+      if (e.code === "KeyF") {
+        if (!e.repeat) {
+          this.fastLock = !this.fastLock;
+          fast();
+        }
+        return;
+      }
+      if (e.code === "KeyW" && !e.repeat) {
+        const now = performance.now();
+        if (now - this.lastW < 300) {
+          this.sprint = true;
+          fast();
+        }
+        this.lastW = now;
+      }
       this.keys.add(e.code);
-      if (!e.code.startsWith("Control")) this.manual();
+      this.manual();
     });
-    on(c, "keyup", (e) => this.keys.delete(e.code));
-    on(c, "blur", () => this.keys.clear());
+    on(c, "keyup", (e) => {
+      if (e.code === "ControlLeft" || e.code === "ControlRight") ctrl(false);
+      this.keys.delete(e.code);
+      if (e.code === "KeyW" && this.sprint) {
+        this.sprint = false;
+        fast();
+      }
+    });
+    on(c, "blur", () => {
+      this.keys.clear();
+      ctrl(false);
+      if (this.sprint) {
+        this.sprint = false;
+        fast();
+      }
+    });
   }
 
   private move(dt: number) {
@@ -405,7 +492,7 @@ export class LandingScene {
     if (!v.lengthSq()) return;
     // faster high up, slow near the runway; Ctrl ×4
     const base = Math.max(0.6, Math.min(80, this.camera.position.y * 1.2));
-    const fast = k.has("ControlLeft") || k.has("ControlRight") ? 4 : 1;
+    const fast = this.sprint || this.fastLock || this.ctrlFast ? 4 : 1;
     this.camera.position.addScaledVector(v.normalize(), base * fast * dt);
     this.camera.position.y = Math.max(0.02, this.camera.position.y);
   }

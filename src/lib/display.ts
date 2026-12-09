@@ -42,6 +42,8 @@ export interface Display {
   pinShort: boolean;
   /** Settings → Display: one row per setting with a sample, or the rows beside one live preview. */
   settingsView: SettingsView;
+  /** 1.21.1: the Landings page (3D replays of OFP Tower recordings) in the menu; off by default. */
+  landings: boolean;
 }
 export type TypeColour = "maker" | "airline" | "none";
 export type FinderLayout = "full" | "calm" | "roll" | "place";
@@ -57,7 +59,7 @@ export type PassStyle = "side" | "track" | "city";
 
 export const PASS_STYLES: readonly PassStyle[] = ["side", "track", "city"];
 
-export const DEFAULT_DISPLAY: Display = { airlineTag: "solid", flightFirst: true, typeColour: "maker", typeTheme: "full", mapCodes: "iata", mapLines: "great", pass: "track", passFlip: true, tickets: true, week: "table", variesMark: "tag", logbook: "table", logBars: false, airlines: "common", guessed: false, finder: "full", pinShort: false, settingsView: "rows" };
+export const DEFAULT_DISPLAY: Display = { airlineTag: "solid", flightFirst: true, typeColour: "maker", typeTheme: "full", mapCodes: "iata", mapLines: "great", pass: "track", passFlip: true, tickets: true, week: "table", variesMark: "tag", logbook: "table", logBars: false, airlines: "common", guessed: false, finder: "full", pinShort: false, settingsView: "rows", landings: false };
 
 export const readDisplay = (): Display => {
   const stored = readJSON<Partial<Display> & { mapCodes?: MapCodes | boolean; routeHead?: string }>(KEYS.display, {});
