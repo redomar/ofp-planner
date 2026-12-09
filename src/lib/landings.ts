@@ -37,8 +37,10 @@ export interface LandingRef {
   reg: string | null;
   /** From the FMS plan when there is one (Fenix, 777 from 1.20.0). */
   plan: { origin: string | null; destination: string | null; runway: string | null; flight: string | null } | null;
-  /** Where this flight's samples start (for the origin when there's no plan). */
-  start: { lat: number; lon: number; ground: boolean } | null;
+  /** Where this flight took off (its last spot on the ground before it); null when the run began airborne. */
+  start: { lat: number; lon: number } | null;
+  /** The sim's time of day at touchdown (s), which can differ from the wall clock's. */
+  zulu: number | null;
 }
 
 export interface Sample {
@@ -59,6 +61,69 @@ export interface Sample {
 
 export const isPlaceholder = (lat: number | null | undefined, lon: number | null | undefined) =>
   lat == null || lon == null || (Math.abs(lat) < PLACEHOLDER_DEG && [0, 90, 180].some((x) => Math.abs(Math.abs(lon) - x) < PLACEHOLDER_DEG));
+
+/* ---------- sim replays and teleports (Tower's replay.py) ---------- */
+
+const nmBetween = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
+  const k = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * k) / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(((b.lon - a.lon) * k) / 2) ** 2;
+  return 3440.065 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+/**
+ * 1.21.1: Tower's rule, for recordings from before it marked replays: a jump is more than 0.3 nm
+ * and more than 3× what the ground speed could cover (+0.2 nm). The replay is over when the
+ * aircraft is back within 0.1 nm of where it was (stopped again if it was), or after 2 min still
+ * on the ground; here also after 15 min (a menu reload that spawns in the air, a new flight).
+ */
+export class ReplayGuard {
+  active = false;
+  /** When the last jump was (ms): a touchdown soon after one isn't a landing. */
+  lastJump: number | null = null;
+  private prev: { t: number; zulu: number | null; lat: number; lon: number; gs: number } | null = null;
+  private anchor: { lat: number; lon: number; stopped: boolean } | null = null;
+  private rest: number | null = null;
+  private since = 0;
+
+  check(s: { t: number; zulu: number | null; lat: number; lon: number; gs: number; onGround: boolean }): boolean {
+    const prev = this.prev;
+    this.prev = { t: s.t, zulu: s.zulu, lat: s.lat, lon: s.lon, gs: s.gs };
+    let jumped = false;
+    if (prev) {
+      let dt = (s.t - prev.t) / 1000;
+      if (s.zulu != null && prev.zulu != null) {
+        const dz = (((s.zulu - prev.zulu) % 86400) + 86400) % 86400;
+        if (dz < 43200) dt = Math.max(dt, dz); // sim rate: the sim clock runs faster than the wall
+      }
+      dt = Math.max(dt, 0.2);
+      const d = nmBetween(prev, s);
+      jumped = d > 0.3 && d > ((3 * Math.max(s.gs, prev.gs)) / 3600) * dt + 0.2;
+    }
+    const end = () => {
+      this.active = false;
+      this.anchor = null;
+      this.rest = null;
+      return false;
+    };
+    if (jumped) {
+      this.lastJump = s.t;
+      if (!this.active) {
+        this.active = true;
+        this.anchor = { lat: prev!.lat, lon: prev!.lon, stopped: prev!.gs < 1 };
+        this.rest = null;
+        this.since = s.t;
+      } else if (this.anchor && nmBetween(this.anchor, s) <= 0.1 && s.gs < 1 === this.anchor.stopped) return end();
+      else this.rest = null;
+    } else if (this.active) {
+      if (s.t - this.since > 15 * 60_000) return end();
+      if (s.onGround && s.gs < 1) {
+        this.rest ??= s.t;
+        if (s.t - this.rest >= 120_000) return end();
+      } else this.rest = null;
+    }
+    return this.active;
+  }
+}
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const str = (x: unknown): string | null => (typeof x === "string" && x.trim() ? x.trim() : null);
@@ -112,7 +177,10 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
   let header: RecHeader | null = null;
   const out: LandingRef[] = [];
   let plan: LandingRef["plan"] = null;
+  // the last spot on the ground, and the one the flight took off from
+  let ground: { lat: number; lon: number } | null = null;
   let start: LandingRef["start"] = null;
+  const guard = new ReplayGuard();
   let first = true;
   for await (const line of lines) {
     const o = parse(line);
@@ -135,7 +203,12 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
       if (pk && num(pk.n) === 1 && out.length && out[out.length - 1].peakG == null) out[out.length - 1].peakG = num(pk.peakG);
       continue;
     }
-    start ??= { lat: s.lat, lon: s.lon, ground: s.onGround };
+    if (guard.check(s)) continue;
+    if (s.onGround) ground = { lat: s.lat, lon: s.lon };
+    else if (s.gs > 50 && ground) {
+      start ??= ground;
+      ground = null;
+    }
     const pk = o.tdPeakG as Record<string, unknown> | undefined;
     if (pk && num(pk.n) === 1 && out.length && out[out.length - 1].peakG == null && s.t - out[out.length - 1].t < 30_000) out[out.length - 1].peakG = num(pk.peakG);
     const last = out[out.length - 1];
@@ -144,7 +217,8 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
     }
     if (last && s.t - last.t < 60_000 && num(o.skips) != null) last.skips = Math.max(last.skips, num(o.skips)!);
     const land = s.touchdowns.find((x) => x.n === 1);
-    if (!land || s.gs < 30) continue;
+    // a touchdown within 3 min of a jump is a replay or a teleport, not a landing
+    if (!land || s.gs < 30 || (guard.lastJump != null && s.t - guard.lastJump < 3 * 60_000)) continue;
     out.push({
       key: `${name}#${s.t}`,
       file: name,
@@ -161,9 +235,11 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
       reg: header?.atcId ?? null,
       plan,
       start,
+      zulu: s.zulu,
     });
     plan = null;
     start = null;
+    ground = null;
   }
   return { header, landings: out };
 }
@@ -171,13 +247,15 @@ export async function scanLines(name: string, lines: AsyncIterable<string> | Ite
 /** The samples of one landing: 10 min before touchdown to 2 min after. */
 export async function windowLines(lines: AsyncIterable<string> | Iterable<string>, tdT: number): Promise<Sample[]> {
   const out: Sample[] = [];
+  // the replay guard needs every sample from the start of the run
+  const guard = new ReplayGuard();
   for await (const line of lines) {
-    // cheap first: the time is the first field of a sample
     const m = /^\{"t":(\d+)/.exec(line);
-    if (m && (+m[1] < tdT - PRE_MS || +m[1] > tdT + POST_MS)) continue;
+    if (m && +m[1] > tdT + POST_MS) break;
     const o = parse(line);
     const s = o && sampleOf(o);
-    if (s && s.t >= tdT - PRE_MS && s.t <= tdT + POST_MS) out.push(s);
+    if (!s || guard.check(s)) continue;
+    if (s.t >= tdT - PRE_MS && s.t <= tdT + POST_MS) out.push(s);
   }
   return out.sort((a, b) => a.t - b.t);
 }

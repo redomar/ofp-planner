@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadRunways, loadWorldAirports, type Airport } from "@/lib/data/load";
+import { useDisplay, writeDisplay } from "@/lib/display";
+import { useStorageVersion } from "@/lib/storage";
 import {
   buildLanding,
   devOf,
   fileLines,
+  matchRunway,
   nearestAirport,
   pathFt,
   scanLines,
@@ -55,7 +58,7 @@ async function filesIn(dir: DirHandle, depth = 0): Promise<File[]> {
 
 /* ---------- the scan, cached per file ---------- */
 
-const CACHE = "ofp-planner:landings-scan:v1";
+const CACHE = "ofp-planner:landings-scan:v2";
 const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 const readCache = (): Record<string, LandingRef[]> => {
   try {
@@ -70,7 +73,35 @@ type Status = { kind: "idle" } | { kind: "need-permission" } | { kind: "scanning
 const pickerOk = () => typeof window !== "undefined" && "showDirectoryPicker" in window;
 const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+/** The page while Landings is switched off in Settings (the default). */
 export function LandingsApp() {
+  const v = useStorageVersion();
+  const d = useDisplay();
+  if (v >= 0 && d.landings) return <LandingsTool />;
+  return (
+    <CollapseProvider>
+      <TopBar />
+      <StatusLine>
+        <span className="muted">{v < 0 ? "" : "Landings is off"}</span>
+      </StatusLine>
+      <main className="landings">
+        <h1 className="sr-only">Landings</h1>
+        {v >= 0 && (
+          <section className="ld-off">
+            <p>
+              Landings replays the landings in your OFP Tower recordings in 3D, read in this browser only. It&apos;s off until you turn it on; it then has its own tab in the menu. You can switch it off again in Settings → Display → Logbook.
+            </p>
+            <button className="btn btn-primary" onClick={() => writeDisplay({ landings: true })}>
+              Turn on Landings
+            </button>
+          </section>
+        )}
+      </main>
+    </CollapseProvider>
+  );
+}
+
+function LandingsTool() {
   const [files, setFiles] = useState<Map<string, File>>(new Map());
   const [list, setList] = useState<LandingRef[]>([]);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -163,9 +194,19 @@ export function LandingsApp() {
   };
   const ends = (r: LandingRef) => {
     const to = r.plan?.destination ?? (airports ? nearestAirport(airports.values(), r, 6)?.icao ?? null : null);
-    const from = r.plan?.origin ?? (airports && r.start?.ground ? nearestAirport(airports.values(), r.start, 6)?.icao ?? null : null);
+    const from = r.plan?.origin ?? (airports && r.start ? nearestAirport(airports.values(), r.start, 6)?.icao ?? null : null);
     return { from: name(from), to: name(to) };
   };
+
+  // the runway for every row (not only those with an FMS plan): matched once the table is in
+  const rwOf = useMemo(() => {
+    const m = new Map<string, string>();
+    if (runways) for (const r of list) {
+      const rw = matchRunway(runways, { lat: r.lat, lon: r.lon, trk: r.trk }, r.plan?.runway ?? null);
+      if (rw?.ident) m.set(r.key, rw.ident);
+    }
+    return m;
+  }, [list, runways]);
 
   const statusText =
     status.kind === "scanning"
@@ -227,14 +268,13 @@ export function LandingsApp() {
                 <button key={r.key} role="listitem" className="ld-row" aria-current={sel === r.key ? "true" : undefined} onClick={() => openLanding(r)} disabled={!runways}>
                   <span className="ld-day mono">
                     {dayFmt.format(r.t)}
-                    <small>{new Date(r.t).toISOString().slice(11, 16)}Z</small>
+                    <small>{whenText(r)}</small>
                   </span>
                   <span className="ld-route">
                     <b>{e.to?.city ?? "Unknown airport"}</b>
                     <small>
-                      {e.from ? `${e.from.code} → ` : ""}
-                      {e.to?.code ?? "?"}
-                      {r.plan?.runway ? ` · ${r.plan.runway.replace(/^RW/, "")}` : ""}
+                      {e.from?.code ?? "?"} → {e.to?.code ?? "?"}
+                      {rwOf.get(r.key) ? ` · ${rwOf.get(r.key)}` : ""}
                       {r.plan?.flight ? ` · ${r.plan.flight}` : ""}
                     </small>
                   </span>
@@ -258,6 +298,16 @@ export function LandingsApp() {
 
 /* ---------- one landing ---------- */
 
+/** The sim's clock and the wall clock differ (the sim's time set by hand) by more than 2 min. */
+const simOff = (r: LandingRef) => {
+  if (r.zulu == null) return false;
+  const real = Math.floor(r.t / 1000) % 86400, d = Math.abs(real - (Math.round(r.zulu) % 86400));
+  return Math.min(d, 86400 - d) > 120;
+};
+const realClock = (t: number) => `${new Date(t).toISOString().slice(11, 16)}Z`;
+/** The touchdown's time: the sim's, and the real one too when they differ. */
+const whenText = (r: LandingRef) => (simOff(r) ? `${zClock({ zulu: r.zulu, t: r.t }).slice(0, 5)}Z sim · ${realClock(r.t)} real` : realClock(r.t));
+
 const fmt = (n: number, d = 0) => n.toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d });
 const nm = (m: number) => (m / 1852).toFixed(1);
 
@@ -270,11 +320,14 @@ function LandingView({ r, d, ends }: { r: LandingRef; d: LandingData; ends: { fr
   const [ex, setEx] = useState(4);
   const [speed, setSpeed] = useState(25);
   const [err, setErr] = useState<string | null>(null);
+  const [fast, setFast] = useState(false);
+  const [full, setFull] = useState<{ on: boolean; locked: boolean }>({ on: false, locked: false });
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!canvas.current) return;
     try {
-      scene.current = new LandingScene(canvas.current, d, { onIndex: setIdx, onPlaying: setPlaying, onView: setView });
+      scene.current = new LandingScene(canvas.current, d, { onIndex: setIdx, onPlaying: setPlaying, onView: setView, onFast: setFast, onFullscreen: setFull });
     } catch (e) {
       setErr(`3D isn't available here (${(e as Error).message})`);
     }
@@ -305,23 +358,21 @@ function LandingView({ r, d, ends }: { r: LandingRef; d: LandingData; ends: { fr
           </h2>
         </div>
         <div className="ld-meta mono">
-          {ends.from && ends.to && (
-            <span>
-              {ends.from.code} → {ends.to.code}
-            </span>
-          )}
+          <span>
+            {ends.from?.code ?? "?"} → {ends.to?.code ?? "?"}
+          </span>
           <span>{dayFmt.format(r.t)}</span>
-          <span>Touchdown {zClock(T[d.td])}</span>
+          <span>Touchdown {zClock(T[d.td])}{simOff(r) ? ` sim · ${realClock(r.t)} real` : ""}</span>
           <span>{d.known ? `${fmt(rw.lenM)} × ${rw.widthM} m` : "Runway not in the table: drawn along your track"}</span>
         </div>
       </header>
       <p className="ld-summary">{summary}</p>
 
-      <div className="ld-scene">
+      <div className="ld-scene" ref={box}>
         {err ? (
           <p className="ld-err">{err}</p>
         ) : (
-          <canvas ref={canvas} tabIndex={0} aria-label={`3D view of the approach and runway ${rw.ident}. WASD or arrows walk, left-drag looks, right-drag orbits, Space and Shift go up and down, the wheel zooms.`} />
+          <canvas ref={canvas} tabIndex={0} aria-label={`3D view of the approach and runway ${rw.ident}. WASD or arrows walk, double-tap W or press F for fast, left-drag looks, right-drag orbits, Space and Shift go up and down, the wheel zooms.`} />
         )}
         <div className="ld-hud mono" aria-live="off">
           <span>Time</span>
@@ -342,7 +393,19 @@ function LandingView({ r, d, ends }: { r: LandingRef; d: LandingData; ends: { fr
           </i>
           <span>V/S</span>
           <i>{p.g || p.vs == null ? "–" : `${Math.round(p.vs)} fpm`}</i>
+          <span>Move</span>
+          <i>{fast ? <b>fast ×4</b> : "normal"}</i>
         </div>
+        {!err && (
+          <button className="ld-full" onClick={() => box.current && scene.current?.fullscreen(box.current).catch(() => undefined)}>
+            {full.on ? "Leave full screen" : "Fly full screen"}
+          </button>
+        )}
+        {full.on && (
+          <div className="ld-full-note" role="status">
+            {full.locked ? "Hold Esc to leave full screen · Ctrl = faster" : "Esc leaves full screen · double-tap W or F = faster"}
+          </div>
+        )}
         <div className="ld-legend">
           <span><i style={{ background: "#ff8a5c" }} />above the path</span>
           <span><i style={{ background: "#3fd0a4" }} />on it (±75 ft)</span>
@@ -353,7 +416,7 @@ function LandingView({ r, d, ends }: { r: LandingRef; d: LandingData; ends: { fr
         </div>
       </div>
       <p className="ld-keys muted">
-        Click the view, then: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows walk · left-drag looks around · right-drag orbits · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>Ctrl</kbd> faster · wheel zooms
+        Click the view, then: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows walk · double-tap and hold <kbd>W</kbd>, or <kbd>F</kbd>, for fast (in full screen on Chrome or Edge, hold <kbd>Ctrl</kbd>) · left-drag looks around · right-drag orbits · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · wheel zooms
       </p>
 
       <div className="ld-controls">

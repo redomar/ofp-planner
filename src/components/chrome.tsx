@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/lib/display";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -106,7 +107,9 @@ const usePath = () => (usePathname() ?? "/").replace(/\/$/, "") || "/";
 /** The pages as tabs in the top bar; the current one is marked. */
 export function PageNav({ finderHref = "/" }: { finderHref?: string }) {
   const path = usePath();
-  const tabs = PAGES.map(([k, label, at]) => [k, label, k === "finder" ? finderHref : at, at] as const);
+  // 1.21.1: Landings only when it's switched on in Settings (or you're on it)
+  const d = useDisplay();
+  const tabs = PAGES.filter(([k, , at]) => k !== "landings" || d.landings || path === at).map(([k, label, at]) => [k, label, k === "finder" ? finderHref : at, at] as const);
   return (
     <nav className="pagenav" aria-label="Pages">
       {tabs.map(([k, label, href, at]) => (
