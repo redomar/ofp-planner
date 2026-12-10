@@ -584,9 +584,20 @@ export function plannedFobAt(f: GateFlight, toGoNm: number): number | null {
   return pts[i - 1].fob + (pts[i].fob - pts[i - 1].fob) * k;
 }
 
+/**
+ * 1.21.4: brands the board knows before the data snapshot does (an airline added to
+ * scripts/snapshot/airlines.mjs shows up in the manifest only after the next snapshot).
+ */
+const BOARD_BRANDS: AirlineInfo[] = [
+  { icao: "BBC", iata: "BG", name: "Biman Bangladesh", callsign: "BANGLADESH", country: "BD", colors: { primary: "#DA291C", secondary: "#006A4E" }, operators: ["BBC"], file: "", flights: 0 },
+];
+/** The brand for an airline code (ICAO, an operator of a brand, or IATA): the snapshot's first, then the board's own. */
+const brandOf = (code: string, airlines: Map<string, AirlineInfo>, iata = true) =>
+  [...airlines.values(), ...BOARD_BRANDS].find((a) => a.icao === code || a.operators.includes(code) || (iata && a.iata === code)) ?? null;
+
 /** An OFP as the screen's flight: the brand from its airline code (an operator of a brand counts). */
 export function fromOfp(o: SbOfp, airports: Map<string, Airport> | null, airlines: Map<string, AirlineInfo>): GateFlight {
-  const brand = o.airline ? ([...airlines.values()].find((a) => a.icao === o.airline || a.operators.includes(o.airline) || a.iata === o.airline) ?? null) : null;
+  const brand = o.airline ? brandOf(o.airline, airlines) : null;
   const ap = (icao: string, pos: [number, number], name: string): Airport =>
     airports?.get(icao) ?? { icao, iata: null, name, city: null, country: null, lat: pos[0], lon: pos[1], elevFt: null, tz: null };
   const from = ap(o.o, o.oPos, o.oName);
@@ -630,7 +641,7 @@ export function fromPlan(p: FlightPlan, seenAt: number, airports: Map<string, Ai
   const to = ap(p.destination, legs[legs.length - 1]);
   // an airline from the flight number's letters (SWR457 → SWISS), if it's one we know
   const prefix = p.flightNumber?.match(/^([A-Z]{3})\d/)?.[1] ?? null;
-  const brand = prefix ? ([...airlines.values()].find((a) => a.icao === prefix || a.operators.includes(prefix)) ?? null) : null;
+  const brand = prefix ? brandOf(prefix, airlines, false) : null;
   let nm = 0;
   for (let i = 1; i < legs.length; i++) nm += gcNm(legs[i - 1], legs[i]);
   return {
