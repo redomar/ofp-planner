@@ -95,6 +95,7 @@ export const AIRLINES = [
   { icao: "RAM", iata: "AT", name: "Royal Air Maroc", callsign: "ROYALAIR MAROC", country: "MA", operators: ["RAM"], colors: ["#C1272D", "#006233"], numericFn: true },
   { icao: "TAR", iata: "TU", name: "Tunisair", callsign: "TUNAIR", country: "TN", operators: ["TAR"], colors: ["#E3001B", "#1A1A1A"], numericFn: true },
   { icao: "LBT", iata: "BJ", name: "Nouvelair", callsign: "NOUVELAIR", country: "TN", operators: ["LBT"], colors: ["#0067B1", "#F39200"], numericFn: true, extra: true },
+  { icao: "BBC", iata: "BG", name: "Biman Bangladesh", callsign: "BANGLADESH", country: "BD", operators: ["BBC"], colors: ["#DA291C", "#006A4E"], numericFn: true, extra: true },
   { icao: "DAH", iata: "AH", name: "Air Algérie", callsign: "AIR ALGERIE", country: "DZ", operators: ["DAH"], colors: ["#E2001A", "#006233"], numericFn: true },
 ];
 

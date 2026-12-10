@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.4 — 2026-12-10
+
+- **Biman Bangladesh (BBC / BG) colours on the board**: red with green trim, for a Biman OFP or flight plan. The board knows it now; it joins the timetable data with the next snapshot.
+
 ## 1.21.3 — 2026-12-09
 
 - **Fixed: Landings still showed BRU → BRU for the 28 Nov flight.** The real cause was the Fenix's plan, not the bounce. 13 min before touchdown it read EBBR → EBBR with no flight number while the approach was reworked, and the page took the last plan it saw. A plan without both ends, or from and to the same airport, no longer replaces the flight's real one (EGBB → EBBR, BAW221); its runway still counts.
