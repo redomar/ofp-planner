@@ -37,6 +37,7 @@ export const VIEWS = [
   "fids",
   "conn",
   "fidsw",
+  "hud",
 ] as const;
 export type ShownView = (typeof VIEWS)[number];
 export const isView = (v: string): v is ShownView => (VIEWS as readonly string[]).includes(v);
@@ -92,7 +93,23 @@ export interface Look {
   style: TrafficStyle;
   /** 1.17.7: a board that flips: seconds on each side. */
   flipS: number;
+  /** 1.22.0, HUD: the transponder mode's display (14H green 14-segment in a window, 14I amber, 14J dot matrix, 14K bare). */
+  seg?: HudSeg;
+  /** 1.22.0, HUD: the lights and signs as glowing text (14G) or in a mode style. */
+  lamps?: HudLamps;
+  /** 1.22.0, HUD: nothing moves (no scrolling ticker, no pulses), for OBS where reduce-motion isn't passed on. */
+  still?: boolean;
 }
+
+export type HudSeg = "h" | "i" | "j" | "k";
+export type HudLamps = "g" | HudSeg;
+export const HUD_SEGS: { k: HudSeg; name: string }[] = [
+  { k: "h", name: "14-segment, green, in a window" },
+  { k: "i", name: "14-segment, amber" },
+  { k: "j", name: "Dot matrix" },
+  { k: "k", name: "14-segment, glowing on the bar" },
+];
+export const HUD_LAMPS: { k: HudLamps; name: string }[] = [{ k: "g", name: "Glowing text" }, ...HUD_SEGS];
 
 export type ViewKind = "screen" | "box" | "bar" | "pill";
 export interface ViewInfo {
@@ -131,6 +148,7 @@ export const VIEW_INFO: Record<ShownView, ViewInfo> = {
   ending: { name: "Ending screen", code: "G9", note: "A window for the game, the flight's numbers and the route flown, a sign-off.", kind: "screen", pos: "tl", noBelt: true },
   fids: { name: "Departures board", code: "G10", note: "The airport's board, full screen: the next departures (or arrivals) with gates, and where each is from (MSFS AI, SayIntentions, SkyNet, VATSIM, IVAO); the stream's flight in green, marked LIVE. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
   conn: { name: "Departures card", code: "G10b", note: "A small card with the next departures (or arrivals) where you are: the origin before take-off, the destination after.", kind: "box", pos: "tl", noBelt: true },
+  hud: { name: "HUD", code: "H1", note: "A top bar (next fix, distance, landing time, top of descent, the squawk) and a ticker along the bottom (the flight, wind, fuel, the destination's weather, what's happened, the lights and signs that are on, the time). Real data only: what isn't known isn't shown.", kind: "screen", pos: "tl", noBelt: true },
   fidsw: { name: "Board with window", code: "G10c", note: "A window for the game on the left, the airport's departures or arrivals on the right, like the ending screen. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
 };
 
@@ -142,6 +160,7 @@ export const VIEW_GROUPS: { k: string; name: string; views: ShownView[] }[] = [
   { k: "bars", name: "Strips and pills", views: ["strip", "pill", "line", "cockpit"] },
   { k: "ends", name: "Start and end", views: ["countdown", "ending"] },
   { k: "traffic", name: "Traffic", views: ["fids", "conn", "fidsw"] },
+  { k: "hud", name: "HUD", views: ["hud"] },
 ];
 
 export const BACKS: { k: LookBack; name: string; note: string; ready: boolean; needs?: string }[] = [
@@ -195,6 +214,9 @@ export function lookFrom(token: string): Look | null {
     else if (p === "nx") l.notify = "off";
     else if (p === "arr" || p === "dep" || p === "flip") l.side = p;
     else if (/^f\d{1,3}$/.test(p)) l.flipS = Math.max(5, Math.min(300, Number(p.slice(1))));
+    else if (/^m[hijk]$/.test(p)) l.seg = p[1] as HudSeg;
+    else if (/^l[ghijk]$/.test(p)) l.lamps = p[1] as HudLamps;
+    else if (p === "still") l.still = true;
   }
   return l;
 }
@@ -219,6 +241,11 @@ export function lookTo(l: Look): string {
   if (!l.vs && SHOWS_VS.includes(l.v)) out.push("nvs");
   if (l.td && l.v === "strip") out.push("td");
   if (l.notify !== "r" && SHOWS_VS.includes(l.v)) out.push(l.notify === "l" ? "nl" : "nx");
+  if (l.v === "hud") {
+    if (l.seg && l.seg !== "h") out.push(`m${l.seg}`);
+    if (l.lamps && l.lamps !== "g") out.push(`l${l.lamps}`);
+    if (l.still) out.push("still");
+  }
   if (BOARD_VIEWS.includes(l.v)) {
     if (l.side !== d.side) out.push(l.side);
     if (l.side === "flip" && l.flipS !== d.flipS) out.push(`f${l.flipS}`);
@@ -242,7 +269,7 @@ export const layersTo = (ls: Layers) => ls.map(lookTo).join("~");
 export const sameLayers = (a: Layers, b: Layers) => layersTo(a) === layersTo(b);
 export const layers = (v: ShownView, p: Partial<Omit<Look, "v">> = {}): Layers => [look(v, p)];
 /** Drawn over the sim: every layer floats (nothing paints the whole screen). */
-export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw");
+export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud");
 
 /* ---------- 1.14: rotations ---------- */
 

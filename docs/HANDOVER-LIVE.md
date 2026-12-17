@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.21.4**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.0**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -65,7 +65,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.21.4
 | 1.21.1 | Landings fixes from the PC test (59 recordings, 36 landings): `ReplayGuard` (Tower replay.py port + 15 min cap) in `scanLines`/`windowLines`, touchdown within 3 min of a jump dropped; `LandingRef.start` = last on-ground spot before take-off (null → "?"); `zulu` + `simOff` (> 2 min) shows sim and real; `matchRunway` per row in the list; scan cache v2. Keys: no Ctrl (Ctrl/Meta/Alt combos ignored), fast = double-tap-held W or F toggle, HUD "Move"; full screen (`scene.fullscreen(box)`) + `navigator.keyboard.lock()` where available: then Ctrl = fast and Ctrl combos preventDefault. `Display.landings` (default false): tab hidden, page shows a turn-on note. `.landings` 1440 px like the top bar | |
 | 1.21.2 | `scanLines`: a lift-off (airborne, gs > 40, from the last ground spot) is the take-off only after 60 s airborne (wall or sim clock); a ground sample cancels it. Fixes 28 Nov BRU → BRU (bounce taken as take-off) | |
 | 1.21.3 | `scanLines` plan lines: one without origin/destination or with origin = destination (Fenix EBBR → EBBR, no flight, mid-approach) keeps the previous real plan and only updates its runway | |
-| 1.21.4 | `BOARD_BRANDS` in gate.ts (`brandOf`: snapshot manifest first, then these): Biman BBC/BG #DA291C / #006A4E, for brands not yet in the manifest. Also added to scripts/snapshot/airlines.mjs (extra) for the next snapshot. Released without tests (owner: "patch no test") | this release |
+| 1.21.4 | `BOARD_BRANDS` in gate.ts (`brandOf`: snapshot manifest first, then these): Biman BBC/BG #DA291C / #006A4E, for brands not yet in the manifest. Also added to scripts/snapshot/airlines.mjs (extra) for the next snapshot. Released without tests (owner: "patch no test") | |
+| 1.22.0 | HUD (R1 of the PC's HUD spec; the owner said feature): view `hud` (`HudView.tsx`, kind screen but over the sim), `Segments.tsx` (SVG 7/14-segment + 5x7 dots, no font), look options `m[hijk]` (mode style), `l[ghijk]` (lamps), `still`; Stream panel controls. Top bar from routeAhead / liveFacts.arrives / fmsTd; ticker items (wind, FOB + endurance, fuel vs plan via plannedFobAt, dest wx, a log of changes the feed saw). Radio end + xpdr mode wait for Tower 5.2. CSS `.hud*`, `.sgd` (`.seg` is taken by planner.css) | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

@@ -1483,8 +1483,9 @@ async function run() {
         const pops = await page.locator(".gv-toast").allTextContents();
         const strips = await page.evaluate(() => [...document.querySelectorAll(".gv-strip")].map((e) => (e.classList.contains("gv-cockpit") ? "cockpit" : /V\/S/.test(e.textContent) ? "strip+vs" : "strip")));
         const allText = (await page.locator(".gs-frame, .screen-root").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+        const hudLabels = await page.evaluate(() => [...document.querySelectorAll(".hud [aria-label]")].map((e) => e.getAttribute("aria-label")));
         await ctx.close();
-        return { text, back, scr, strips, allText, pops, errors };
+        return { text, back, scr, strips, allText, pops, errors, hudLabels };
       };
       const acft = await deckPage("g6b.l.ba.bo", true);
       const deck = await deckPage("g6b.l.bd.bo", true);
@@ -1498,6 +1499,21 @@ async function run() {
       const flapsGear = { "L:S_FC_FLAPS": 1, "L:S_MIP_GEAR": 1 };
       const popped = await deckPage("strip", true, 20, flapsGear);
       const popOff = await deckPage("strip.nx", true, 20, flapsGear);
+      // 1.22.0: the HUD: the top bar, the squawk and the lights that are on from OFP Tower; without its cockpit, neither (real data only)
+      {
+        const hud = await deckPage("hud.lj.still", true);
+        const bare = await deckPage("hud", false);
+        const lk = await import(join(process.cwd(), "src/lib/board/looks.ts"));
+        const tok = lk.lookTo(lk.lookFrom("hud.mj.lk.still"));
+        const segSrc = readFileSync(join(process.cwd(), "src/components/board/Segments.tsx"), "utf8");
+        const dots = [...segSrc.matchAll(/"([01]{20,})"/g)].map((m) => m[1].length);
+        const on = hud.hudLabels.find((x) => x.startsWith("On: ")) ?? "";
+        /NEXT/.test(hud.text) && /ETA/.test(hud.text) && hud.hudLabels.includes("Squawk 6205") && /BCN/.test(on) && /NAV/.test(on) && /STRB/.test(on) && !/BELTS/.test(on) &&
+        !bare.hudLabels.some((x) => /^Squawk|^On:/.test(x)) && !hud.errors.length && !bare.errors.length &&
+        tok === "hud.mj.lk.still" && dots.length > 30 && dots.every((n) => n === 35)
+          ? pass(`gate views: the HUD: next fix and ETA on the top bar, squawk 6205, the lights that are on (${on.slice(4)}; AUTO strobes count in the air), signs that aren't lit left out; without OFP Tower's cockpit no squawk or lights; its look token round-trips (${tok}); every dot-matrix glyph is 5×7`)
+          : fail(`gate views: HUD ${JSON.stringify({ hud: hud.text.slice(0, 200), labels: hud.hudLabels, bare: bare.hudLabels, tok, dots: [...new Set(dots)], errs: [...hud.errors, ...bare.errors] })}`);
+      }
       const popNone = await deckPage("pill", true, 20);
       acft.back === "aircraft" && /BEACON ON/.test(acft.text) && /STROBE AUTO/.test(acft.text) && /LAND OFF/.test(acft.text) && /Flaps UP/.test(acft.text) && /Gear UP/.test(acft.text) && /Speedbrake RET/.test(acft.text) && /Engine 1 ON · 84%/.test(acft.text) && /Transponder 6205/.test(acft.text) && /Baro STD/.test(acft.text) &&
       deck.back === "deck" && /Arrival · FMS 23:21Z/.test(deck.text) && /Fuel at arrival 2.8 t/.test(deck.text) && /Top of descent 22:55Z · 25 nm/.test(deck.text) && /CRZ · CI 15/.test(deck.text) && deck.scr > 0 && small.back === "deck" && small.scr === 0 &&

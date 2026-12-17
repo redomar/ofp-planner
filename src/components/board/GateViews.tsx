@@ -15,6 +15,7 @@ import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
 import { baseLayers, mapRadius } from "../RouteMap";
 import { GateScreen, localClock, PLANE, screenNow, WxPicto, type GateWx } from "./GateScreen";
+import { HudView } from "./HudView";
 import { BoardWindow, ConnectionsCard, DeparturesBoard, EndConnections } from "./TrafficViews";
 import type { Stand } from "@/lib/feed/traffic";
 
@@ -1456,6 +1457,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   // 1.20.1: the flight computer's (Fenix, 777) first, the board's estimate as the backup
   const td = (p.live && fmsTd(p.live.last, p.live.phase, p.mcdu, p.probe)) || descentAhead(f, p.live, facts.toGo);
   const belt = lk.belt && <Belt live={p.live} />;
+  // 1.22.0: the HUD, over the sim
+  if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} />;
   let v2: ShownView = view;
 
   // the cards that flip: the front most of the time, a back side now and then (never near the ground)
