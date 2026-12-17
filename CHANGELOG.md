@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.2 — 2026-12-17
+
+Fixes from the PC's replay of the 16 Dec ELLX → LFBO flight through the HUD:
+- **T/D only from the flight computer.** The board's own estimate was nonsense in the climb ("476 NM" just after take-off) and about 6 min late in the cruise. The HUD now shows the top of descent, and the "DESCEND" sign, only from the Fenix's MCDU or the 777's FMC.
+- **The bounce shows.** The touchdown sign now stays 15 s, so a bounce a few seconds in adds "· 1 BOUNCE" to it. The ticker's line says "landed −404 fpm · 1 bounce".
+- **No empty top bar.** After touchdown, with nothing to show (no next fix, ETA, T/D, squawk or radio), the bar is hidden instead of an empty strip.
+- **Fuel:** the time left only in flight (taxiing showed "4 h 17 left"), and one fuel item instead of two: "Fuel 4,700 kg · 1 h 50 left · +300 kg vs plan".
+- **A false take-off time from OFP Tower no longer gets in.** When Tower joins a flight already in the air and the landing bounces, its summary takes the bounce for a take-off (a Tower fix is coming from the PC). The board now ignores a take-off or off-blocks time from Tower that comes after the landing the page saw itself.
+
 ## 1.22.1 — 2026-12-17
 
 - **The HUD rebuilt to the owner's sketches** (1.22.0 was built from the written spec only and looked wrong).

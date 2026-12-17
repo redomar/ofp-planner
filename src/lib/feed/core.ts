@@ -1048,7 +1048,8 @@ const rwy = (v: unknown) => {
 export function withSummaryTimes(st: FlightState, sum: FlightSummary | null, now: number): FlightState {
   // a landed or finished summary may be the last flight's, while this page is at the gate for the next
   if (!sum || sum.on != null || sum.complete) return st;
-  const ok = (t: number | null): t is number => t != null && t <= now + 60_000 && now - t < 86_400_000;
+  // 1.22.2: nor a time after the landing this page saw (OFP Tower started mid-flight took a bounce for a take-off)
+  const ok = (t: number | null): t is number => t != null && t <= now + 60_000 && now - t < 86_400_000 && (st.stamps.on == null || t < st.stamps.on);
   const out = st.stamps.out ?? (ok(sum.out) ? sum.out : null);
   const off = st.stamps.off ?? (ok(sum.off) && (out == null || sum.off >= out) ? sum.off : null);
   if (out === st.stamps.out && off === st.stamps.off) return st;
