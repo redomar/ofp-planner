@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.3 — 2026-12-17
+
+Fixes from the PC's second replay of the 16 Dec ELLX → LFBO flight:
+- **No "off blocks" after a mid-flight join.** A page that joined in the air could take OFP Tower's off-blocks or take-off time from the landing itself. Any such time at or after the page's landing is dropped, even one taken in before the page saw the touchdown.
+- **The "DESCEND IN" sign can't be missed.** It fires once per flight, the first time the top of descent is between 10 and 2 min away, and stays 15 s. Before, it only showed in a 10 s window, which a reload or a jump in the FMS's T/D could skip.
+- **No "−0 kg vs plan":** the fuel against the plan only shows when it differs by 50 kg or more.
+- **No "0 h 51 left" at take-off thrust:** the time left shows from the cruise, not in the take-off and climb.
+
 ## 1.22.2 — 2026-12-17
 
 Fixes from the PC's replay of the 16 Dec ELLX → LFBO flight through the HUD:
