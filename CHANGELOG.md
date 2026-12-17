@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.0 — 2026-12-17
+
+- **New: the HUD**, a stream look drawn over the sim (the owner's sketches 14D + 14G). Pick it in the Stream panel (HUD group), or `view=hud`.
+  - **Top bar:** NEXT fix · DIS to it · ETA (the landing time, from the flight computer where there is one) · T/D distance and time. On the right, the squawk on an amber 7-segment display.
+  - **Ticker along the bottom:** the flight, origin → destination and the distance to go on the left. In the middle, a line of context that scrolls about once a minute: wind, fuel on board and time left, fuel against the SimBrief plan, the destination's weather, and what's happened (off blocks, airborne from its runway, top of climb and descent, landed). On the right, the lights that are on over the cabin signs that are lit, then the time.
+  - **Real data only:** anything not known is left out. The ticker stands still on the final and after landing.
+  - **Settings:** the lights as glowing text or in the 14-segment / dot-matrix styles (14H–14K); the transponder mode's style; "Nothing moves" for OBS.
+  - **Not yet:** the radio end (TX/RX, COM1/COM2) and the transponder mode come when OFP Tower sends them; the moments and cockpit-event toasts come next.
+
 ## 1.21.4 — 2026-12-10
 
 - **Biman Bangladesh (BBC / BG) colours on the board**: red with green trim, for a Biman OFP or flight plan. The board knows it now; it joins the timetable data with the next snapshot.

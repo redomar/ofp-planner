@@ -4912,3 +4912,222 @@ html.screen-mode body > :not(.screen-root) {
 .gv-end2 .tv-end .tv-rows.is-flap .tv-r {
   gap: calc(var(--u) * 0.9);
 }
+
+/* ---------- 1.22.0: the HUD (sketches 14D + 14G, mode styles 14H–14K) ---------- */
+.hud {
+  --hud-bg: rgba(7, 11, 17, 0.86);
+  --hud-ink: #e8eef5;
+  --hud-dim: #a9bccc;
+  --hud-amber: #ffb347;
+  pointer-events: none;
+}
+.hud-top,
+.hud-ticker {
+  position: absolute;
+  left: calc(var(--u) * 1.6);
+  right: calc(var(--u) * 1.6);
+  display: flex;
+  align-items: stretch;
+  color: var(--hud-ink);
+  border-radius: calc(var(--u) * 0.45);
+  overflow: hidden;
+}
+.hud-top {
+  top: calc(var(--u) * 1.2);
+  min-height: calc(var(--u) * 3.6);
+  background: var(--hud-bg);
+  padding: 0 calc(var(--u) * 1.2);
+  gap: calc(var(--u) * 2);
+}
+.hud-nav {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.4);
+  min-width: 0;
+}
+.hud-cell {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.6);
+  white-space: nowrap;
+}
+.hud-cell small {
+  font-family: var(--font-cond);
+  font-weight: 600;
+  font-size: calc(var(--u) * 1);
+  letter-spacing: 0.1em;
+  color: var(--hud-dim);
+}
+.hud-cell b {
+  font-size: calc(var(--u) * 1.55);
+  font-weight: 600;
+}
+.hud-radio {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+}
+.hud-xpdr {
+  display: grid;
+  gap: 2px;
+  justify-items: stretch;
+}
+/* the squawk: warm amber 7-segment digits in a small dark window, unlit segments faint */
+.hud-squawk {
+  display: block;
+  background: #06090d;
+  border-radius: calc(var(--u) * 0.25);
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.5);
+  line-height: 0;
+}
+.sgd {
+  display: block;
+  height: 100%;
+  width: auto;
+  overflow: visible;
+}
+.sgd line {
+  stroke-width: 1.35;
+  stroke-linecap: round;
+}
+.sgd circle.off {
+  fill: currentColor;
+  opacity: 0.12;
+}
+.sgd circle.on {
+  fill: currentColor;
+}
+.sgd line.off {
+  stroke: currentColor;
+  opacity: 0.1;
+}
+.sgd line.on {
+  stroke: currentColor;
+}
+.hud-squawk .sgd {
+  height: calc(var(--u) * 2.2);
+  color: var(--hud-amber);
+  filter: drop-shadow(0 0 calc(var(--u) * 0.18) rgba(255, 179, 71, 0.55));
+}
+.hud-squawk.is-off .sgd {
+  filter: none;
+  opacity: 0.45;
+}
+
+/* the ticker: the flight on the left, the context scrolling, the lights and the time on the right */
+.hud-ticker {
+  bottom: calc(var(--u) * 1.2);
+  height: calc(var(--u) * 3);
+  background: rgba(7, 11, 17, 0.74);
+}
+.hud-id,
+.hud-clock {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.9);
+  padding: 0 calc(var(--u) * 1.1);
+  background: #05080c;
+  font-size: calc(var(--u) * 1.25);
+  white-space: nowrap;
+}
+.hud-id b {
+  font-weight: 700;
+}
+.hud-id span {
+  color: var(--hud-ink);
+}
+.hud-clock {
+  font-weight: 600;
+}
+.hud-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.hud-roll {
+  display: inline-flex;
+  white-space: nowrap;
+  font-size: calc(var(--u) * 1.2);
+  animation: hud-roll var(--hud-secs, 60s) linear infinite;
+}
+.hud-roll > span {
+  padding-right: calc(var(--u) * 6);
+}
+.hud-scroll.is-quiet .hud-roll {
+  animation: none;
+  padding-left: calc(var(--u) * 1.2);
+}
+@keyframes hud-roll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-roll {
+    animation: none;
+    padding-left: calc(var(--u) * 1.2);
+  }
+}
+
+/* lights (warm white) over cabin signs (amber); only what's on, so the block grows and shrinks */
+.hud-lamps {
+  display: grid;
+  align-content: center;
+  gap: calc(var(--u) * 0.15);
+  padding: 0 calc(var(--u) * 1);
+  background: #05080c;
+  border-left: 1px solid rgba(169, 188, 204, 0.18);
+}
+.hud-lamps-row {
+  display: flex;
+  gap: calc(var(--u) * 0.7);
+  justify-content: flex-end;
+}
+.hud-lamp {
+  font-family: var(--font-cond);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: calc(var(--u) * 0.95);
+  line-height: 1.15;
+}
+.hud-lamp.is-light {
+  color: #fff3dc;
+  text-shadow: 0 0 calc(var(--u) * 0.35) rgba(255, 236, 200, 0.75);
+}
+.hud-lamp.is-sign {
+  color: #ffb02e;
+  text-shadow: 0 0 calc(var(--u) * 0.35) rgba(255, 176, 46, 0.7);
+}
+.hud-lamp-seg {
+  display: block;
+  line-height: 0;
+}
+.hud-lamp-seg .sgd {
+  height: calc(var(--u) * 1.15);
+}
+.hud-lamp-seg .sgd line {
+  stroke-width: 1.6;
+}
+.hud-lamp-seg.is-light {
+  color: #fff3dc;
+}
+.hud-lamp-seg.is-sign {
+  color: #ffb02e;
+}
+.hud-lamp-seg.st-h,
+.hud-lamp-seg.st-i {
+  background: #06090d;
+  padding: 1px 3px;
+  border-radius: 2px;
+}
+.hud-lamp-seg.st-k .sgd {
+  filter: drop-shadow(0 0 calc(var(--u) * 0.15) currentColor);
+}

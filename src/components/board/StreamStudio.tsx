@@ -11,6 +11,8 @@ import {
   MAX_LAYERS,
   MAX_STEPS,
   SHOWS_VS,
+  HUD_LAMPS,
+  HUD_SEGS,
   TRAFFIC_STYLES,
   FLIP_EVERY,
   lookFrom,
@@ -800,6 +802,39 @@ function LookEditor({
               </div>
               <small className="muted">Flaps, gear, lights, spoilers, autobrake, AP and A/THR, engines, APU, baro, squawk: a change shows for 30 s, then the look is as it was. From OFP Tower (Fenix, A350).</small>
             </div>
+          )}
+          {cur.v === "hud" && (
+            <>
+              <div className="st-field">
+                <span className="ctl-label" id="st-hud-lamps">Lights and signs</span>
+                <div className="seg" role="radiogroup" aria-labelledby="st-hud-lamps">
+                  {HUD_LAMPS.map(({ k, name }) => (
+                    <button type="button" role="radio" key={k} aria-checked={(cur.lamps ?? "g") === k} className="seg-btn" onClick={() => setCur({ lamps: k })}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <small className="muted">Only what&apos;s on: the outside lights over the cabin signs.</small>
+              </div>
+              <div className="st-field">
+                <span className="ctl-label" id="st-hud-seg">Transponder mode</span>
+                <div className="seg" role="radiogroup" aria-labelledby="st-hud-seg">
+                  {HUD_SEGS.map(({ k, name }) => (
+                    <button type="button" role="radio" key={k} aria-checked={(cur.seg ?? "h") === k} className="seg-btn" onClick={() => setCur({ seg: k })}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <small className="muted">Over the squawk (TA/RA, ALT, ON, STBY), once OFP Tower sends the mode; until then only the squawk shows.</small>
+              </div>
+              <label className="st-check">
+                <input type="checkbox" checked={!!cur.still} onChange={(e) => setCur({ still: e.target.checked })} />
+                <span>
+                  Nothing moves
+                  <small>The ticker stands still. For OBS, which doesn&apos;t pass on Windows&apos; reduce-motion setting.</small>
+                </span>
+              </label>
+            </>
           )}
           {cur.v === "strip" && (
             <label className="st-check">
