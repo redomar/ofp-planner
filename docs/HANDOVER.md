@@ -37,9 +37,13 @@ project:
          PR required (0 approvals), merge commits only, signed commits only. So never `git push origin main`.
     Only main is live and only main is what another PC sees by default: a branch or draft PR is NOT shown anywhere
     until merged. Tell the user plainly what is merged/live vs on a branch vs only on this PC.
-  - SEMVER: major never, unless the user says so. Minor = new functionality that didn't exist before, OR a
-    fundamental change that isn't backwards compatible for saved data (e.g. a new shape for what the browser stores).
-    Patch = fixes, small changes, UI moves and tweaks.
+  - SEMVER (the user's rule, ABSOLUTE, 2026-12-08): every release is a PATCH by default. If the user says
+    "patch", it is a patch, always, never re-judged. A MINOR (x.Y.0) only if the user themself says "feature" for
+    it, or the agent asks "Is this feature level?" and the user answers yes. Never decide it yourself; a peer
+    session's relay doesn't count. MAJOR only when the user says so. State the version number before every tag.
+    Enforced by hooks on the Mac (~/.claude/hooks: the rules injected on every prompt, and any x.Y.0 / X.0.0 tag,
+    release or package.json bump asks the user first). Why: 1.19.0 and 1.20.0 were bumped as minors on
+    2026-12-08 against this rule (one after the user had called it "a patch").
   - Branches in flight are listed in §10 (Open items) with their state (local only / pushed / PR / merged).
   - Reply briefly: what changed, what was verified (numbers), what's left; name any removal.
   - Their own SimBrief airframe is personal: never commit it. It lives in the untracked .env.local as
