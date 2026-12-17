@@ -60,6 +60,8 @@ export interface FeedSample {
   pmdg?: Record<string, number | string | boolean | null | Record<string, boolean>> | null;
   /** 1.22.1: the transponder's mode, when OFP Tower sends it (HUD spec 5.2: "xpdr": {"mode": …}). */
   xpdrMode?: XpdrMode | null;
+  /** 1.22.4: the squawk from OFP Tower's "xpdr": {"code": …}. */
+  xpdrCode?: string | null;
   /** 1.22.1: the radios, when OFP Tower sends them (HUD spec 5.2: "radio" and "si"). */
   radio?: Radio | null;
   /** The peak G of the landing (contact n), sent a couple of seconds after it. */
@@ -154,7 +156,15 @@ const XPDR_MODES: XpdrMode[] = ["TA/RA", "TA", "ALT", "ON", "STBY"];
 /** The transponder mode from OFP Tower's "xpdr" block; anything else is ignored. */
 function xpdrModeOf(v: unknown): XpdrMode | null {
   const m = v && typeof v === "object" ? (v as { mode?: unknown }).mode : null;
-  return typeof m === "string" && (XPDR_MODES as string[]).includes(m.toUpperCase()) ? (m.toUpperCase() as XpdrMode) : null;
+  // "TA-RA", "TARA", "ta/ra" all read as TA/RA
+  const u = typeof m === "string" ? m.trim().toUpperCase().replace(/^TA[-\s]?RA$/, "TA/RA") : null;
+  return u && (XPDR_MODES as string[]).includes(u) ? (u as XpdrMode) : null;
+}
+/** 1.22.4: the squawk from OFP Tower's "xpdr" block ("2201" or 2201), when the probe doesn't send it. */
+function xpdrCodeOf(v: unknown): string | null {
+  const c = v && typeof v === "object" ? (v as { code?: unknown }).code : null;
+  const s = typeof c === "number" ? String(Math.round(c)).padStart(4, "0") : typeof c === "string" ? c.trim() : "";
+  return /^[0-7]{4}$/.test(s) ? s : null;
 }
 
 function pmdgOf(v: unknown): FeedSample["pmdg"] {
@@ -220,6 +230,7 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
     })(),
     pmdg: pmdgOf(r.pmdg),
     xpdrMode: xpdrModeOf(r.xpdr),
+    xpdrCode: xpdrCodeOf(r.xpdr),
     radio: radioOf(r.radio, r.si),
     tdPeakG: (() => {
       const p = r.tdPeakG as Record<string, unknown> | undefined;
