@@ -58,6 +58,10 @@ export interface FeedSample {
   skips?: number | null;
   /** 1.18.1: the PMDG 777's own figures (OFP Tower 1.18.0, tower/pmdg777.py), checked field by field. */
   pmdg?: Record<string, number | string | boolean | null | Record<string, boolean>> | null;
+  /** 1.22.1: the transponder's mode, when OFP Tower sends it (HUD spec 5.2: "xpdr": {"mode": …}). */
+  xpdrMode?: XpdrMode | null;
+  /** 1.22.1: the radios, when OFP Tower sends them (HUD spec 5.2: "radio" and "si"). */
+  radio?: Radio | null;
   /** The peak G of the landing (contact n), sent a couple of seconds after it. */
   tdPeakG?: { n: number; peakG: number } | null;
 }
@@ -109,6 +113,50 @@ const down = (v: number | null) => (v == null ? null : -Math.abs(v));
 
 /** The PMDG 777's figures: numbers, short strings and booleans only, and the lights as booleans. */
 const PMDG_KEYS = ["flt", "crzFt", "v1", "vr", "v2", "toFlaps", "vref", "ldgFlaps", "thrLim", "todNm", "destNm", "perfDone", "flaps", "gearDown", "speedbrake", "autobrake", "ap", "at", "lnav", "vnav", "mcpAlt", "mcpHdg", "mcpSpd", "apu", "chocks", "fuelKg"];
+export type XpdrMode = "TA/RA" | "TA" | "ALT" | "ON" | "STBY";
+export interface Com {
+  /** "133.875" */
+  freq: string;
+  /** Selected to transmit (the ▸). */
+  tx: boolean;
+  /** Selected to listen. */
+  rx: boolean;
+  /** The station on it, when known (SayIntentions, through OFP Tower). */
+  station: string | null;
+}
+export interface Radio {
+  com1: Com | null;
+  com2: Com | null;
+  /** The push-to-talk button held. */
+  ptt: boolean;
+  /** Someone talking on the radio (vPilot or SayIntentions playing). */
+  rx: boolean;
+}
+const freqOf = (v: unknown): string | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 108 && n < 137 ? n.toFixed(3) : null;
+};
+/** OFP Tower's "radio" (and "si" for the station names); nothing without at least one frequency. */
+function radioOf(v: unknown, si: unknown): Radio | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>, names = (si && typeof si === "object" ? si : {}) as Record<string, unknown>;
+  const com = (x: unknown, name: unknown): Com | null => {
+    const c = x && typeof x === "object" ? (x as Record<string, unknown>) : null;
+    const freq = c ? freqOf(c.freq) : null;
+    return c && freq ? { freq, tx: c.txSel === true, rx: c.rxSel === true, station: typeof name === "string" && name.trim() ? name.trim().slice(0, 40) : null } : null;
+  };
+  const com1 = com(r.com1, names.com1Station), com2 = com(r.com2, names.com2Station);
+  if (!com1 && !com2) return null;
+  const rx = r.rx && typeof r.rx === "object" ? Object.values(r.rx as Record<string, unknown>).some((x) => x === true) : r.rx === true;
+  return { com1, com2, ptt: r.ptt === true, rx };
+}
+const XPDR_MODES: XpdrMode[] = ["TA/RA", "TA", "ALT", "ON", "STBY"];
+/** The transponder mode from OFP Tower's "xpdr" block; anything else is ignored. */
+function xpdrModeOf(v: unknown): XpdrMode | null {
+  const m = v && typeof v === "object" ? (v as { mode?: unknown }).mode : null;
+  return typeof m === "string" && (XPDR_MODES as string[]).includes(m.toUpperCase()) ? (m.toUpperCase() as XpdrMode) : null;
+}
+
 function pmdgOf(v: unknown): FeedSample["pmdg"] {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const m = v as Record<string, unknown>;
@@ -171,6 +219,8 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
       return n != null && n >= 1 && n <= 20 ? Math.round(n) : null;
     })(),
     pmdg: pmdgOf(r.pmdg),
+    xpdrMode: xpdrModeOf(r.xpdr),
+    radio: radioOf(r.radio, r.si),
     tdPeakG: (() => {
       const p = r.tdPeakG as Record<string, unknown> | undefined;
       const n = p ? num(p.n) : null;
