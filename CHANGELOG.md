@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.22.1 — 2026-12-17
+
+- **The HUD rebuilt to the owner's sketches** (1.22.0 was built from the written spec only and looked wrong).
+  - **Bars (sketch 14G):** full width, flush with the top and the bottom, flat charcoal with solid end caps and thin dividers; Inter, bold labels over regular values; sized at the sketch's pixels doubled for 1080p. The ticker's flight block is the callsign with ICAO airports, and its items are in sentence case with grey ● separators.
+  - **Transponder (14G, 14H–14K):** the sketches' own segment code: the mode (TA/RA, TA, ALT, ON, STBY) in the chosen style over the 7-segment squawk, in the 72 px bar without clipping.
+  - **Radio end (14G):** TX and RX (lit and pulsing when active), COM1 ▸ with the station over COM2, once OFP Tower sends its radio data.
+  - **Moments (sketch Sk05):** a black tag and a yellow slab with its arrow and a caption, top right under the top bar, for about 10 s: airborne, top of climb, about 10 min before the top of descent, touchdown (rate, g, bounces) and on blocks. The ticker waits meanwhile.
+  - **Cockpit toasts:** the cockpit changes (gear, flaps, spoilers, autopilot, lights…) as small cards above the ticker on the right for 4 s, three at most, coloured by meaning.
+  - After touchdown the top bar drops the next fix, distance and ETA.
+- **Board reads two new OFP Tower fields** when they're sent: `xpdr.mode` and `radio` / `si` (frequencies, selection, push-to-talk, receiving, station names).
+
 ## 1.22.0 — 2026-12-17
 
 - **New: the HUD**, a stream look drawn over the sim (the owner's sketches 14D + 14G). Pick it in the Stream panel (HUD group), or `view=hud`.

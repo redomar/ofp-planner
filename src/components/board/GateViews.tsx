@@ -1458,7 +1458,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const td = (p.live && fmsTd(p.live.last, p.live.phase, p.mcdu, p.probe)) || descentAhead(f, p.live, facts.toGo);
   const belt = lk.belt && <Belt live={p.live} />;
   // 1.22.0: the HUD, over the sim
-  if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} />;
+  if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} />;
   let v2: ShownView = view;
 
   // the cards that flip: the front most of the time, a back side now and then (never near the ground)

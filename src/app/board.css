@@ -4913,73 +4913,53 @@ html.screen-mode body > :not(.screen-root) {
   gap: calc(var(--u) * 0.9);
 }
 
-/* ---------- 1.22.0: the HUD (sketches 14D + 14G, mode styles 14H–14K) ---------- */
+/* ---------- 1.22.0 / 1.22.1: the HUD, as the owner's sketch 14G (drawn at 960 × 540: --p is one of its px) ---------- */
 .hud {
-  --hud-bg: rgba(7, 11, 17, 0.86);
-  --hud-ink: #e8eef5;
-  --hud-dim: #a9bccc;
-  --hud-amber: #ffb347;
+  --p: calc(var(--u) / 9.6);
+  --hud-bar: rgba(23, 25, 28, 0.88);
+  --hud-cap: #17191c;
+  --hud-ink: #f2f3f5;
+  --hud-dim: #9aa0a7;
+  --hud-rule: #3a3e44;
+  font-family: var(--f-inter), system-ui, sans-serif;
+  color: var(--hud-ink);
   pointer-events: none;
 }
+/* both bars run edge to edge, flush with the top and the bottom */
 .hud-top,
 .hud-ticker {
   position: absolute;
-  left: calc(var(--u) * 1.6);
-  right: calc(var(--u) * 1.6);
+  left: 0;
+  right: 0;
   display: flex;
   align-items: stretch;
-  color: var(--hud-ink);
-  border-radius: calc(var(--u) * 0.45);
-  overflow: hidden;
+  white-space: nowrap;
+  font-size: calc(var(--p) * 12);
 }
 .hud-top {
-  top: calc(var(--u) * 1.2);
-  min-height: calc(var(--u) * 3.6);
-  background: var(--hud-bg);
-  padding: 0 calc(var(--u) * 1.2);
-  gap: calc(var(--u) * 2);
+  top: 0;
+  height: calc(var(--p) * 36);
+  background: var(--hud-bar);
 }
 .hud-nav {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 2.4);
   min-width: 0;
 }
 .hud-cell {
-  display: flex;
-  align-items: baseline;
-  gap: calc(var(--u) * 0.6);
-  white-space: nowrap;
+  padding: 0 calc(var(--p) * 10);
+  font-weight: 400;
 }
-.hud-cell small {
-  font-family: var(--font-cond);
-  font-weight: 600;
-  font-size: calc(var(--u) * 1);
-  letter-spacing: 0.1em;
-  color: var(--hud-dim);
+.hud-cell + .hud-cell {
+  border-left: 1px solid var(--hud-rule);
 }
 .hud-cell b {
-  font-size: calc(var(--u) * 1.55);
-  font-weight: 600;
+  font-weight: 700;
 }
 .hud-radio {
   margin-left: auto;
   display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1);
-}
-.hud-xpdr {
-  display: grid;
-  gap: 2px;
-  justify-items: stretch;
-}
-/* the squawk: warm amber 7-segment digits in a small dark window, unlit segments faint */
-.hud-squawk {
-  display: block;
-  background: #06090d;
-  border-radius: calc(var(--u) * 0.25);
-  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.5);
-  line-height: 0;
+  align-items: stretch;
 }
 .sgd {
   display: block;
@@ -4988,57 +4968,37 @@ html.screen-mode body > :not(.screen-root) {
   overflow: visible;
 }
 .sgd line {
-  stroke-width: 1.35;
+  stroke-width: 1.5;
   stroke-linecap: round;
 }
+.sgd line.off,
 .sgd circle.off {
+  stroke: currentColor;
   fill: currentColor;
   opacity: 0.12;
-}
-.sgd circle.on {
-  fill: currentColor;
-}
-.sgd line.off {
-  stroke: currentColor;
-  opacity: 0.1;
 }
 .sgd line.on {
   stroke: currentColor;
 }
-.hud-squawk .sgd {
-  height: calc(var(--u) * 2.2);
-  color: var(--hud-amber);
-  filter: drop-shadow(0 0 calc(var(--u) * 0.18) rgba(255, 179, 71, 0.55));
+.sgd circle.on {
+  fill: currentColor;
 }
-.hud-squawk.is-off .sgd {
-  filter: none;
-  opacity: 0.45;
-}
-
-/* the ticker: the flight on the left, the context scrolling, the lights and the time on the right */
+/* the ticker: solid end caps, the context scrolling between them */
 .hud-ticker {
-  bottom: calc(var(--u) * 1.2);
-  height: calc(var(--u) * 3);
-  background: rgba(7, 11, 17, 0.74);
+  bottom: 0;
+  height: calc(var(--p) * 28);
 }
-.hud-id,
-.hud-clock {
+.hud-id {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 0.9);
-  padding: 0 calc(var(--u) * 1.1);
-  background: #05080c;
-  font-size: calc(var(--u) * 1.25);
-  white-space: nowrap;
-}
-.hud-id b {
+  gap: calc(var(--p) * 10);
+  padding: 0 calc(var(--p) * 12);
+  background: var(--hud-cap);
   font-weight: 700;
 }
 .hud-id span {
-  color: var(--hud-ink);
-}
-.hud-clock {
-  font-weight: 600;
+  font-weight: 400;
+  color: #b8bdc3;
 }
 .hud-scroll {
   flex: 1;
@@ -5046,21 +5006,31 @@ html.screen-mode body > :not(.screen-root) {
   overflow: hidden;
   display: flex;
   align-items: center;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  background: rgba(23, 25, 28, 0.8);
 }
 .hud-roll {
   display: inline-flex;
-  white-space: nowrap;
-  font-size: calc(var(--u) * 1.2);
   animation: hud-roll var(--hud-secs, 60s) linear infinite;
 }
-.hud-roll > span {
-  padding-right: calc(var(--u) * 6);
+.hud-items {
+  display: inline-flex;
+  align-items: center;
+  padding-left: calc(var(--p) * 14);
+  padding-right: calc(var(--p) * 18);
+}
+.hud-items > span {
+  display: inline-flex;
+  align-items: center;
+}
+.hud-dot {
+  font-style: normal;
+  color: var(--hud-dim);
+  font-size: 1.3em;
+  line-height: 1;
+  margin: 0 calc(var(--p) * 18);
 }
 .hud-scroll.is-quiet .hud-roll {
   animation: none;
-  padding-left: calc(var(--u) * 1.2);
 }
 @keyframes hud-roll {
   from {
@@ -5073,61 +5043,236 @@ html.screen-mode body > :not(.screen-root) {
 @media (prefers-reduced-motion: reduce) {
   .hud-roll {
     animation: none;
-    padding-left: calc(var(--u) * 1.2);
   }
 }
-
-/* lights (warm white) over cabin signs (amber); only what's on, so the block grows and shrinks */
+/* lights over signs, right-aligned against the clock: small caps, a soft glow, a faint tile */
 .hud-lamps {
-  display: grid;
-  align-content: center;
-  gap: calc(var(--u) * 0.15);
-  padding: 0 calc(var(--u) * 1);
-  background: #05080c;
-  border-left: 1px solid rgba(169, 188, 204, 0.18);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 calc(var(--p) * 6);
+  background: var(--hud-cap);
+  border-left: 1px solid var(--hud-rule);
 }
 .hud-lamps-row {
   display: flex;
-  gap: calc(var(--u) * 0.7);
+  gap: calc(var(--p) * 2);
   justify-content: flex-end;
 }
+.hud-lamp,
+.hud-lamp-seg {
+  padding: 0 calc(var(--p) * 5);
+  background: rgba(255, 255, 255, 0.08);
+}
 .hud-lamp {
-  font-family: var(--font-cond);
+  font-size: calc(var(--p) * 9);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  font-size: calc(var(--u) * 0.95);
-  line-height: 1.15;
+  letter-spacing: 0.05em;
+  line-height: calc(var(--p) * 12);
 }
 .hud-lamp.is-light {
-  color: #fff3dc;
-  text-shadow: 0 0 calc(var(--u) * 0.35) rgba(255, 236, 200, 0.75);
+  color: #fff2d6;
+  text-shadow: 0 0 calc(var(--p) * 6) #fff2d6;
 }
 .hud-lamp.is-sign {
-  color: #ffb02e;
-  text-shadow: 0 0 calc(var(--u) * 0.35) rgba(255, 176, 46, 0.7);
+  color: #f0b429;
+  text-shadow: 0 0 calc(var(--p) * 6) #f0b429;
 }
 .hud-lamp-seg {
   display: block;
-  line-height: 0;
-}
-.hud-lamp-seg .sgd {
-  height: calc(var(--u) * 1.15);
-}
-.hud-lamp-seg .sgd line {
-  stroke-width: 1.6;
+  height: calc(var(--p) * 12);
+  padding-top: calc(var(--p) * 2);
+  padding-bottom: calc(var(--p) * 2);
 }
 .hud-lamp-seg.is-light {
-  color: #fff3dc;
+  color: #fff2d6;
 }
 .hud-lamp-seg.is-sign {
-  color: #ffb02e;
-}
-.hud-lamp-seg.st-h,
-.hud-lamp-seg.st-i {
-  background: #06090d;
-  padding: 1px 3px;
-  border-radius: 2px;
+  color: #f0b429;
 }
 .hud-lamp-seg.st-k .sgd {
-  filter: drop-shadow(0 0 calc(var(--u) * 0.15) currentColor);
+  filter: drop-shadow(0 0 calc(var(--p) * 2) currentColor);
+}
+.hud-clock {
+  display: flex;
+  align-items: center;
+  padding: 0 calc(var(--p) * 14);
+  background: var(--hud-cap);
+  font-size: calc(var(--p) * 14);
+  font-weight: 700;
+}
+/* 14G radio end: TX | RX (dim when idle; lit and pulsing about every 0.9 s), COM1 over COM2 */
+.hud-tx,
+.hud-rx {
+  width: calc(var(--p) * 40);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: calc(var(--p) * 12);
+}
+.hud-tx {
+  border-left: 1px solid var(--hud-rule);
+  background: rgba(232, 113, 28, 0.14);
+  color: #8a6a50;
+}
+.hud-rx {
+  background: rgba(47, 111, 214, 0.14);
+  color: #5f7395;
+}
+.hud-tx.is-on {
+  background: #e8711c;
+  color: #17191c;
+  box-shadow: 0 0 calc(var(--p) * 10) rgba(232, 113, 28, 0.9);
+}
+.hud-rx.is-on {
+  background: #2f6fd6;
+  color: #fff;
+  box-shadow: 0 0 calc(var(--p) * 10) rgba(47, 111, 214, 0.9);
+}
+.hud .lit {
+  animation: hud-lamp 0.9s ease-in-out infinite;
+}
+.hud.is-still .lit {
+  animation: none;
+}
+@keyframes hud-lamp {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.hud-coms {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 calc(var(--p) * 10);
+  font-size: calc(var(--p) * 10.5);
+  line-height: 1.25;
+}
+.hud-com.is-2 {
+  color: var(--hud-dim);
+}
+.hud-station {
+  color: #d5d9de;
+}
+.hud-station.is-rx {
+  color: #fff;
+  text-shadow: 0 0 calc(var(--p) * 6) rgba(110, 168, 255, 0.85);
+}
+
+/* moments: the owner's Sk05 sign, top right under the top bar: a black tag with a 3 px yellow border,
+   a yellow slab with dark heavy type and its arrow, and a small caption under it, right-aligned */
+.hud-sign {
+  /* Sk05's place: top right, 20 sketch px in from the edge and 20 below the 36 px top bar */
+  position: absolute;
+  top: calc(var(--p) * 56);
+  right: calc(var(--p) * 20);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--p) * 6);
+  white-space: nowrap;
+  animation: hud-in 0.4s ease-out;
+}
+.hud-sign-row {
+  display: flex;
+  align-items: stretch;
+  font-weight: 800;
+  font-size: calc(var(--p) * 22);
+  /* Inter's own "normal" (the sketch's), whichever copy of the font is loaded */
+  line-height: 1.21;
+}
+.hud-sign-tag {
+  background: #111;
+  color: #f5c400;
+  padding: calc(var(--p) * 8) calc(var(--p) * 12);
+  border: calc(var(--p) * 3) solid #f5c400;
+}
+.hud-sign-slab {
+  background: #f5c400;
+  color: #111;
+  padding: calc(var(--p) * 8) calc(var(--p) * 14);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 10);
+}
+/* on stream the caption sits on the sim: light text on the bars' charcoal */
+.hud-sign-cap {
+  font-size: calc(var(--p) * 13);
+  font-weight: 600;
+  color: #f2f3f5;
+  background: rgba(23, 25, 28, 0.8);
+  padding: calc(var(--p) * 2) calc(var(--p) * 8);
+}
+
+/* cockpit-event toasts: right side above the ticker, newest at the bottom, stacking up */
+.hud-toasts {
+  position: absolute;
+  right: calc(var(--p) * 10);
+  bottom: calc(var(--p) * 36);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: calc(var(--p) * 4);
+}
+.hud-toast {
+  padding: calc(var(--p) * 4) calc(var(--p) * 9);
+  background: rgba(17, 19, 22, 0.92);
+  border-left: calc(var(--p) * 3) solid currentColor;
+  font-size: calc(var(--p) * 11);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  animation: hud-slide 0.35s ease-out;
+}
+.hud-toast.is-armed {
+  color: #4dd8ff;
+}
+.hud-toast.is-on {
+  color: #3ddc84;
+}
+.hud-toast.is-caution {
+  color: #ffb020;
+}
+.hud-toast.is-off {
+  color: #e6e8eb;
+}
+@keyframes hud-slide {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--p) * 24));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hud-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud .lit {
+    animation: none;
+  }
+  .hud-toast {
+    animation: hud-in 0.35s ease-out;
+  }
+}
+.hud.is-still .hud-toast,
+.hud.is-still .hud-sign {
+  animation: none;
 }
