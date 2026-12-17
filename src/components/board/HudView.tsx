@@ -216,7 +216,8 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   // nonsense in the climb and minutes out in the cruise, and the HUD shows real data only
   const td = air && p.td?.fms ? p.td : null;
   const a = aircraftStatus(p.probe ?? null);
-  const squawk = a.xpdrCode;
+  // the probe's squawk, else OFP Tower's "xpdr" block's
+  const squawk = a.xpdrCode ?? s?.xpdrCode ?? null;
   const { lights, signs } = lampsOn(p);
   const items = tickerItems(p, p.toGo);
   // the ticker stands still on the final and after landing, and when asked to (OBS: no reduce-motion)

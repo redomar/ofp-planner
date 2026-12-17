@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.4 — 2026-12-17
+
+- **HUD transponder from OFP Tower's own data:** the squawk now also comes from Tower's `xpdr.code` (the probe doesn't always send it), and the mode reads "TA-RA" as well as "TA/RA". So the transponder block shows as soon as Tower sends `xpdr`.
+
 ## 1.22.3 — 2026-12-17
 
 Fixes from the PC's second replay of the 16 Dec ELLX → LFBO flight:
