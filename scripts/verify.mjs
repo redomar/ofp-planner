@@ -857,8 +857,11 @@ async function run() {
           const b = core.withSummaryTimes({ ...st0, stamps: { ...st0.stamps, off: T - 2_000_000 } }, sum({ out: T - 3_600_000, off: T - 3_000_000 }), T);
           const c = core.withSummaryTimes(st0, sum({ out: T - 9e6, off: T - 8e6, on: T - 1e6 }), T);
           const d = core.withSummaryTimes(st0, sum({ out: T - 2 * 86_400_000 }), T);
-          a.stamps.out === T - 3_600_000 && a.stamps.off === T - 3_000_000 && b.stamps.off === T - 2_000_000 && b.stamps.out === T - 3_600_000 && c === st0 && d.stamps.out == null
-            ? pass("gate feed: a page reloaded in flight takes OUT and OFF from OFP Tower's summary; its own times win; a landed summary (maybe the last flight's) and day-old times aren't used")
+          // 1.22.2: OFP Tower started mid-flight took the bounce for a take-off: a time after this page's landing isn't used
+          const landed = { ...st0, stamps: { ...st0.stamps, on: T - 10_000 } };
+          const e = core.withSummaryTimes(landed, sum({ out: T - 9_000, off: T - 9_000 }), T);
+          a.stamps.out === T - 3_600_000 && a.stamps.off === T - 3_000_000 && b.stamps.off === T - 2_000_000 && b.stamps.out === T - 3_600_000 && c === st0 && d.stamps.out == null && e === landed
+            ? pass("gate feed: a page reloaded in flight takes OUT and OFF from OFP Tower's summary; its own times win; a landed summary (maybe the last flight's), day-old times and times after the landing this page saw aren't used")
             : fail(`gate feed: summary times ${JSON.stringify([a.stamps, b.stamps, c === st0, d.stamps.out])}`);
         }
         // 1.18.1: the PMDG 777 (OFP Tower 1.18.0 sends its SDK figures on each sample as "pmdg")

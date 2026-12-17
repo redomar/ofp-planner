@@ -28,13 +28,14 @@ function tickerItems(p: ViewProps, toGo: number | null): string[] {
   const kg = (x: number) => `${(Math.round(x / 100) * 100).toLocaleString("en-GB")} kg`;
   if (s?.wind && air) out.push(`Wind ${String(Math.round(s.wind[0]) % 360 || 360).padStart(3, "0")}°/${Math.round(s.wind[1])} kt`);
   if (s?.fobKg != null) {
-    const left = s.ffKgH && s.ffKgH > 100 && air ? (s.fobKg / s.ffKgH) * 60 : null;
-    out.push(`Fuel ${kg(s.fobKg)}${left != null ? ` · ${Math.floor(left / 60)} h ${String(Math.round(left % 60)).padStart(2, "0")} left` : ""}`);
-    const planned = air && toGo != null ? plannedFobAt(f, toGo) : null;
-    if (planned != null) {
-      const d = s.fobKg - planned;
-      out.push(`Fuel ${d >= 0 ? "+" : "−"}${kg(Math.abs(d))} vs plan`);
-    }
+    // endurance and the plan only in flight (on the ground the idle flow gives hours)
+    const flying = air && p.live?.stamps.on == null;
+    const left = flying && s.ffKgH && s.ffKgH > 100 ? (s.fobKg / s.ffKgH) * 60 : null;
+    const planned = flying && toGo != null ? plannedFobAt(f, toGo) : null;
+    const d = planned != null ? s.fobKg - planned : null;
+    out.push(
+      [`Fuel ${kg(s.fobKg)}`, left != null ? `${Math.floor(left / 60)} h ${String(Math.round(left % 60)).padStart(2, "0")} left` : null, d != null ? `${d >= 0 ? "+" : "−"}${kg(Math.abs(d))} vs plan` : null].filter(Boolean).join(" · "),
+    );
   }
   if (p.wx && (p.wx.temp != null || p.wx.text)) out.push([f.to.icao, p.wx.temp != null ? `${Math.round(p.wx.temp)}°C` : null, p.wx.text ?? null].filter(Boolean).join(" · "));
   // what's happened, newest first
@@ -46,7 +47,7 @@ function tickerItems(p: ViewProps, toGo: number | null): string[] {
   // only a change the feed saw happen: a feed that starts in the cruise has no top of climb
   if (en.cruise != null && en.climb != null && en.climb < en.cruise) log.push([en.cruise, "top of climb"]);
   if (en.descent != null && en.cruise != null && en.cruise < en.descent) log.push([en.descent, "top of descent"]);
-  if (st?.on != null) log.push([st.on, `landed${st.landingRate != null ? ` ${Math.round(st.landingRate)} fpm` : ""}`]);
+  if (st?.on != null) log.push([st.on, `landed${st.landingRate != null ? ` ${Math.round(st.landingRate)} fpm` : ""}${st.bounces ? ` · ${st.bounces} bounce${st.bounces > 1 ? "s" : ""}` : ""}`]);
   if (st?.in != null) log.push([st.in, "on blocks"]);
   for (const [t, what] of log.sort((a, b) => b[0] - a[0]).slice(0, 3)) out.push(`${zClock(t)} ${what}`);
   return out;
@@ -124,7 +125,8 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[] }):
   const dep = p.plan?.runways.find((r) => r.role === "departure")?.runway ?? f.runway ?? null;
   const arr = p.plan?.runways.find((r) => r.role === "arrival")?.runway ?? null;
   if (recent(st.in) && st.out != null) return { tag: f.to.icao, msg: "ON BLOCKS", arrow: null, caption: `${hm((st.in! - st.out) / MIN)} block time` };
-  if (recent(st.on)) {
+  // the touchdown's sign stays 15 s, so a bounce a few seconds in still shows on it
+  if (st.on != null && t - st.on >= 0 && t - st.on < 15_000) {
     const bits = [st.landingRate != null ? `${Math.round(st.landingRate)} FPM` : null, st.peakG != null ? `${st.peakG.toFixed(2)} G` : null, st.bounces ? `${st.bounces} BOUNCE${st.bounces > 1 ? "S" : ""}` : null].filter(Boolean);
     if (bits.length) return { tag: rwy(arr) ?? f.to.icao, msg: bits.join(" · "), arrow: "↓", caption: `${f.to.icao} ${zClock(st.on!)}` };
   }
@@ -196,21 +198,24 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   // after the touchdown there's no next fix, distance or landing time to give
   const landed = p.live?.stamps.on != null;
   const next = live && !landed ? p.next : null;
-  const td = air ? p.td : null;
+  // the top of descent only from the flight computer (Fenix MCDU, 777 FMC): the board's estimate is
+  // nonsense in the climb and minutes out in the cruise, and the HUD shows real data only
+  const td = air && p.td?.fms ? p.td : null;
   const a = aircraftStatus(p.probe ?? null);
   const squawk = a.xpdrCode;
   const { lights, signs } = lampsOn(p);
   const items = tickerItems(p, p.toGo);
   // the ticker stands still on the final and after landing, and when asked to (OBS: no reduce-motion)
   // the fixes after the top of descent, for its sign's caption
-  const ahead = p.td ? (p.aheadIds ?? []).filter((x) => x.nm > p.td!.nm).map((x) => x.id) : [];
-  const moment = momentOf({ ...p, ahead });
+  const ahead = td ? (p.aheadIds ?? []).filter((x) => x.nm > td.nm).map((x) => x.id) : [];
+  const moment = momentOf({ ...p, td, ahead });
   // the ticker waits while a moment is up
   const quiet = lk.still || !!moment || (p.live != null && ["approach", "landed"].includes(p.live.phase));
   const secs = Math.max(30, Math.min(90, items.join("").length * 0.6));
   const clock = zClock(s?.t ?? p.now);
   return (
     <div className={`gv gv-over hud${lk.still ? " is-still" : ""}`} role="region" aria-label={`HUD: ${f.flightNo}`} style={{ "--hud-secs": `${secs}s` } as CSSProperties}>
+      {(next || (p.arrives != null && live && !landed) || td || squawk || s?.radio) && (
       <div className="hud-top">
         <div className="hud-nav">
           {next && <Cell k="NEXT">{next.id}</Cell>}
@@ -227,6 +232,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
           {s?.radio && <RadioEnd r={s.radio} />}
         </div>
       </div>
+      )}
 
       {moment && <MomentSign m={moment} />}
       <Toasts events={p.events} now={s?.t ?? p.now} />
