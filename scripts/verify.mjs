@@ -860,7 +860,9 @@ async function run() {
           // 1.22.2: OFP Tower started mid-flight took the bounce for a take-off: a time after this page's landing isn't used
           const landed = { ...st0, stamps: { ...st0.stamps, on: T - 10_000 } };
           const e = core.withSummaryTimes(landed, sum({ out: T - 9_000, off: T - 9_000 }), T);
-          a.stamps.out === T - 3_600_000 && a.stamps.off === T - 3_000_000 && b.stamps.off === T - 2_000_000 && b.stamps.out === T - 3_600_000 && c === st0 && d.stamps.out == null && e === landed
+          // 1.22.3: ones taken before the page saw the landing are dropped once it does (the contact's own sample too)
+          const took = core.withSummaryTimes({ ...st0, stamps: { ...st0.stamps, out: T - 10_000, off: T - 9_000, on: T - 10_000 } }, null, T);
+          a.stamps.out === T - 3_600_000 && a.stamps.off === T - 3_000_000 && b.stamps.off === T - 2_000_000 && b.stamps.out === T - 3_600_000 && c === st0 && d.stamps.out == null && e.stamps.out == null && e.stamps.off == null && took.stamps.out == null && took.stamps.off == null
             ? pass("gate feed: a page reloaded in flight takes OUT and OFF from OFP Tower's summary; its own times win; a landed summary (maybe the last flight's), day-old times and times after the landing this page saw aren't used")
             : fail(`gate feed: summary times ${JSON.stringify([a.stamps, b.stamps, c === st0, d.stamps.out])}`);
         }

@@ -30,9 +30,12 @@ function tickerItems(p: ViewProps, toGo: number | null): string[] {
   if (s?.fobKg != null) {
     // endurance and the plan only in flight (on the ground the idle flow gives hours)
     const flying = air && p.live?.stamps.on == null;
-    const left = flying && s.ffKgH && s.ffKgH > 100 ? (s.fobKg / s.ffKgH) * 60 : null;
+    // the time left at a steady flow: not at take-off and climb thrust ("0 h 51 left" just after lift-off)
+    const steady = flying && !!p.live && !["takeoff", "climb"].includes(p.live.phase);
+    const left = steady && s.ffKgH && s.ffKgH > 100 ? (s.fobKg / s.ffKgH) * 60 : null;
     const planned = flying && toGo != null ? plannedFobAt(f, toGo) : null;
-    const d = planned != null ? s.fobKg - planned : null;
+    // against the plan only when it differs by 50 kg or more (no "−0 kg")
+    const d = planned != null && Math.abs(s.fobKg - planned) >= 50 ? s.fobKg - planned : null;
     out.push(
       [`Fuel ${kg(s.fobKg)}`, left != null ? `${Math.floor(left / 60)} h ${String(Math.round(left % 60)).padStart(2, "0")} left` : null, d != null ? `${d >= 0 ? "+" : "−"}${kg(Math.abs(d))} vs plan` : null].filter(Boolean).join(" · "),
     );
@@ -112,6 +115,13 @@ function RadioEnd({ r }: { r: Radio }) {
   );
 }
 
+/**
+ * 1.22.3: when the "DESCEND IN" sign was first due, per flight: it fires once, the first time the top of
+ * descent is between 10 and 2 min away (a jump in the FMS's T/D, a dropped link or a page joining late
+ * can't skip it). Kept for this page only: a reload in that stretch shows it again (rare, harmless).
+ */
+const descendAt = new Map<string, number>();
+
 /* ---------- moments: the owner's Sk05 sign (a black tag, a yellow slab with its arrow, a caption) under the top bar for about 10 s ---------- */
 const SIGN_MS = 10_000;
 type Moment = { tag: string; msg: string; arrow: string | null; caption: string | null };
@@ -135,7 +145,11 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[] }):
     const fl = `FL${String(Math.round(s.alt / 100)).padStart(3, "0")}`;
     return { tag: fl, msg: "CRUISE", arrow: "→", caption: p.td ? `T/D in ${hm(p.td.min)} · ${zClock(t + p.td.min * MIN)}` : null };
   }
-  if (p.td && p.td.min <= 10 && p.td.min > 10 - SIGN_MS / MIN) {
+  // about 10 min before the top of descent: once per flight, from the first reading 10 to 2 min out, for 15 s
+  const key = `${f.flightNo}|${f.from.icao}|${f.to.icao}|${st.off ?? ""}`;
+  if (p.td && p.td.min <= 10 && p.td.min > 2 && !descendAt.has(key)) descendAt.set(key, t);
+  const due = descendAt.get(key);
+  if (p.td && due != null && t - due >= 0 && t - due < 15_000) {
     const then = (p.ahead ?? []).slice(0, 3);
     return { tag: "T/D", msg: `DESCEND IN ${Math.round(p.td.nm)} NM`, arrow: "↘", caption: `${zClock(t + p.td.min * MIN)}${then.length ? ` · then ${then.join(", ")}` : ""}` };
   }
