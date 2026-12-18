@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.5 — 2026-12-18
+
+- **HUD: two more phase signs.** Each fires once per flight and stays 15 s, like the landing sign. **T/D · DESCENT ↘** shows when the descent starts (the cruise level, the destination and the ETA). **APPROACH ↘** shows at the start of the approach (the FMS in its approach phase, or below FL100 descending), with the distance to go and the ETA. A page opened mid-descent or on the approach doesn't show them late. The CRUISE sign at the top of climb and the "DESCEND IN" warning about 10 min before T/D are unchanged.
+
 ## 1.22.4 — 2026-12-17
 
 - **HUD transponder from OFP Tower's own data:** the squawk now also comes from Tower's `xpdr.code` (the probe doesn't always send it), and the mode reads "TA-RA" as well as "TA/RA". So the transponder block shows as soon as Tower sends `xpdr`.

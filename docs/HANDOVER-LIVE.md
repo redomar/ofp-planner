@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.4**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.5**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -70,7 +70,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.4
 | 1.22.1 | HUD to the owner's sketches (PC sent all 24 as code): `.hud` CSS in sketch px (`--p` = 1cqw/9.6), Inter via next/font (`--f-inter`, not preloaded); `Xpdr.tsx` = the PC's hud-segments.js ported as-is; `RadioEnd`, `MomentSign` (Sk05, top right, line-height 1.21 pinned: next/font Inter's normal line height is taller), `Toasts` (4 s, 3 max). `FeedSample.xpdrMode` from `xpdr.mode`, `FeedSample.radio` from `radio` + `si`. Process the owner asked for: side-by-side against the sketch before every HUD release, release only on the owner's OK | |
 | 1.22.2 | HUD replay fixes: `td` only when `fms` (fmsTd), sign + top bar; touchdown sign 15 s and bounces in the log line; top bar hidden when empty; endurance and fuel-vs-plan only airborne before `stamps.on`, one fuel item. `withSummaryTimes` ignores out/off at or after this page's `stamps.on`. Cause of the PC's "airborne 20:07Z": Tower summary.py, started airborne, skips the first contact (off is None) and takes the bounce lift-off for a take-off; PC fixing it Tower-side | |
 | 1.22.3 | `withSummaryTimes` also drops out/off already taken that are at or after `stamps.on` (−2 s); DESCEND sign once per flight via module-level `descendAt` map (key flightNo|from|to|off), first reading with T/D 10–2 min out, 15 s; vs plan only ≥ 50 kg; endurance not in takeoff/climb | |
-| 1.22.4 | `FeedSample.xpdrCode` from `xpdr.code` (HUD squawk = probe's ?? Tower's); `xpdrModeOf` reads TA-RA / TARA as TA/RA. Released fast during the owner's stream: typecheck, build and a render; full tests after | this release |
+| 1.22.4 | `FeedSample.xpdrCode` from `xpdr.code` (HUD squawk = probe's ?? Tower's); `xpdrModeOf` reads TA-RA / TARA as TA/RA. Released fast during the owner's stream: typecheck, build and a render; full tests after | |
+| 1.22.5 | HudView `momentOf`: DESCENT at the detector's first descent reading (`tdAt`, only within 90 s of `entered.descent`), APPROACH at the first reading in `viewStage` "approaching" (`approachAt`, only if this page saw the flight flying before it: `beforeApproach`); both 15 s, once per flight, keyed like `descendAt` | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

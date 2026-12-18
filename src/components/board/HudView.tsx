@@ -15,7 +15,7 @@ import type { Look } from "@/lib/board/looks";
 import { SegText, type SegKind } from "./Segments";
 import { XpdrBlock } from "./Xpdr";
 import type { DeckEvent } from "@/lib/feed/deck";
-import type { Radio } from "@/lib/feed/core";
+import { viewStage, type Radio } from "@/lib/feed/core";
 
 const MIN = 60_000;
 const zClock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)}Z`;
@@ -121,11 +121,17 @@ function RadioEnd({ r }: { r: Radio }) {
  * can't skip it). Kept for this page only: a reload in that stretch shows it again (rare, harmless).
  */
 const descendAt = new Map<string, number>();
+/** 1.22.5: when the APPROACH sign was first due, per flight (the first reading in the Stream grid's "approaching" stage). */
+const approachAt = new Map<string, number>();
+/** 1.22.5: when the DESCENT sign (passing T/D) was first due, per flight. */
+const tdAt = new Map<string, number>();
+/** Flights this page has seen flying before the approach (so a page opened on the approach shows no APPROACH sign). */
+const beforeApproach = new Set<string>();
 
 /* ---------- moments: the owner's Sk05 sign (a black tag, a yellow slab with its arrow, a caption) under the top bar for about 10 s ---------- */
 const SIGN_MS = 10_000;
 type Moment = { tag: string; msg: string; arrow: string | null; caption: string | null };
-function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[] }): Moment | null {
+function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; toGo?: number | null; arrives?: number | null }): Moment | null {
   const live = p.live, s = live?.last;
   if (!live || !s) return null;
   const t = s.t, st = live.stamps, en = live.entered, f = p.flight;
@@ -144,6 +150,22 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[] }):
   if (recent(en.cruise) && en.climb != null && en.climb < en.cruise!) {
     const fl = `FL${String(Math.round(s.alt / 100)).padStart(3, "0")}`;
     return { tag: fl, msg: "CRUISE", arrow: "→", caption: p.td ? `T/D in ${hm(p.td.min)} · ${zClock(t + p.td.min * MIN)}` : null };
+  }
+  // 1.22.5: passing the top of descent and starting the approach, each once per flight (the phase's first entry), 15 s
+  const toGoEta = [p.toGo != null ? `${Math.round(p.toGo)} NM to go` : null, p.arrives != null ? `ETA ${zClock(p.arrives)}` : null].filter(Boolean).join(" · ") || null;
+  const flightKey = `${f.flightNo}|${f.from.icao}|${f.to.icao}|${st.off ?? ""}`;
+  const fresh = (x: number | null | undefined) => x != null && t - x >= 0 && t - x < 15_000;
+  // initial approach: the first reading in the "approaching" stage (the FMS in its approach phase, or below FL100 descending with the belts on)
+  const approaching = !s.onGround && st.on == null && viewStage(live, p.plan ?? null) === "approaching";
+  if (!s.onGround && !approaching) beforeApproach.add(flightKey);
+  if (approaching && beforeApproach.has(flightKey) && !approachAt.has(flightKey)) approachAt.set(flightKey, t);
+  if (st.on == null && fresh(approachAt.get(flightKey))) return { tag: rwy(arr) ?? f.to.icao, msg: "APPROACH", arrow: "↘", caption: toGoEta };
+  // passing T/D: the first reading after the detector's descent began (its time is when the drop started, already past)
+  if (!s.onGround && st.on == null && !tdAt.has(flightKey) && en.descent != null && en.cruise != null && en.cruise < en.descent && t - en.descent < 90_000) tdAt.set(flightKey, t);
+  if (st.on == null && fresh(tdAt.get(flightKey))) {
+    const lvl = p.plan?.cruiseFt ?? f.cruiseFt ?? null;
+    const fl = lvl ? `FL${String(Math.round(lvl / 100)).padStart(3, "0")}` : null;
+    return { tag: "T/D", msg: "DESCENT", arrow: "↘", caption: [fl ? `${fl} → ${f.to.icao}` : f.to.icao, p.arrives != null ? `ETA ${zClock(p.arrives)}` : null].filter(Boolean).join(" · ") };
   }
   // about 10 min before the top of descent: once per flight, from the first reading 10 to 2 min out, for 15 s
   const key = `${f.flightNo}|${f.from.icao}|${f.to.icao}|${st.off ?? ""}`;
