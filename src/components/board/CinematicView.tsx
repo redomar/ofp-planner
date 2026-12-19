@@ -17,6 +17,7 @@ import { levelFt } from "@/lib/feed/core";
 import { snapStand } from "@/lib/feed/traffic";
 import { cityName } from "@/lib/data/flight";
 import { contrast, routeColor } from "@/lib/colors";
+import { hudPrefsFrom } from "@/lib/board/hudPrefs";
 
 const zClock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)}Z`;
 const num = (x: number) => Math.round(x).toLocaleString("en-GB");
@@ -87,7 +88,8 @@ export function CinematicView(p: ViewProps & { look: Look; toGo: number | null; 
     if (s.gs != null && s.gs >= 3) rows.push([num(s.gs), "kt taxiing"]);
   }
 
-  const dark = Math.max(0, Math.min(100, p.look.dark ?? 40)) / 100;
+  // 1.22.13: the gate screen's HUD settings first, then the source's own link
+  const dark = Math.max(0, Math.min(100, hudPrefsFrom(p.state.hud).dark ?? p.look.dark ?? 40)) / 100;
   const style = { "--cine-dark": String(dark), "--cine-ink": col.ink } as CSSProperties;
   return (
     <div className="gv gv-over cine" role="region" aria-label={`Cinematic: ${f.flightNo}`} style={style}>

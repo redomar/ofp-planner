@@ -5615,3 +5615,89 @@ html.screen-mode body > :not(.screen-root) {
 .hud.is-flap .hud-sign {
   top: calc(var(--p) * 112);
 }
+
+/* ---------- 1.22.13: HUD & overlays on the gate screen ---------- */
+.ho-sum {
+  margin: 0.35rem 0 0;
+  color: var(--muted, inherit);
+}
+.ho-stale {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-left: 4px solid #c25e00;
+  background: color-mix(in srgb, #c25e00 14%, transparent);
+  font-weight: 600;
+}
+.ho-sources {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.ho-sources li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+}
+.ho-src {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ho-src small {
+  color: var(--muted, inherit);
+}
+.ho-thumb {
+  position: relative;
+  display: block;
+  width: 5.5rem;
+  aspect-ratio: 16 / 9;
+  background: #8b9198;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ho-thumb i {
+  position: absolute;
+  background: #17191c;
+  outline: 1px solid #f5c400;
+}
+.ho-group {
+  border: 0;
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
+.ho-group legend {
+  margin-bottom: 0.3rem;
+}
+.ho-sw.is-sub {
+  margin-left: 1.4rem;
+}
+.ho .st-field {
+  display: block;
+  margin: 0.4rem 0 0.6rem;
+}
+.ho .seg {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.ho .seg-btn {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+.ho {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ho-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ho-b[hidden] {
+  display: none;
+}

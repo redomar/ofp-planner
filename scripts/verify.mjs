@@ -1161,6 +1161,18 @@ async function run() {
           ok ? pass("gate feed: IDENT from xpdr.ident (unlit when not sent); VATSIM names a frequency (departure/destination first, none: no name); the Cinematic gradient in its token")
             : fail(`gate feed: ident ${on.xpdrIdent}/${none.xpdrIdent} vatsim ${vs.vatsimStation(vat, "135.525")}|${vs.vatsimStation(vat, "121.200", ["EGPH"])} cine ${JSON.stringify(c)} ${c && lk.lookTo(c)}`);
         }
+        // 1.22.13: the HUD's settings: short form round trip, defaults, junk ignored, a later switch undoing an earlier one, the summary
+        {
+          const hp = await import(join(process.cwd(), "src/lib/board/hudPrefs.ts"));
+          const pr = hp.hudPrefsFrom("-next,-wind,+flap,+map,map=tr,l=k,m=i,d=60,-m_cruise,+next,junk,-nope");
+          const back = hp.hudPrefsTo(pr);
+          const ok =
+            back === "-wind,-m_cruise,+flap,+map,l=k,m=i,map=tr,d=60" && hp.hudOn(pr, "next") && !hp.hudOn(pr, "wind") && hp.hudOn(pr, "flap") && !hp.hudOn(pr, "still") &&
+            hp.hudPrefsTo(hp.hudPrefsFrom("")) === "" && hp.hudPrefsTo(hp.hudPrefsFrom("+next,-flap,l=g,m=h,map=tl,d=40")) === "" &&
+            hp.hudSummary(hp.hudPrefsFrom("-next,-dis")) === "top bar 6/8 · ticker 8/8 · signs 9/9 · lights on · pop-ups on · flap off · map off";
+          ok ? pass("gate feed: the HUD's settings read back short, ignore junk, a later switch undoes an earlier one, and sum up")
+            : fail(`gate feed: hud prefs ${back} sum ${hp.hudSummary(hp.hudPrefsFrom("-next,-dis"))}`);
+        }
         // 1.17.19: a skip isn't a bounce (BAW393 at EGLL 27R: -267 fpm, the wheels up a few inches for
         // under 2 s, then -19). OFP Tower sends it as "skips", and the screens say "skipped"
         const lhr = { lat: 51.4775, lon: -0.4614, elev: 83 };

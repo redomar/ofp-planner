@@ -36,6 +36,7 @@ import { RouteMap, type MapRoute } from "./RouteMap";
 import { FidsBoard } from "./board/FidsBoard";
 import type { FlightContext } from "@/lib/feed/core";
 import { useObsScene } from "@/lib/feed/obs";
+import { HudOverlays } from "@/components/board/HudOverlays";
 import { sendRelay, useRelay } from "@/lib/feed/relay";
 import { CLOCK_FEED, feedFromParams, useFlightFeed, type FeedConfig } from "@/lib/feed/useFlightFeed";
 import { GateViewScreen, shownNow } from "./board/GateViews";
@@ -826,6 +827,7 @@ export function BoardApp() {
                     onFeed={setFeedCfg}
                   />
                   {flight && <WrittenOn gate={gate} flight={flight} dataFlight={baseFlight ?? planFlight} now={now} left={!!live.state && (live.state.stage !== "ready" || live.state.stamps.out != null)} autoReg={autoReg} airlineCode={airlineCode} namesApply={namesApply} onPatch={patch} />}
+                  {flight && <HudOverlays gate={gate} relayOpen={relayOpen} hasFlight={!!flight} lookUrl={lookUrl} onPatch={patch} />}
                   <SendToObs
                     gate={gate}
                     hasFlight={!!flight}
