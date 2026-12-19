@@ -12,6 +12,8 @@ import {
   MAX_STEPS,
   SHOWS_VS,
   HUD_LAMPS,
+  CINE_DARKS,
+  CINE_DARK,
   HUD_SEGS,
   TRAFFIC_STYLES,
   FLIP_EVERY,
@@ -835,6 +837,19 @@ function LookEditor({
                 </span>
               </label>
             </>
+          )}
+          {cur.v === "cinematic" && (
+            <div className="st-field">
+              <span className="ctl-label" id="st-cine-dark">Gradient</span>
+              <div className="seg" role="radiogroup" aria-labelledby="st-cine-dark">
+                {CINE_DARKS.map((k) => (
+                  <button type="button" role="radio" key={k} aria-checked={(cur.dark ?? CINE_DARK) === k} className="seg-btn" onClick={() => setCur({ dark: k })}>
+                    {k ? `${k} %` : "None"}
+                  </button>
+                ))}
+              </div>
+              <small className="muted">How dark the bottom of the frame gets behind the type, fading out by halfway up.</small>
+            </div>
           )}
           {cur.v === "strip" && (
             <label className="st-check">

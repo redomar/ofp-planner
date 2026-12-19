@@ -16,6 +16,8 @@ import { SegText, type SegKind } from "./Segments";
 import { XpdrBlock } from "./Xpdr";
 import type { DeckEvent } from "@/lib/feed/deck";
 import { viewStage, type Radio } from "@/lib/feed/core";
+import { useNetworkTraffic } from "@/lib/feed/useTraffic";
+import { vatsimStation } from "@/lib/feed/vatsimStations";
 
 const MIN = 60_000;
 const zClock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)}Z`;
@@ -88,7 +90,12 @@ function Lamp({ text, style, tone }: { text: string; style: Look["lamps"]; tone:
 }
 
 /* ---------- 14G: the radio end, TX | RX and COM1 over COM2 (OFP Tower's radio data; none, nothing) ---------- */
-function RadioEnd({ r }: { r: Radio }) {
+function RadioEnd({ r: r0, near }: { r: Radio; near: string[] }) {
+  // 1.22.8: SayIntentions' station names first; without them, who's on the frequency on VATSIM
+  const want = (!!r0.com1?.freq && !r0.com1.station) || (!!r0.com2?.freq && !r0.com2.station);
+  const net = useNetworkTraffic(want);
+  const named = (c: Radio["com1"]) => (c && !c.station ? { ...c, station: vatsimStation(net.vatsim, c.freq, near) } : c);
+  const r: Radio = want ? { ...r0, com1: named(r0.com1), com2: named(r0.com2) } : r0;
   const rxCom = r.rx ? (r.com1?.rx ? "com1" : r.com2?.rx ? "com2" : null) : null;
   const line = (k: "com1" | "com2") => {
     const c = r[k];
@@ -282,8 +289,8 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
           )}
         </div>
         <div className="hud-radio">
-          {squawk && <XpdrBlock mode={s?.xpdrMode ?? null} code={squawk} style={lk.seg ?? "h"} off={a.xpdrOn === false} />}
-          {s?.radio && <RadioEnd r={s.radio} />}
+          {squawk && <XpdrBlock mode={s?.xpdrMode ?? null} code={squawk} style={lk.seg ?? "h"} off={a.xpdrOn === false} ident={s?.xpdrIdent === true} />}
+          {s?.radio && <RadioEnd r={s.radio} near={[f.from.icao, f.to.icao]} />}
         </div>
       </div>
       )}

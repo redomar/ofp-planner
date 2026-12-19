@@ -118,14 +118,15 @@ function modeColours(mode: XpdrMode, style: HudSeg): Colours {
 }
 
 /** The radio end's transponder block: the mode (when OFP Tower sends it) over the squawk. */
-export function XpdrBlock({ mode, code, style = "h", off }: { mode: XpdrMode | null; code: string; style?: HudSeg; off?: boolean }) {
+export function XpdrBlock({ mode, code, style = "h", off, ident }: { mode: XpdrMode | null; code: string; style?: HudSeg; off?: boolean; ident?: boolean }) {
   const t = mode ? MODE_TEXT[mode] : null;
   const c = mode ? modeColours(mode, style) : null;
   const glyph = t && c ? (style === "j" ? <DotsSvg text={t} c={c} /> : <Seg14Svg text={t} c={c} />) : null;
   return (
     <div className="hud-xpdr" style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: px(2), padding: `0 ${px(10)}`, borderLeft: `${px(1)} solid #3a3e44`, lineHeight: 0, overflow: "visible" }}>
       {glyph && (style === "k" ? glyph : <span style={WIN}>{glyph}</span>)}
-      <span style={WIN}>
+      {/* 1.22.8: IDENT lights the squawk's window while it's on */}
+      <span className={ident ? "hud-ident" : undefined} style={ident ? { ...WIN, borderColor: COLOURS.amber.on, boxShadow: `0 0 ${px(6)} ${COLOURS.amber.on}`, background: "#2a1f05" } : WIN} title={ident ? "IDENT" : undefined}>
         <SquawkSvg code={code} dim={off} />
       </span>
     </div>

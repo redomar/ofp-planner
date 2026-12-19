@@ -1142,6 +1142,22 @@ async function run() {
             ? pass("gate feed: a touch-and-go clears the landing (a go-around, flying again), the next contact is the landing; a bounce isn't one")
             : fail(`gate feed: touch-and-go mid ${JSON.stringify({ on: mid.stamps.on, ga: mid.goArounds, at: mid.goAroundAt, want: tg[18].t, phase: mid.phase })} fin ${JSON.stringify(fin.stamps)} bounce ga ${bounce.goArounds}`);
         }
+        // 1.22.8: IDENT from OFP Tower's xpdr.ident; VATSIM names a frequency's station; the Cinematic scene's gradient in its token
+        {
+          const vs = await import(join(process.cwd(), "src/lib/feed/vatsimStations.ts"));
+          const lk = await import(join(process.cwd(), "src/lib/board/looks.ts"));
+          const on = core.toSample({ lat: 51, lon: 0, alt: 3000, xpdr: { mode: "ALT", code: "7000", ident: true } }, 1e12);
+          const none = core.toSample({ lat: 51, lon: 0, alt: 3000, xpdr: { mode: "ALT", code: "7000" } }, 1e12);
+          const vat = { controllers: [{ callsign: "EGPX_CTR", frequency: "135.525" }, { callsign: "ENBR_APP", frequency: "121.200" }, { callsign: "EGPH_APP", frequency: "121.200" }, { callsign: "EGPH_OBS", frequency: "199.998" }], atis: [{ callsign: "EGPH_ATIS", frequency: "131.355" }] };
+          const c = lk.lookFrom("cinematic.d60");
+          const ok =
+            on.xpdrIdent === true && none.xpdrIdent == null &&
+            vs.vatsimStation(vat, "135.525") === "EGPX CTR" && vs.vatsimStation(vat, "121.200", ["EGPH", "LFBO"]) === "EGPH APP" && vs.vatsimStation(vat, "131.355") === "EGPH ATIS" &&
+            vs.vatsimStation(vat, "118.000") === null && vs.vatsimStation(vat, "121.500") === null && vs.vatsimStation(null, "135.525") === null &&
+            c?.dark === 60 && lk.lookTo(c) === "cinematic.d60" && lk.lookTo(lk.lookFrom("cinematic")) === "cinematic" && lk.overSim([c]);
+          ok ? pass("gate feed: IDENT from xpdr.ident (unlit when not sent); VATSIM names a frequency (departure/destination first, none: no name); the Cinematic gradient in its token")
+            : fail(`gate feed: ident ${on.xpdrIdent}/${none.xpdrIdent} vatsim ${vs.vatsimStation(vat, "135.525")}|${vs.vatsimStation(vat, "121.200", ["EGPH"])} cine ${JSON.stringify(c)} ${c && lk.lookTo(c)}`);
+        }
         // 1.17.19: a skip isn't a bounce (BAW393 at EGLL 27R: -267 fpm, the wheels up a few inches for
         // under 2 s, then -19). OFP Tower sends it as "skips", and the screens say "skipped"
         const lhr = { lat: 51.4775, lon: -0.4614, elev: 83 };

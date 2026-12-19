@@ -5279,3 +5279,70 @@ html.screen-mode body > :not(.screen-root) {
 .hud.is-still .hud-sign {
   animation: none;
 }
+
+/* ---------- 1.22.8: the Cinematic scene (sketch 12, 960×540 in --p) ---------- */
+.cine {
+  --p: calc(var(--u) / 9.6);
+  font-family: var(--f-intert), var(--f-inter), system-ui, sans-serif;
+  color: #f2f3f5;
+  line-height: normal;
+  pointer-events: none;
+}
+.cine-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, var(--cine-dark, 0.4)) 0%, rgba(0, 0, 0, 0) 50%);
+}
+.cine-left {
+  position: absolute;
+  left: calc(var(--p) * 24);
+  bottom: calc(var(--p) * 18);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--p) * 18);
+  text-shadow: 0 calc(var(--p) * 2) calc(var(--p) * 6) rgba(0, 0, 0, 0.35);
+}
+.cine-big {
+  position: relative;
+  font-size: calc(var(--p) * 150);
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: var(--cine-ink);
+  font-variant-numeric: tabular-nums;
+}
+.cine-big.is-long {
+  font-size: calc(var(--p) * 110);
+}
+.cine-rule {
+  position: absolute;
+  left: 0;
+  right: 0.04em;
+  bottom: calc(var(--p) * -8);
+  height: calc(var(--p) * 4);
+}
+.cine-cap {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 2);
+  font-size: calc(var(--p) * 14);
+  padding-bottom: calc(var(--p) * 6);
+}
+.cine-what {
+  font-weight: 600;
+}
+.cine-right {
+  position: absolute;
+  right: calc(var(--p) * 24);
+  bottom: calc(var(--p) * 22);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--p) * 4);
+  font-size: calc(var(--p) * 15);
+  text-shadow: 0 calc(var(--p) * 1) calc(var(--p) * 4) rgba(0, 0, 0, 0.4);
+}
+.cine-right b {
+  font-size: calc(var(--p) * 22);
+  font-weight: 700;
+}

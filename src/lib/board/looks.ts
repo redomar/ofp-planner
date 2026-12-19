@@ -38,6 +38,7 @@ export const VIEWS = [
   "conn",
   "fidsw",
   "hud",
+  "cinematic",
 ] as const;
 export type ShownView = (typeof VIEWS)[number];
 export const isView = (v: string): v is ShownView => (VIEWS as readonly string[]).includes(v);
@@ -99,6 +100,8 @@ export interface Look {
   lamps?: HudLamps;
   /** 1.22.0, HUD: nothing moves (no scrolling ticker, no pulses), for OBS where reduce-motion isn't passed on. */
   still?: boolean;
+  /** 1.22.8, the Cinematic scene: the gradient's strength at the bottom (0–80 %, default 40). */
+  dark?: number;
 }
 
 export type HudSeg = "h" | "i" | "j" | "k";
@@ -109,6 +112,9 @@ export const HUD_SEGS: { k: HudSeg; name: string }[] = [
   { k: "j", name: "Dot matrix" },
   { k: "k", name: "14-segment, glowing on the bar" },
 ];
+/** 1.22.8: the Cinematic scene's gradient strengths (%), and its default. */
+export const CINE_DARKS = [0, 20, 40, 60, 80];
+export const CINE_DARK = 40;
 export const HUD_LAMPS: { k: HudLamps; name: string }[] = [{ k: "g", name: "Glowing text" }, ...HUD_SEGS];
 
 export type ViewKind = "screen" | "box" | "bar" | "pill";
@@ -149,6 +155,7 @@ export const VIEW_INFO: Record<ShownView, ViewInfo> = {
   fids: { name: "Departures board", code: "G10", note: "The airport's board, full screen: the next departures (or arrivals) with gates, and where each is from (MSFS AI, SayIntentions, SkyNet, VATSIM, IVAO); the stream's flight in green, marked LIVE. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
   conn: { name: "Departures card", code: "G10b", note: "A small card with the next departures (or arrivals) where you are: the origin before take-off, the destination after.", kind: "box", pos: "tl", noBelt: true },
   hud: { name: "HUD", code: "H1", note: "A top bar (next fix, distance, landing time, top of descent, the squawk) and a ticker along the bottom (the flight, wind, fuel, the destination's weather, what's happened, the lights and signs that are on, the time). Real data only: what isn't known isn't shown.", kind: "screen", pos: "tl", noBelt: true },
+  cinematic: { name: "Cinematic", code: "H2", note: "For a scene over the outside view: the flight level huge in the airline's colour, the flight under it, and the speed, the distance to the top of descent (then to go) and the landing time on the right, over a dark gradient from the bottom. On the ground: the airport, or the stand.", kind: "screen", pos: "tl", noBelt: true },
   fidsw: { name: "Board with window", code: "G10c", note: "A window for the game on the left, the airport's departures or arrivals on the right, like the ending screen. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
 };
 
@@ -160,7 +167,7 @@ export const VIEW_GROUPS: { k: string; name: string; views: ShownView[] }[] = [
   { k: "bars", name: "Strips and pills", views: ["strip", "pill", "line", "cockpit"] },
   { k: "ends", name: "Start and end", views: ["countdown", "ending"] },
   { k: "traffic", name: "Traffic", views: ["fids", "conn", "fidsw"] },
-  { k: "hud", name: "HUD", views: ["hud"] },
+  { k: "hud", name: "HUD", views: ["hud", "cinematic"] },
 ];
 
 export const BACKS: { k: LookBack; name: string; note: string; ready: boolean; needs?: string }[] = [
@@ -217,6 +224,7 @@ export function lookFrom(token: string): Look | null {
     else if (/^m[hijk]$/.test(p)) l.seg = p[1] as HudSeg;
     else if (/^l[ghijk]$/.test(p)) l.lamps = p[1] as HudLamps;
     else if (p === "still") l.still = true;
+    else if (/^d\d{1,2}$/.test(p)) l.dark = Math.max(0, Math.min(80, Number(p.slice(1))));
   }
   return l;
 }
@@ -246,6 +254,7 @@ export function lookTo(l: Look): string {
     if (l.lamps && l.lamps !== "g") out.push(`l${l.lamps}`);
     if (l.still) out.push("still");
   }
+  if (l.v === "cinematic" && l.dark != null && l.dark !== CINE_DARK) out.push(`d${l.dark}`);
   if (BOARD_VIEWS.includes(l.v)) {
     if (l.side !== d.side) out.push(l.side);
     if (l.side === "flip" && l.flipS !== d.flipS) out.push(`f${l.flipS}`);
@@ -269,7 +278,7 @@ export const layersTo = (ls: Layers) => ls.map(lookTo).join("~");
 export const sameLayers = (a: Layers, b: Layers) => layersTo(a) === layersTo(b);
 export const layers = (v: ShownView, p: Partial<Omit<Look, "v">> = {}): Layers => [look(v, p)];
 /** Drawn over the sim: every layer floats (nothing paints the whole screen). */
-export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud");
+export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud" || l.v === "cinematic");
 
 /* ---------- 1.14: rotations ---------- */
 

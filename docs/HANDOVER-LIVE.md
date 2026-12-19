@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.7**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.8**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -73,7 +73,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.7
 | 1.22.4 | `FeedSample.xpdrCode` from `xpdr.code` (HUD squawk = probe's ?? Tower's); `xpdrModeOf` reads TA-RA / TARA as TA/RA. Released fast during the owner's stream: typecheck, build and a render; full tests after | |
 | 1.22.5 | HudView `momentOf`: DESCENT at the detector's first descent reading (`tdAt`, only within 90 s of `entered.descent`), APPROACH at the first reading in `viewStage` "approaching" (`approachAt`, only if this page saw the flight flying before it: `beforeApproach`); both 15 s, once per flight, keyed like `descendAt` | |
 | 1.22.6 | core `step`: touch-and-go = airborne after `stamps.on`, `alt - tdAlt > RULE.touchAndGoFt` (300) and climbing → landing stamps cleared, `goArounds`/`goAroundAt`, phase climb; approach → climb without contact also counts; the next contact's rate from Tower's first listed touchdown (n may be 2), bounces = max n − min n. HUD: GO-AROUND sign 15 s; APPROACH keyed per go-around (after one: the detector's approach phase); ticker logs go-around. Test: EJU9009-style touch-and-go in gate feed | |
-| 1.22.7 | HUD ticker: `.hud-items` min-width `var(--hud-w)`, the strip's width from a ResizeObserver (a container unit can't be used: `--u: 1cqw` would resolve against it) | this release |
+| 1.22.7 | HUD ticker: `.hud-items` min-width `var(--hud-w)`, the strip's width from a ResizeObserver (a container unit can't be used: `--u: 1cqw` would resolve against it) | |
+| 1.22.8 | `CinematicView.tsx` (view `cinematic`, kind screen, overSim; token `dNN` = `Look.dark`; Inter Tight `--f-intert`, not preloaded; `cineColour`: brand as is at ≥ 3:1 on #1e2024, else up to 35 % white, else white + rule). IDENT: `FeedSample.xpdrIdent` → XpdrBlock `ident`. `vatsimStations.ts` + `useNetworkTraffic` in RadioEnd when a COM has no SI name. Side-by-side vs Sk12 sent before release | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
