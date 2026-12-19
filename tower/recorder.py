@@ -1,4 +1,4 @@
-﻿"""OFP link flight recorder for MSFS 2024 (format v2).
+"""OFP link flight recorder for MSFS 2024 (format v2).
 
 Connects to the running sim via SimConnect and appends one JSON object per
 second to recordings/<UTC yyyymmdd-hhmmss>.jsonl. Ctrl+C stops it cleanly.
@@ -28,6 +28,9 @@ from datetime import datetime, timezone
 
 from SimConnect import SimConnect
 from SimConnect.RequestList import Request
+
+import simconnect_quiet
+simconnect_quiet.patch(SimConnect)       # no "OS error" flood when MSFS dies; broken pipe = sim gone
 
 from sim_ready import placeholder, near, MIN_TOUCHDOWN_GS_KT, StallWatch
 
@@ -287,7 +290,25 @@ def main():
     used_keys = [(v, "number") for v in (profile or {}).get("fuelUsed", [])]
     from fuel_rate import FuelRate
     fuel_rate = FuelRate() if used_keys else None
-    full_keys = list(BASE.values()) + eng_keys + ff_keys + door_keys + std_keys + lvar_keys + used_keys
+    import radio                       # COM1/COM2 + transponder mode for the HUD (read-only)
+    radio_keys = radio.keys_for(profile["name"] if profile else None)
+    ptt_reader = rx_meter = None
+    try:                               # TX/RX lamps: joystick PTT button + ATC app audio (read-only)
+        from ptt import PttReader
+        from audio_rx import RxMeter
+        ptt_reader = PttReader("URSA", 37, intercom=(22, 28, 29)).start()   # radio PTT 37; SI intercom 1-3
+        rx_meter = RxMeter(mute=ptt_reader.busy,            # your own mic click/sidetone is not RX
+                           intercom=ptt_reader.last_intercom).start()   # nor the crew answering intercom
+    except Exception as e:
+        print(f"OFP Tower: TX/RX lamps off ({type(e).__name__}: {e})", file=sys.stderr)
+    si_stations = None
+    try:                               # COM station names from SayIntentions (whitelisted fields only)
+        from si_station import SiStations
+        si_stations = SiStations()
+    except Exception as e:
+        print(f"OFP Tower: station names off ({type(e).__name__}: {e})", file=sys.stderr)
+    full_keys = list(dict.fromkeys(list(BASE.values()) + eng_keys + ff_keys + door_keys + std_keys + lvar_keys
+                                   + used_keys + radio_keys))
     fast_keys = [BASE["onGround"], BASE["vs"], BASE["gearAgl"], BASE["g"], BASE["gs"]]
     td_key = ("PLANE TOUCHDOWN NORMAL VELOCITY", "feet per minute")
 
@@ -496,6 +517,22 @@ def main():
                 if td_g:
                     rec["tdPeakG"] = td_g                 # written ~2 s after the first contact
                 rec["g"] = num(d[BASE["g"]], 2)
+                rec.update(radio.fields(d, profile["name"] if profile else None))
+                if "radio" in rec:
+                    try:
+                        p = ptt_reader.take() if ptt_reader else None
+                        if p is not None:
+                            rec["radio"]["ptt"] = p
+                        r = rx_meter.take() if rx_meter else None
+                        if r is not None:
+                            rec["radio"]["rx"] = r
+                        if si_stations is not None:
+                            names = si_stations.names({k: v["freq"] for k, v in rec["radio"].items()
+                                                       if k in ("com1", "com2")})
+                            if names:
+                                rec["si"] = names
+                    except Exception:
+                        pass
                 if pmdg is not None:
                     pd = pmdg.latest()
                     if pd is not None:
