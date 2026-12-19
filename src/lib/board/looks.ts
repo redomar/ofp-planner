@@ -42,6 +42,7 @@ export const VIEWS = [
   "tower",
   "ecam",
   "showcase",
+  "inset",
 ] as const;
 export type ShownView = (typeof VIEWS)[number];
 export const isView = (v: string): v is ShownView => (VIEWS as readonly string[]).includes(v);
@@ -168,6 +169,7 @@ export const VIEW_INFO: Record<ShownView, ViewInfo> = {
   tower: { name: "Waypoint tower", code: "H3", note: "Top left, under the HUD's bar: the flight and the distance to go, the next ten fixes (the first by distance, then minutes from now) with the top of descent in its place, and the destination's runway and landing time. In the air only.", kind: "screen", pos: "tl", noBelt: true },
   ecam: { name: "Airbus colours", code: "H4", note: "Top right, under the HUD's bar: next fix, top of descent, destination, cruise level and Mach, fuel, fuel flow and wind in a black box, in the cockpit's colours (amber only when fuel is below the plan). In the air only.", kind: "screen", pos: "tl", noBelt: true },
   showcase: { name: "Showcase", code: "H5", note: "Three cards across the top, Fuel, Arrival and Flight, each turning to its next fact every 8 s (on board, endurance, burned, against the plan; runway and landing time, weather, stand, traffic; the route, the aircraft, the take-off). An event jumps to the front: the top of descent, the gear down, the touchdown. Under the HUD's bar, or at the top.", kind: "screen", pos: "tl", noBelt: true },
+  inset: { name: "Map (HUD)", code: "H6", note: "The HUD's inset map on its own: the route and where the aircraft is, 220 × 150, top left under the HUD's bar, or top right, or bottom right. A source of its own, to switch on and off in OBS.", kind: "screen", pos: "tl", noBelt: true },
   fidsw: { name: "Board with window", code: "G10c", note: "A window for the game on the left, the airport's departures or arrivals on the right, like the ending screen. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
 };
 
@@ -179,7 +181,7 @@ export const VIEW_GROUPS: { k: string; name: string; views: ShownView[] }[] = [
   { k: "bars", name: "Strips and pills", views: ["strip", "pill", "line", "cockpit"] },
   { k: "ends", name: "Start and end", views: ["countdown", "ending"] },
   { k: "traffic", name: "Traffic", views: ["fids", "conn", "fidsw"] },
-  { k: "hud", name: "HUD", views: ["hud", "cinematic", "tower", "ecam", "showcase"] },
+  { k: "hud", name: "HUD", views: ["hud", "cinematic", "tower", "ecam", "showcase", "inset"] },
 ];
 
 export const BACKS: { k: LookBack; name: string; note: string; ready: boolean; needs?: string }[] = [
@@ -273,6 +275,7 @@ export function lookTo(l: Look): string {
     if (l.map) out.push(l.map === "tl" ? "map" : `map${l.map}`);
   }
   if (l.v === "showcase" && l.top) out.push("top");
+  if (l.v === "inset" && l.map && l.map !== "tl") out.push(`map${l.map}`);
   if (l.v === "cinematic" && l.dark != null && l.dark !== CINE_DARK) out.push(`d${l.dark}`);
   if (BOARD_VIEWS.includes(l.v)) {
     if (l.side !== d.side) out.push(l.side);
@@ -297,7 +300,7 @@ export const layersTo = (ls: Layers) => ls.map(lookTo).join("~");
 export const sameLayers = (a: Layers, b: Layers) => layersTo(a) === layersTo(b);
 export const layers = (v: ShownView, p: Partial<Omit<Look, "v">> = {}): Layers => [look(v, p)];
 /** Drawn over the sim: every layer floats (nothing paints the whole screen). */
-export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud" || l.v === "cinematic" || l.v === "tower" || l.v === "ecam" || l.v === "showcase");
+export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud" || l.v === "cinematic" || l.v === "tower" || l.v === "ecam" || l.v === "showcase" || l.v === "inset");
 
 /* ---------- 1.14: rotations ---------- */
 

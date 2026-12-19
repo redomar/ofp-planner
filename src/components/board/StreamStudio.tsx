@@ -856,6 +856,19 @@ function LookEditor({
               </label>
             </>
           )}
+          {cur.v === "inset" && (
+            <div className="st-field">
+              <span className="ctl-label" id="st-inset-pos">Where</span>
+              <div className="seg" role="radiogroup" aria-labelledby="st-inset-pos">
+                {([["tl", "Top left"], ["tr", "Top right"], ["br", "Bottom right"]] as const).map(([k, name]) => (
+                  <button type="button" role="radio" key={k} aria-checked={(cur.map ?? "tl") === k} className="seg-btn" onClick={() => setCur({ map: k })}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <small className="muted">Under the HUD&apos;s bar at the top. Not bottom left: that&apos;s where the webcam goes.</small>
+            </div>
+          )}
           {cur.v === "showcase" && (
             <label className="st-check">
               <input type="checkbox" checked={!!cur.top} onChange={(e) => setCur({ top: e.target.checked })} />
