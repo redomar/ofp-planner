@@ -838,6 +838,15 @@ function LookEditor({
               </label>
             </>
           )}
+          {cur.v === "showcase" && (
+            <label className="st-check">
+              <input type="checkbox" checked={!!cur.top} onChange={(e) => setCur({ top: e.target.checked })} />
+              <span>
+                At the top of the frame
+                <small>Off: under the HUD&apos;s bar, for a scene that shows both.</small>
+              </span>
+            </label>
+          )}
           {cur.v === "cinematic" && (
             <div className="st-field">
               <span className="ctl-label" id="st-cine-dark">Gradient</span>

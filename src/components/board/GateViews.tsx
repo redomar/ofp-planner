@@ -18,6 +18,7 @@ import { GateScreen, localClock, PLANE, screenNow, WxPicto, type GateWx } from "
 import { HudView } from "./HudView";
 import { CinematicView } from "./CinematicView";
 import { AirbusBox, WaypointTower } from "./HudPanels";
+import { ShowcaseView } from "./ShowcaseView";
 import { BoardWindow, ConnectionsCard, DeparturesBoard, EndConnections } from "./TrafficViews";
 import type { Stand } from "@/lib/feed/traffic";
 
@@ -1467,6 +1468,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
     const P = view === "tower" ? WaypointTower : AirbusBox;
     return <P {...p} toGo={facts.toGo} arrives={facts.arrives} ahead={ten} td={td} />;
   }
+  // 1.22.10: Showcase
+  if (view === "showcase") return <ShowcaseView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "cinematic") return <CinematicView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} />;
   let v2: ShownView = view;
