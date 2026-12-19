@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.6 — 2026-12-19
+
+- **HUD after a go-around:** a touch-and-go (wheels on the runway, then climbing away 300 ft above it) no longer counts as the landing. The flight is flying again: the top bar and radio come back, the next touchdown is the landing (with its own rate), and the second approach gets its APPROACH sign. A **GO-AROUND ↗** sign shows once at the moment it happens (a touch-and-go, or a missed approach without touching), and the ticker logs it. A bounce is still a bounce.
+
 ## 1.22.5 — 2026-12-18
 
 - **HUD: two more phase signs.** Each fires once per flight and stays 15 s, like the landing sign. **T/D · DESCENT ↘** shows when the descent starts (the cruise level, the destination and the ETA). **APPROACH ↘** shows at the start of the approach (the FMS in its approach phase, or below FL100 descending), with the distance to go and the ETA. A page opened mid-descent or on the approach doesn't show them late. The CRUISE sign at the top of climb and the "DESCEND IN" warning about 10 min before T/D are unchanged.

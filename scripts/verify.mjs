@@ -1127,6 +1127,21 @@ async function run() {
         end.on === seq[2].t && end.landingRate === -776 && end.bounces === 1 && core.landingText(end) === "-776 fpm · 1 bounce"
           ? pass("gate feed: the landing is the first contact (-776 fpm), the second contact a bounce")
           : fail(`gate feed: landing ${JSON.stringify(end)}`);
+        // 1.22.6: a touch-and-go (EJU9009 at LFBD: -384 fpm, 8 s on the runway, then a climb-out at +2600 fpm)
+        // clears the landing: flying again, a go-around counted, and the next contact (Tower's n:2) is the landing
+        {
+          const tg = [at(0, { alt: 900, vs: -700 }), at(1, { alt: 345 }), at(2, { onGround: true, landingRate: -384, touchdowns: [{ n: 1, landingRate: -384 }] })];
+          for (let i = 3; i < 11; i++) tg.push(at(i, { onGround: true, gs: 120, vs: 0, alt: 325 }));
+          for (let i = 11; i < 25; i++) tg.push(at(i, { alt: 345 + (i - 11) * 43, vs: 2600 }));
+          const mid = core.detectAll(tg, { to: egbb }).at(-1);
+          const land = [...tg, at(25, { alt: 400, vs: -600 }), at(26, { onGround: true, landingRate: -152, touchdowns: [{ n: 2, landingRate: -152 }] }), at(27, { onGround: true, gs: 100 })];
+          const fin = core.detectAll(land, { to: egbb }).at(-1);
+          const bounce = core.detectAll(seq, { to: egbb }).at(-1);
+          mid.stamps.on == null && mid.goArounds === 1 && mid.goAroundAt === tg[18].t && mid.phase === "climb" && core.phaseLabel(mid) === "Go-around" &&
+          fin.stamps.on === land[26].t && fin.stamps.landingRate === -152 && !fin.stamps.bounces && fin.goArounds === 1 && !bounce.goArounds
+            ? pass("gate feed: a touch-and-go clears the landing (a go-around, flying again), the next contact is the landing; a bounce isn't one")
+            : fail(`gate feed: touch-and-go mid ${JSON.stringify({ on: mid.stamps.on, ga: mid.goArounds, at: mid.goAroundAt, want: tg[18].t, phase: mid.phase })} fin ${JSON.stringify(fin.stamps)} bounce ga ${bounce.goArounds}`);
+        }
         // 1.17.19: a skip isn't a bounce (BAW393 at EGLL 27R: -267 fpm, the wheels up a few inches for
         // under 2 s, then -19). OFP Tower sends it as "skips", and the screens say "skipped"
         const lhr = { lat: 51.4775, lon: -0.4614, elev: 83 };
