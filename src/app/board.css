@@ -5427,3 +5427,100 @@ html.screen-mode body > :not(.screen-root) {
 .abx-a {
   color: #ffb000;
 }
+
+/* ---------- 1.22.10: Showcase (sketch 13): three cards that turn, under the HUD's bar ---------- */
+.show-row {
+  position: absolute;
+  left: calc(var(--p) * 20);
+  right: calc(var(--p) * 20);
+  top: calc(var(--p) * 52);
+  display: flex;
+  justify-content: space-between;
+}
+.show.is-top .show-row {
+  top: calc(var(--p) * 18);
+}
+.show-panel {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 6);
+  width: calc(var(--p) * 250);
+}
+.show-stack {
+  position: relative;
+  height: calc(var(--p) * 74);
+}
+.show-back {
+  position: absolute;
+  height: calc(var(--p) * 66);
+}
+.show-back.b2 {
+  left: calc(var(--p) * 8);
+  right: calc(var(--p) * -8);
+  top: calc(var(--p) * 8);
+  background: rgba(23, 25, 28, 0.35);
+}
+.show-back.b1 {
+  left: calc(var(--p) * 4);
+  right: calc(var(--p) * -4);
+  top: calc(var(--p) * 4);
+  background: rgba(23, 25, 28, 0.6);
+}
+.show-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--p) * 66);
+  background: #17191c;
+  padding: calc(var(--p) * 10) calc(var(--p) * 12);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 4);
+  transform-origin: 50% 0;
+  animation: show-turn 0.45s ease-out;
+}
+.show-label {
+  font-size: calc(var(--p) * 10);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #b8bdc3;
+}
+.show-value {
+  font-size: calc(var(--p) * 17);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.show-dots {
+  display: flex;
+  gap: calc(var(--p) * 4);
+  align-items: center;
+}
+.show-dots i {
+  width: calc(var(--p) * 7);
+  height: calc(var(--p) * 7);
+  border-radius: 50%;
+  border: 1px solid #17191c;
+  box-sizing: border-box;
+}
+.show-dots i.is-on {
+  background: #17191c;
+}
+@keyframes show-turn {
+  from {
+    transform: perspective(600px) rotateX(-70deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show-card {
+    animation: none;
+  }
+}

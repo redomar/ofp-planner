@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.10 — 2026-12-19
+
+- **Showcase** (`view=showcase`, from the owner's sketch 13): three cards across the top, under the HUD's bar (or at the top of the frame, a setting). Each card turns to its next fact every 8 s, with page dots under it:
+  - **Fuel:** on board, endurance, burned since take-off, against the SimBrief plan.
+  - **Arrival:** runway and landing time, the destination's weather, the stand once there, inbound VATSIM traffic.
+  - **Flight:** the route, then aircraft, registration and cruise level, then the take-off time and runway.
+- An event jumps to the front of its card for 30 s: the top of descent, the gear down, the touchdown (rate and g).
+- Real data only: a fact that isn't known is left out.
+
 ## 1.22.9 — 2026-12-19
 
 - **Waypoint tower** (`view=tower`, from the owner's sketch 1), top left under the HUD's bar:

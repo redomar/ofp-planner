@@ -599,6 +599,8 @@ export interface FlightState {
   goAroundAt?: number | null;
   /** 1.22.6: the altitude at the landing's first contact (ft), to tell a touch-and-go from a bounce. */
   tdAlt?: number | null;
+  /** 1.22.10: fuel on board at take-off (kg), when the feed saw it. */
+  fobOff?: number | null;
 }
 
 /** The vertical speed shown: averaged over ~10 s so turbulence doesn't twitch it. */
@@ -821,7 +823,11 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
   }
   if (!ground) {
     // airborne
-    if (!prev.airborne && prev.last && prev.stamps.out != null && st.stamps.off == null) st.stamps.off = s.t;
+    if (!prev.airborne && prev.last && prev.stamps.out != null && st.stamps.off == null) {
+      st.stamps.off = s.t;
+      // 1.22.10: the fuel at take-off (the last reading on the ground), for "burned"
+      st.fobOff = prev.last.fobKg ?? s.fobKg ?? null;
+    }
     st.airborne = true;
     st.parkedSince = null;
     const trend = s.vs == null ? prev.trend ?? "level" : s.vs > RULE.vertical ? "up" : s.vs < -RULE.vertical ? "down" : "level";
