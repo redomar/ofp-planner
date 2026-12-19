@@ -1156,7 +1156,7 @@ async function run() {
             vs.vatsimStation(vat, "118.000") === null && vs.vatsimStation(vat, "121.500") === null && vs.vatsimStation(null, "135.525") === null &&
             c?.dark === 60 && lk.lookTo(c) === "cinematic.d60" && lk.lookTo(lk.lookFrom("cinematic")) === "cinematic" && lk.overSim([c]) &&
             // 1.22.9–1.22.11: the HUD's other sources and options read back as written; the traffic looks' "flap" stays their style
-            ["tower", "ecam", "showcase.top", "hud.flap.mapbr", "hud.map"].every((x) => lk.lookTo(lk.lookFrom(x)) === x) &&
+            ["tower", "ecam", "showcase.top", "hud.flap.mapbr", "hud.map", "inset", "inset.maptr", "inset.mapbr"].every((x) => lk.lookTo(lk.lookFrom(x)) === x) &&
             lk.lookFrom("fids.flap").style === "flap" && !lk.lookFrom("fids.flap").flap && lk.lookFrom("hud.flap").flap === true && lk.lookFrom("hud.map").map === "tl";
           ok ? pass("gate feed: IDENT from xpdr.ident (unlit when not sent); VATSIM names a frequency (departure/destination first, none: no name); the Cinematic gradient in its token")
             : fail(`gate feed: ident ${on.xpdrIdent}/${none.xpdrIdent} vatsim ${vs.vatsimStation(vat, "135.525")}|${vs.vatsimStation(vat, "121.200", ["EGPH"])} cine ${JSON.stringify(c)} ${c && lk.lookTo(c)}`);

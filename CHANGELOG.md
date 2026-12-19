@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.12 — 2026-12-19
+
+- **The HUD's map as a source of its own** (`view=inset`; `inset.maptr` top right, `inset.mapbr` bottom right): the route and where the aircraft is, on a page of its own, to switch on and off in OBS like the other HUD sources. Top left under the HUD's bar by default; never bottom left, where the webcam is. (`view=map` was already the full-screen map.) The HUD's own `.map` option still works.
+
 ## 1.22.11 — 2026-12-19
 
 - **HUD split-flap** (an option, off by default; the owner's sketch 4): the top bar's facts as split-flap tiles under it, FLIGHT / TO / NEXT / AT / T/D / LAND / RWY. One tile per character, and a tile flips only when its own character changes.

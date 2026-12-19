@@ -19,6 +19,7 @@ import { HudView } from "./HudView";
 import { CinematicView } from "./CinematicView";
 import { AirbusBox, WaypointTower } from "./HudPanels";
 import { ShowcaseView } from "./ShowcaseView";
+import { InsetMap } from "./HudExtras";
 import { BoardWindow, ConnectionsCard, DeparturesBoard, EndConnections } from "./TrafficViews";
 import type { Stand } from "@/lib/feed/traffic";
 
@@ -1468,6 +1469,13 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
     const P = view === "tower" ? WaypointTower : AirbusBox;
     return <P {...p} toGo={facts.toGo} arrives={facts.arrives} ahead={ten} td={td} />;
   }
+  // 1.22.12: the inset map as a source of its own
+  if (view === "inset")
+    return (
+      <div className="gv gv-over hudp" role="region" aria-label={`Map: ${f.flightNo}`}>
+        {sm && p.live && p.live.stage !== "arrived" && <InsetMap route={ahd?.all ?? []} at={sm} pos={lk.map ?? "tl"} />}
+      </div>
+    );
   // 1.22.10: Showcase
   if (view === "showcase") return <ShowcaseView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "cinematic") return <CinematicView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
