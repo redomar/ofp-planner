@@ -107,6 +107,10 @@ export interface Look {
   dark?: number;
   /** 1.22.10, Showcase: at the top of the frame (default: under the HUD's bar). */
   top?: boolean;
+  /** 1.22.11, HUD: the top bar's facts as split-flap tiles (sketch 4). */
+  flap?: boolean;
+  /** 1.22.11, HUD: the inset map (sketch 9) and its corner; none: no map. */
+  map?: "tl" | "tr" | "br";
 }
 
 export type HudSeg = "h" | "i" | "j" | "k";
@@ -212,6 +216,8 @@ export function lookFrom(token: string): Look | null {
   for (const p of parts) {
     if (p === "xs" || p === "s" || p === "m" || p === "l") l.size = p;
     else if ((POSITIONS as string[]).includes(p)) l.pos = p as LookPos;
+    // 1.22.11: the HUD's split-flap option (the traffic looks' "flap" is their style)
+    else if (p === "flap" && l.v === "hud") l.flap = true;
     // 1.17.3: the traffic looks' style ("air", the airline's colours; "brand" would read as back sides)
     else if (p === "air" || p === "dot" || p === "flap") l.style = p === "air" ? "brand" : p;
     else if (/^b[nprad]{1,5}$/.test(p)) {
@@ -233,6 +239,7 @@ export function lookFrom(token: string): Look | null {
     else if (/^l[ghijk]$/.test(p)) l.lamps = p[1] as HudLamps;
     else if (p === "still") l.still = true;
     else if (p === "top") l.top = true;
+    else if (p === "map" || p === "maptr" || p === "mapbr") l.map = p === "map" ? "tl" : (p.slice(3) as "tr" | "br");
     else if (/^d\d{1,2}$/.test(p)) l.dark = Math.max(0, Math.min(80, Number(p.slice(1))));
   }
   return l;
@@ -262,6 +269,8 @@ export function lookTo(l: Look): string {
     if (l.seg && l.seg !== "h") out.push(`m${l.seg}`);
     if (l.lamps && l.lamps !== "g") out.push(`l${l.lamps}`);
     if (l.still) out.push("still");
+    if (l.flap) out.push("flap");
+    if (l.map) out.push(l.map === "tl" ? "map" : `map${l.map}`);
   }
   if (l.v === "showcase" && l.top) out.push("top");
   if (l.v === "cinematic" && l.dark != null && l.dark !== CINE_DARK) out.push(`d${l.dark}`);

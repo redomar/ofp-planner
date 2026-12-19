@@ -830,6 +830,24 @@ function LookEditor({
                 <small className="muted">Over the squawk (TA/RA, ALT, ON, STBY), once OFP Tower sends the mode; until then only the squawk shows.</small>
               </div>
               <label className="st-check">
+                <input type="checkbox" checked={!!cur.flap} onChange={(e) => setCur({ flap: e.target.checked })} />
+                <span>
+                  Split-flap
+                  <small>The flight, destination, next fix and its time, top of descent, landing time and runway as split-flap tiles under the bar; a tile flips only when its character changes.</small>
+                </span>
+              </label>
+              <div className="st-field">
+                <span className="ctl-label" id="st-hud-map">Inset map</span>
+                <div className="seg" role="radiogroup" aria-labelledby="st-hud-map">
+                  {([[undefined, "None"], ["tl", "Top left"], ["tr", "Top right"], ["br", "Bottom right"]] as const).map(([k, name]) => (
+                    <button type="button" role="radio" key={name} aria-checked={cur.map === k} className="seg-btn" onClick={() => setCur({ map: k })}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <small className="muted">The route and where you are, 220 × 150. Not bottom left: that&apos;s where the webcam goes.</small>
+              </div>
+              <label className="st-check">
                 <input type="checkbox" checked={!!cur.still} onChange={(e) => setCur({ still: e.target.checked })} />
                 <span>
                   Nothing moves

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.11 — 2026-12-19
+
+- **HUD split-flap** (an option, off by default; the owner's sketch 4): the top bar's facts as split-flap tiles under it, FLIGHT / TO / NEXT / AT / T/D / LAND / RWY. One tile per character, and a tile flips only when its own character changes.
+- **HUD inset map** (an option; sketch 9): the route and where the aircraft is, 220 × 150, top left under the bar, or top right, or bottom right (never bottom left, where the webcam is).
+- Both are in the Stream panel's HUD settings; in links, `hud.flap`, `hud.map`, `hud.maptr`, `hud.mapbr`. With split-flap on, the map and the moment signs move below the tiles.
+
 ## 1.22.10 — 2026-12-19
 
 - **Showcase** (`view=showcase`, from the owner's sketch 13): three cards across the top, under the HUD's bar (or at the top of the frame, a setting). Each card turns to its next fact every 8 s, with page dots under it:
