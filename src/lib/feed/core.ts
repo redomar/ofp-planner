@@ -62,6 +62,8 @@ export interface FeedSample {
   xpdrMode?: XpdrMode | null;
   /** 1.22.4: the squawk from OFP Tower's "xpdr": {"code": …}. */
   xpdrCode?: string | null;
+  /** 1.22.8: OFP Tower's "xpdr": {"ident": true} while IDENT is on; null when not sent. */
+  xpdrIdent?: boolean | null;
   /** 1.22.1: the radios, when OFP Tower sends them (HUD spec 5.2: "radio" and "si"). */
   radio?: Radio | null;
   /** The peak G of the landing (contact n), sent a couple of seconds after it. */
@@ -231,6 +233,7 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
     pmdg: pmdgOf(r.pmdg),
     xpdrMode: xpdrModeOf(r.xpdr),
     xpdrCode: xpdrCodeOf(r.xpdr),
+    xpdrIdent: r.xpdr && typeof r.xpdr === "object" && typeof (r.xpdr as { ident?: unknown }).ident === "boolean" ? (r.xpdr as { ident: boolean }).ident : null,
     radio: radioOf(r.radio, r.si),
     tdPeakG: (() => {
       const p = r.tdPeakG as Record<string, unknown> | undefined;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.22.8 — 2026-12-19
+
+- **Cinematic scene** (Stream panel → HUD → Cinematic, or `view=cinematic`), from the owner's sketch 12, for a scene over the outside view:
+  - the flight level huge in the airline's colour, made lighter when it would be hard to read, or white with a thin rule in the colour when lightening would wash it out;
+  - the flight under it;
+  - on the right, the ground speed, the distance to the top of descent (after it, to go) and the landing time;
+  - a dark gradient up from the bottom; its strength is a setting (`d0`–`d80`, default 40 %);
+  - on the ground, the airport, or the stand when the sim's stands place it.
+- **HUD IDENT:** the squawk's window lights while OFP Tower says IDENT is on (`xpdr.ident`).
+- **HUD station names from VATSIM:** without SayIntentions' names, the radio end names who is on the frequency on VATSIM (controllers and ATIS), the departure's or destination's first.
+
 ## 1.22.7 — 2026-12-19
 
 - **HUD ticker:** a short line (on the ground: the weather and the fuel) no longer shows twice side by side. Each loop of the scrolling line is at least as wide as the strip.

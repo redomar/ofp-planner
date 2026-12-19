@@ -16,6 +16,7 @@ import { useTerrain } from "@/lib/terrain";
 import { baseLayers, mapRadius } from "../RouteMap";
 import { GateScreen, localClock, PLANE, screenNow, WxPicto, type GateWx } from "./GateScreen";
 import { HudView } from "./HudView";
+import { CinematicView } from "./CinematicView";
 import { BoardWindow, ConnectionsCard, DeparturesBoard, EndConnections } from "./TrafficViews";
 import type { Stand } from "@/lib/feed/traffic";
 
@@ -1458,6 +1459,8 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const td = (p.live && fmsTd(p.live.last, p.live.phase, p.mcdu, p.probe)) || descentAhead(f, p.live, facts.toGo);
   const belt = lk.belt && <Belt live={p.live} />;
   // 1.22.0: the HUD, over the sim
+  // 1.22.8: the Cinematic scene
+  if (view === "cinematic") return <CinematicView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} />;
   let v2: ShownView = view;
 
