@@ -5524,3 +5524,94 @@ html.screen-mode body > :not(.screen-root) {
     animation: none;
   }
 }
+
+/* ---------- 1.22.11: HUD split-flap (sketch 4) and the inset map (sketch 9) ---------- */
+.flap {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--p) * 44);
+  transform: translateX(-50%);
+  display: flex;
+  gap: calc(var(--p) * 16);
+  padding: calc(var(--p) * 8) calc(var(--p) * 12);
+  background: rgba(242, 243, 245, 0.55);
+  font-family: var(--f-jbm), ui-monospace, monospace;
+  line-height: normal;
+}
+.flap-group {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 4);
+}
+.flap-label {
+  font-family: var(--f-inter), system-ui, sans-serif;
+  font-size: calc(var(--p) * 10);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #17191c;
+}
+.flap-tiles {
+  display: flex;
+  gap: calc(var(--p) * 2);
+}
+.flap-tile {
+  width: calc(var(--p) * 18);
+  height: calc(var(--p) * 26);
+  background: #17191c;
+  color: #f2f3f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: calc(var(--p) * 16);
+  border-bottom: 1px solid #3a3e44;
+  transform-origin: 50% 50%;
+  animation: flap-in 0.35s ease-out;
+}
+@keyframes flap-in {
+  from {
+    transform: perspective(200px) rotateX(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
+.hud-map {
+  position: absolute;
+  width: calc(var(--p) * 220);
+  height: calc(var(--p) * 150);
+  background: rgba(23, 25, 28, 0.88);
+}
+.hud-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-map.is-tl {
+  left: calc(var(--p) * 12);
+  top: calc(var(--p) * 48);
+}
+.hud-map.is-tr {
+  right: calc(var(--p) * 12);
+  top: calc(var(--p) * 48);
+}
+.hud-map.is-br {
+  right: calc(var(--p) * 12);
+  bottom: calc(var(--p) * 40);
+}
+.hud.is-still .flap-tile {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap-tile {
+    animation: none;
+  }
+}
+/* with the split-flap strip under the bar, the map and the signs go under the strip */
+.hud.is-flap .hud-map.is-tl,
+.hud.is-flap .hud-map.is-tr {
+  top: calc(var(--p) * 112);
+}
+.hud.is-flap .hud-sign {
+  top: calc(var(--p) * 112);
+}

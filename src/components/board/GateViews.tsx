@@ -1471,7 +1471,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   // 1.22.10: Showcase
   if (view === "showcase") return <ShowcaseView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "cinematic") return <CinematicView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
-  if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} />;
+  if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} route={ahd?.all ?? []} />;
   let v2: ShownView = view;
 
   // the cards that flip: the front most of the time, a back side now and then (never near the ground)

@@ -14,6 +14,7 @@ import { plannedFobAt } from "@/lib/board/gate";
 import type { Look } from "@/lib/board/looks";
 import { SegText, type SegKind } from "./Segments";
 import { XpdrBlock } from "./Xpdr";
+import { FlapStrip, InsetMap, type FlapGroup } from "./HudExtras";
 import type { DeckEvent } from "@/lib/feed/deck";
 import { viewStage, type Radio } from "@/lib/feed/core";
 import { useNetworkTraffic } from "@/lib/feed/useTraffic";
@@ -241,7 +242,7 @@ function Cell({ k, children }: { k: string; children: ReactNode }) {
   );
 }
 
-export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrives: number | null; next: { id: string; nm: number } | null; td: TopOfDescent | null; aheadIds?: { id: string; nm: number }[] }) {
+export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrives: number | null; next: { id: string; nm: number; at?: number | null } | null; td: TopOfDescent | null; aheadIds?: { id: string; nm: number }[]; route?: { lat: number; lon: number }[] }) {
   const lk = p.look, f = p.flight, s = p.live?.last ?? null;
   const live = !!p.live && p.live.stage === "flying";
   const air = live && s != null && s.onGround !== true;
@@ -274,15 +275,30 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   const quiet = lk.still || !!moment || (p.live != null && ["approach", "landed"].includes(p.live.phase));
   const secs = Math.max(30, Math.min(90, items.join("").length * 0.6));
   const clock = zClock(s?.t ?? p.now);
+  const hhmm = (ms: number) => zClock(ms).slice(0, 5).replace(":", "");
+  const arrRwy = p.plan?.runways.find((r) => r.role === "arrival")?.runway?.replace(/^RW/, "") ?? null;
+  const flapGroups: FlapGroup[] = !lk.flap
+    ? []
+    : ([
+        ["FLIGHT", (f.callsign ?? f.flightNo).slice(0, 8)],
+        ["TO", f.to.icao],
+        ["NEXT", next?.id.slice(0, 5) ?? null],
+        ["AT", next?.at != null ? hhmm(next.at) : null],
+        ["T/D", td && s ? hhmm(s.t + td.min * MIN) : null],
+        ["LAND", p.arrives != null ? hhmm(p.arrives) : null],
+        ["RWY", arrRwy],
+      ] as [string, string | null][])
+        .filter((g): g is [string, string] => !!g[1])
+        .map(([k, v]) => ({ k, v }));
   return (
-    <div className={`gv gv-over hud${lk.still ? " is-still" : ""}`} role="region" aria-label={`HUD: ${f.flightNo}`} style={{ "--hud-secs": `${secs}s` } as CSSProperties}>
-      {(next || (p.arrives != null && live && !landed) || td || squawk || s?.radio) && (
+    <div className={`gv gv-over hud${lk.still ? " is-still" : ""}${lk.flap && live && !landed ? " is-flap" : ""}`} role="region" aria-label={`HUD: ${f.flightNo}`} style={{ "--hud-secs": `${secs}s` } as CSSProperties}>
+      {((!lk.flap && (next || (p.arrives != null && live && !landed) || td)) || squawk || s?.radio) && (
       <div className="hud-top">
         <div className="hud-nav">
-          {next && <Cell k="NEXT">{next.id}</Cell>}
-          {next && <Cell k="DIS">{nm(next.nm)} NM</Cell>}
-          {p.arrives != null && live && !landed && <Cell k="ETA">{zClock(p.arrives)}</Cell>}
-          {td && s && (
+          {!lk.flap && next && <Cell k="NEXT">{next.id}</Cell>}
+          {!lk.flap && next && <Cell k="DIS">{nm(next.nm)} NM</Cell>}
+          {!lk.flap && p.arrives != null && live && !landed && <Cell k="ETA">{zClock(p.arrives)}</Cell>}
+          {!lk.flap && td && s && (
             <Cell k="T/D">
               {nm(td.nm)} NM · {zClock(s.t + td.min * MIN)}
             </Cell>
@@ -295,6 +311,9 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
       </div>
       )}
 
+      {/* 1.22.11: the split-flap strip (in place of the bar's cells) and the inset map */}
+      {lk.flap && live && !landed && <FlapStrip groups={flapGroups} />}
+      {lk.map && live && s && !landed && <InsetMap route={p.route ?? []} at={s} pos={lk.map} />}
       {moment && <MomentSign m={moment} />}
       <Toasts events={p.events} now={s?.t ?? p.now} />
       <div className="hud-ticker">
