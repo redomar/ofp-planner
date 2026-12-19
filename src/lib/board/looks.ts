@@ -39,6 +39,8 @@ export const VIEWS = [
   "fidsw",
   "hud",
   "cinematic",
+  "tower",
+  "ecam",
 ] as const;
 export type ShownView = (typeof VIEWS)[number];
 export const isView = (v: string): v is ShownView => (VIEWS as readonly string[]).includes(v);
@@ -156,6 +158,8 @@ export const VIEW_INFO: Record<ShownView, ViewInfo> = {
   conn: { name: "Departures card", code: "G10b", note: "A small card with the next departures (or arrivals) where you are: the origin before take-off, the destination after.", kind: "box", pos: "tl", noBelt: true },
   hud: { name: "HUD", code: "H1", note: "A top bar (next fix, distance, landing time, top of descent, the squawk) and a ticker along the bottom (the flight, wind, fuel, the destination's weather, what's happened, the lights and signs that are on, the time). Real data only: what isn't known isn't shown.", kind: "screen", pos: "tl", noBelt: true },
   cinematic: { name: "Cinematic", code: "H2", note: "For a scene over the outside view: the flight level huge in the airline's colour, the flight under it, and the speed, the distance to the top of descent (then to go) and the landing time on the right, over a dark gradient from the bottom. On the ground: the airport, or the stand.", kind: "screen", pos: "tl", noBelt: true },
+  tower: { name: "Waypoint tower", code: "H3", note: "Top left, under the HUD's bar: the flight and the distance to go, the next ten fixes (the first by distance, then minutes from now) with the top of descent in its place, and the destination's runway and landing time. In the air only.", kind: "screen", pos: "tl", noBelt: true },
+  ecam: { name: "Airbus colours", code: "H4", note: "Top right, under the HUD's bar: next fix, top of descent, destination, cruise level and Mach, fuel, fuel flow and wind in a black box, in the cockpit's colours (amber only when fuel is below the plan). In the air only.", kind: "screen", pos: "tl", noBelt: true },
   fidsw: { name: "Board with window", code: "G10c", note: "A window for the game on the left, the airport's departures or arrivals on the right, like the ending screen. The origin until take-off, then the destination.", kind: "screen", pos: "tl", noBelt: true },
 };
 
@@ -167,7 +171,7 @@ export const VIEW_GROUPS: { k: string; name: string; views: ShownView[] }[] = [
   { k: "bars", name: "Strips and pills", views: ["strip", "pill", "line", "cockpit"] },
   { k: "ends", name: "Start and end", views: ["countdown", "ending"] },
   { k: "traffic", name: "Traffic", views: ["fids", "conn", "fidsw"] },
-  { k: "hud", name: "HUD", views: ["hud", "cinematic"] },
+  { k: "hud", name: "HUD", views: ["hud", "cinematic", "tower", "ecam"] },
 ];
 
 export const BACKS: { k: LookBack; name: string; note: string; ready: boolean; needs?: string }[] = [
@@ -278,7 +282,7 @@ export const layersTo = (ls: Layers) => ls.map(lookTo).join("~");
 export const sameLayers = (a: Layers, b: Layers) => layersTo(a) === layersTo(b);
 export const layers = (v: ShownView, p: Partial<Omit<Look, "v">> = {}): Layers => [look(v, p)];
 /** Drawn over the sim: every layer floats (nothing paints the whole screen). */
-export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud" || l.v === "cinematic");
+export const overSim = (ls: Layers) => ls.every((l) => VIEW_INFO[l.v].kind !== "screen" || l.v === "frame" || l.v === "mapwin" || l.v === "ending" || l.v === "fidsw" || l.v === "hud" || l.v === "cinematic" || l.v === "tower" || l.v === "ecam");
 
 /* ---------- 1.14: rotations ---------- */
 

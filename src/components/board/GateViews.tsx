@@ -17,6 +17,7 @@ import { baseLayers, mapRadius } from "../RouteMap";
 import { GateScreen, localClock, PLANE, screenNow, WxPicto, type GateWx } from "./GateScreen";
 import { HudView } from "./HudView";
 import { CinematicView } from "./CinematicView";
+import { AirbusBox, WaypointTower } from "./HudPanels";
 import { BoardWindow, ConnectionsCard, DeparturesBoard, EndConnections } from "./TrafficViews";
 import type { Stand } from "@/lib/feed/traffic";
 
@@ -1460,6 +1461,12 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const belt = lk.belt && <Belt live={p.live} />;
   // 1.22.0: the HUD, over the sim
   // 1.22.8: the Cinematic scene
+  // 1.22.9: the waypoint tower and the Airbus-colours box (ten fixes ahead)
+  if (view === "tower" || view === "ecam") {
+    const ten = sm && p.live?.stage !== "arrived" ? routeAhead(f, p.plan, sm, 10, act777)?.next ?? [] : [];
+    const P = view === "tower" ? WaypointTower : AirbusBox;
+    return <P {...p} toGo={facts.toGo} arrives={facts.arrives} ahead={ten} td={td} />;
+  }
   if (view === "cinematic") return <CinematicView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} td={td} />;
   if (view === "hud") return <HudView {...p} look={lk} toGo={facts.toGo} arrives={facts.arrives} next={ahd?.next[0] ?? null} td={td} aheadIds={ahd?.next.map((x) => ({ id: x.id, nm: x.nm })) ?? []} />;
   let v2: ShownView = view;
