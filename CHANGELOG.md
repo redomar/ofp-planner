@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.22.9 — 2026-12-19
+
+- **Waypoint tower** (`view=tower`, from the owner's sketch 1), top left under the HUD's bar:
+  - the flight and the distance to go;
+  - the next ten fixes, the first by distance and the rest by minutes from now;
+  - the top of descent inverted in its place;
+  - the destination's runway and landing time.
+- **Airbus colours** (`view=ecam`, sketch 7), top right under the bar: a black box in B612 Mono with the next fix, the top of descent, the destination, the cruise level and Mach, fuel, fuel flow and wind. The colours follow the cockpit's meaning: white labels, green values, cyan selected values and units, magenta for the next fix's constraint, amber only when fuel is below the plan.
+- Both are in the Stream panel's HUD group, show only in the air, and draw only what's known.
+
 ## 1.22.8 — 2026-12-19
 
 - **Cinematic scene** (Stream panel → HUD → Cinematic, or `view=cinematic`), from the owner's sketch 12, for a scene over the outside view:

@@ -5346,3 +5346,84 @@ html.screen-mode body > :not(.screen-root) {
   font-size: calc(var(--p) * 22);
   font-weight: 700;
 }
+
+/* ---------- 1.22.9: the waypoint tower (sketch 1) and Airbus colours (sketch 7), under the HUD's 36p bar ---------- */
+.hudp {
+  --p: calc(var(--u) / 9.6);
+  font-family: var(--f-inter), system-ui, sans-serif;
+  color: #f2f3f5;
+  line-height: normal;
+  pointer-events: none;
+}
+.wpt {
+  position: absolute;
+  left: calc(var(--p) * 16);
+  top: calc(var(--p) * 52);
+  width: calc(var(--p) * 200);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 2);
+  font-size: calc(var(--p) * 12);
+}
+.wpt-head {
+  background: #17191c;
+  padding: calc(var(--p) * 6) calc(var(--p) * 8);
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.wpt-dim {
+  font-weight: 400;
+  color: #b8bdc3;
+}
+.wpt-row {
+  background: rgba(23, 25, 28, 0.85);
+  padding: calc(var(--p) * 5) calc(var(--p) * 8);
+  display: grid;
+  grid-template-columns: calc(var(--p) * 18) 1fr auto;
+  gap: calc(var(--p) * 6);
+  font-variant-numeric: tabular-nums;
+}
+.wpt-row.is-next {
+  font-weight: 700;
+}
+.wpt-row.is-td {
+  background: #f2f3f5;
+  color: #17191c;
+  font-weight: 700;
+}
+.wpt-dest {
+  background: #17191c;
+  padding: calc(var(--p) * 6) calc(var(--p) * 8);
+  font-weight: 700;
+}
+.abx {
+  position: absolute;
+  right: calc(var(--p) * 16);
+  top: calc(var(--p) * 52);
+  background: #000;
+  padding: calc(var(--p) * 10) calc(var(--p) * 14);
+  font-family: var(--f-b612), ui-monospace, monospace;
+  font-size: calc(var(--p) * 14);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: calc(var(--p) * 4) calc(var(--p) * 16);
+}
+.abx-row {
+  display: contents;
+}
+.abx-w {
+  color: #fff;
+}
+.abx-g {
+  color: #00e000;
+}
+.abx-c {
+  color: #00e0e0;
+}
+.abx-m {
+  color: #ff5cff;
+}
+.abx-a {
+  color: #ffb000;
+}
