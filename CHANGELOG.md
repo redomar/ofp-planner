@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.13 — 2026-12-19
+
+- **HUD & overlays** on the gate screen: one place for the HUD and its OBS sources, a click away, with a summary of what's on ("top bar 8/8 · ticker 7/8 · signs 9/9 · …").
+  - **OBS sources:** each as a card (HUD, Cinematic, Tower, ECAM, Showcase, Showcase (top), Map) with its OBS source name, a small frame showing where it sits, and Copy OBS URL.
+  - **Switches:** every part of the HUD has a switch and a one-line note: the top bar's cells, transponder, TX/RX, frequencies, station names; each ticker item and the clock; each moment sign; lights and signs; cockpit pop-ups; split-flap; the map.
+  - **Settings:** the styles, the map's corner (the Map source's too) and the Cinematic gradient.
+- **Live to OBS:** with OFP Tower running, the changes reach the OBS sources live, like the gate screen's other settings. Without it, a source copied before a change is flagged until it's copied again.
+- The look picker no longer has its own HUD options; it points here. Options in an existing source's link still work where these settings are at their defaults.
+
 ## 1.22.12 — 2026-12-19
 
 - **The HUD's map as a source of its own** (`view=inset`; `inset.maptr` top right, `inset.mapbr` bottom right): the route and where the aircraft is, on a page of its own, to switch on and off in OBS like the other HUD sources. Top left under the HUD's bar by default; never bottom left, where the webcam is. (`view=map` was already the full-screen map.) The HUD's own `.map` option still works.

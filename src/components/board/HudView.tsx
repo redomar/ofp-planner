@@ -15,6 +15,7 @@ import type { Look } from "@/lib/board/looks";
 import { SegText, type SegKind } from "./Segments";
 import { XpdrBlock } from "./Xpdr";
 import { FlapStrip, InsetMap, type FlapGroup } from "./HudExtras";
+import { hudOn, hudPrefsFrom, type HudPrefs, type HudSwitch } from "@/lib/board/hudPrefs";
 import type { DeckEvent } from "@/lib/feed/deck";
 import { viewStage, type Radio } from "@/lib/feed/core";
 import { useNetworkTraffic } from "@/lib/feed/useTraffic";
@@ -25,25 +26,26 @@ const zClock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)}Z`;
 const nm = (x: number) => `${Math.round(x).toLocaleString("en-GB")}`;
 
 /** The ticker's context: what's known now, in a fixed order; never what the top bar says. */
-function tickerItems(p: ViewProps, toGo: number | null): string[] {
+function tickerItems(p: ViewProps, toGo: number | null, pr: HudPrefs): string[] {
+  const on = (k: HudSwitch) => hudOn(pr, k);
   const s = p.live?.last ?? null, f = p.flight, out: string[] = [];
   const air = !!p.live && p.live.stage === "flying" && s != null && s.onGround !== true;
   const kg = (x: number) => `${(Math.round(x / 100) * 100).toLocaleString("en-GB")} kg`;
-  if (s?.wind && air) out.push(`Wind ${String(Math.round(s.wind[0]) % 360 || 360).padStart(3, "0")}°/${Math.round(s.wind[1])} kt`);
-  if (s?.fobKg != null) {
+  if (on("wind") && s?.wind && air) out.push(`Wind ${String(Math.round(s.wind[0]) % 360 || 360).padStart(3, "0")}°/${Math.round(s.wind[1])} kt`);
+  if (on("fuel") && s?.fobKg != null) {
     // endurance and the plan only in flight (on the ground the idle flow gives hours)
     const flying = air && p.live?.stamps.on == null;
     // the time left at a steady flow: not at take-off and climb thrust ("0 h 51 left" just after lift-off)
     const steady = flying && !!p.live && !["takeoff", "climb"].includes(p.live.phase);
-    const left = steady && s.ffKgH && s.ffKgH > 100 ? (s.fobKg / s.ffKgH) * 60 : null;
-    const planned = flying && toGo != null ? plannedFobAt(f, toGo) : null;
+    const left = on("endurance") && steady && s.ffKgH && s.ffKgH > 100 ? (s.fobKg / s.ffKgH) * 60 : null;
+    const planned = on("vsplan") && flying && toGo != null ? plannedFobAt(f, toGo) : null;
     // against the plan only when it differs by 50 kg or more (no "−0 kg")
     const d = planned != null && Math.abs(s.fobKg - planned) >= 50 ? s.fobKg - planned : null;
     out.push(
       [`Fuel ${kg(s.fobKg)}`, left != null ? `${Math.floor(left / 60)} h ${String(Math.round(left % 60)).padStart(2, "0")} left` : null, d != null ? `${d >= 0 ? "+" : "−"}${kg(Math.abs(d))} vs plan` : null].filter(Boolean).join(" · "),
     );
   }
-  if (p.wx && (p.wx.temp != null || p.wx.text)) out.push([f.to.icao, p.wx.temp != null ? `${Math.round(p.wx.temp)}°C` : null, p.wx.text ?? null].filter(Boolean).join(" · "));
+  if (on("wx") && p.wx && (p.wx.temp != null || p.wx.text)) out.push([f.to.icao, p.wx.temp != null ? `${Math.round(p.wx.temp)}°C` : null, p.wx.text ?? null].filter(Boolean).join(" · "));
   // what's happened, newest first
   const st = p.live?.stamps, en = p.live?.entered ?? {};
   const dep = p.plan?.runways.find((r) => r.role === "departure")?.runway ?? f.runway ?? null;
@@ -56,7 +58,7 @@ function tickerItems(p: ViewProps, toGo: number | null): string[] {
   if (p.live?.goAroundAt != null) log.push([p.live.goAroundAt, `go-around${(p.live.goArounds ?? 0) > 1 ? ` (${p.live.goArounds})` : ""}`]);
   if (st?.on != null) log.push([st.on, `landed${st.landingRate != null ? ` ${Math.round(st.landingRate)} fpm` : ""}${st.bounces ? ` · ${st.bounces} bounce${st.bounces > 1 ? "s" : ""}` : ""}`]);
   if (st?.in != null) log.push([st.in, "on blocks"]);
-  for (const [t, what] of log.sort((a, b) => b[0] - a[0]).slice(0, 3)) out.push(`${zClock(t)} ${what}`);
+  if (on("log")) for (const [t, what] of log.sort((a, b) => b[0] - a[0]).slice(0, 3)) out.push(`${zClock(t)} ${what}`);
   return out;
 }
 
@@ -91,9 +93,9 @@ function Lamp({ text, style, tone }: { text: string; style: Look["lamps"]; tone:
 }
 
 /* ---------- 14G: the radio end, TX | RX and COM1 over COM2 (OFP Tower's radio data; none, nothing) ---------- */
-function RadioEnd({ r: r0, near }: { r: Radio; near: string[] }) {
+function RadioEnd({ r: r0, near, txrx = true, coms = true, stations = true }: { r: Radio; near: string[]; txrx?: boolean; coms?: boolean; stations?: boolean }) {
   // 1.22.8: SayIntentions' station names first; without them, who's on the frequency on VATSIM
-  const want = (!!r0.com1?.freq && !r0.com1.station) || (!!r0.com2?.freq && !r0.com2.station);
+  const want = stations && coms && ((!!r0.com1?.freq && !r0.com1.station) || (!!r0.com2?.freq && !r0.com2.station));
   const net = useNetworkTraffic(want);
   const named = (c: Radio["com1"]) => (c && !c.station ? { ...c, station: vatsimStation(net.vatsim, c.freq, near) } : c);
   const r: Radio = want ? { ...r0, com1: named(r0.com1), com2: named(r0.com2) } : r0;
@@ -108,18 +110,20 @@ function RadioEnd({ r: r0, near }: { r: Radio; near: string[] }) {
           {c.tx ? " ▸" : ""}
         </b>{" "}
         {c.freq}
-        {c.station && <b className={`hud-station${rxCom === k ? " is-rx" : ""}`}> {c.station}</b>}
+        {stations && c.station && <b className={`hud-station${rxCom === k ? " is-rx" : ""}`}> {c.station}</b>}
       </span>
     );
   };
   return (
     <>
-      <span className={`hud-tx${r.ptt ? " is-on lit" : ""}`}>TX</span>
-      <span className={`hud-rx${r.rx ? " is-on lit" : ""}`}>RX</span>
-      <div className="hud-coms">
-        {line("com1")}
-        {line("com2")}
-      </div>
+      {txrx && <span className={`hud-tx${r.ptt ? " is-on lit" : ""}`}>TX</span>}
+      {txrx && <span className={`hud-rx${r.rx ? " is-on lit" : ""}`}>RX</span>}
+      {coms && (
+        <div className="hud-coms">
+          {line("com1")}
+          {line("com2")}
+        </div>
+      )}
     </>
   );
 }
@@ -139,7 +143,7 @@ const beforeApproach = new Set<string>();
 
 /* ---------- moments: the owner's Sk05 sign (a black tag, a yellow slab with its arrow, a caption) under the top bar for about 10 s ---------- */
 const SIGN_MS = 10_000;
-type Moment = { tag: string; msg: string; arrow: string | null; caption: string | null };
+type Moment = { kind: HudSwitch; tag: string; msg: string; arrow: string | null; caption: string | null };
 function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; toGo?: number | null; arrives?: number | null }): Moment | null {
   const live = p.live, s = live?.last;
   if (!live || !s) return null;
@@ -149,19 +153,19 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; to
   const rwy = (r: string | null | undefined) => (r ? `RWY ${r.replace(/^RW/, "")}` : null);
   const dep = p.plan?.runways.find((r) => r.role === "departure")?.runway ?? f.runway ?? null;
   const arr = p.plan?.runways.find((r) => r.role === "arrival")?.runway ?? null;
-  if (recent(st.in) && st.out != null) return { tag: f.to.icao, msg: "ON BLOCKS", arrow: null, caption: `${hm((st.in! - st.out) / MIN)} block time` };
+  if (recent(st.in) && st.out != null) return { kind: "m_onblocks", tag: f.to.icao, msg: "ON BLOCKS", arrow: null, caption: `${hm((st.in! - st.out) / MIN)} block time` };
   // the touchdown's sign stays 15 s, so a bounce a few seconds in still shows on it
   if (st.on != null && t - st.on >= 0 && t - st.on < 15_000) {
     const bits = [st.landingRate != null ? `${Math.round(st.landingRate)} FPM` : null, st.peakG != null ? `${st.peakG.toFixed(2)} G` : null, st.bounces ? `${st.bounces} BOUNCE${st.bounces > 1 ? "S" : ""}` : null].filter(Boolean);
-    if (bits.length) return { tag: rwy(arr) ?? f.to.icao, msg: bits.join(" · "), arrow: "↓", caption: `${f.to.icao} ${zClock(st.on!)}` };
+    if (bits.length) return { kind: "m_touchdown", tag: rwy(arr) ?? f.to.icao, msg: bits.join(" · "), arrow: "↓", caption: `${f.to.icao} ${zClock(st.on!)}` };
   }
   // 1.22.6: a go-around (a missed approach or a touch-and-go), 15 s
   if (live.goAroundAt != null && t - live.goAroundAt >= 0 && t - live.goAroundAt < 15_000)
-    return { tag: rwy(arr) ?? f.to.icao, msg: "GO-AROUND", arrow: "↗", caption: `${f.to.icao} ${zClock(live.goAroundAt)}` };
-  if (recent(st.off)) return { tag: rwy(dep) ?? f.from.icao, msg: "AIRBORNE", arrow: "↗", caption: `${f.from.icao} ${zClock(st.off!)}` };
+    return { kind: "m_goaround", tag: rwy(arr) ?? f.to.icao, msg: "GO-AROUND", arrow: "↗", caption: `${f.to.icao} ${zClock(live.goAroundAt)}` };
+  if (recent(st.off)) return { kind: "m_airborne", tag: rwy(dep) ?? f.from.icao, msg: "AIRBORNE", arrow: "↗", caption: `${f.from.icao} ${zClock(st.off!)}` };
   if (recent(en.cruise) && en.climb != null && en.climb < en.cruise!) {
     const fl = `FL${String(Math.round(s.alt / 100)).padStart(3, "0")}`;
-    return { tag: fl, msg: "CRUISE", arrow: "→", caption: p.td ? `T/D in ${hm(p.td.min)} · ${zClock(t + p.td.min * MIN)}` : null };
+    return { kind: "m_cruise", tag: fl, msg: "CRUISE", arrow: "→", caption: p.td ? `T/D in ${hm(p.td.min)} · ${zClock(t + p.td.min * MIN)}` : null };
   }
   // 1.22.5: passing the top of descent and starting the approach, each once per flight (the phase's first entry), 15 s
   const toGoEta = [p.toGo != null ? `${Math.round(p.toGo)} NM to go` : null, p.arrives != null ? `ETA ${zClock(p.arrives)}` : null].filter(Boolean).join(" · ") || null;
@@ -174,13 +178,13 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; to
   const approaching = !s.onGround && st.on == null && (ga > 0 ? live.phase === "approach" : viewStage(live, p.plan ?? null) === "approaching");
   if (!s.onGround && !approaching) beforeApproach.add(apKey);
   if (approaching && beforeApproach.has(apKey) && !approachAt.has(apKey)) approachAt.set(apKey, t);
-  if (st.on == null && fresh(approachAt.get(apKey))) return { tag: rwy(arr) ?? f.to.icao, msg: "APPROACH", arrow: "↘", caption: toGoEta };
+  if (st.on == null && fresh(approachAt.get(apKey))) return { kind: "m_approach", tag: rwy(arr) ?? f.to.icao, msg: "APPROACH", arrow: "↘", caption: toGoEta };
   // passing T/D: the first reading after the detector's descent began (its time is when the drop started, already past)
   if (!s.onGround && st.on == null && !tdAt.has(flightKey) && en.descent != null && en.cruise != null && en.cruise < en.descent && t - en.descent < 90_000) tdAt.set(flightKey, t);
   if (st.on == null && fresh(tdAt.get(flightKey))) {
     const lvl = p.plan?.cruiseFt ?? f.cruiseFt ?? null;
     const fl = lvl ? `FL${String(Math.round(lvl / 100)).padStart(3, "0")}` : null;
-    return { tag: "T/D", msg: "DESCENT", arrow: "↘", caption: [fl ? `${fl} → ${f.to.icao}` : f.to.icao, p.arrives != null ? `ETA ${zClock(p.arrives)}` : null].filter(Boolean).join(" · ") };
+    return { kind: "m_descent", tag: "T/D", msg: "DESCENT", arrow: "↘", caption: [fl ? `${fl} → ${f.to.icao}` : f.to.icao, p.arrives != null ? `ETA ${zClock(p.arrives)}` : null].filter(Boolean).join(" · ") };
   }
   // about 10 min before the top of descent: once per flight, from the first reading 10 to 2 min out, for 15 s
   const key = `${f.flightNo}|${f.from.icao}|${f.to.icao}|${st.off ?? ""}`;
@@ -188,7 +192,7 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; to
   const due = descendAt.get(key);
   if (p.td && due != null && t - due >= 0 && t - due < 15_000) {
     const then = (p.ahead ?? []).slice(0, 3);
-    return { tag: "T/D", msg: `DESCEND IN ${Math.round(p.td.nm)} NM`, arrow: "↘", caption: `${zClock(t + p.td.min * MIN)}${then.length ? ` · then ${then.join(", ")}` : ""}` };
+    return { kind: "m_tdwarn", tag: "T/D", msg: `DESCEND IN ${Math.round(p.td.nm)} NM`, arrow: "↘", caption: `${zClock(t + p.td.min * MIN)}${then.length ? ` · then ${then.join(", ")}` : ""}` };
   }
   return null;
 }
@@ -243,7 +247,11 @@ function Cell({ k, children }: { k: string; children: ReactNode }) {
 }
 
 export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrives: number | null; next: { id: string; nm: number; at?: number | null } | null; td: TopOfDescent | null; aheadIds?: { id: string; nm: number }[]; route?: { lat: number; lon: number }[] }) {
-  const lk = p.look, f = p.flight, s = p.live?.last ?? null;
+  // 1.22.13: the gate screen's HUD settings over the source's own look options (those still apply where these are at their defaults)
+  const pr = hudPrefsFrom(p.state.hud);
+  const on = (k: HudSwitch) => hudOn(pr, k);
+  const lk: Look = { ...p.look, seg: pr.seg ?? p.look.seg, lamps: pr.lamps ?? p.look.lamps, still: on("still") || p.look.still, flap: on("flap") || p.look.flap, map: on("map") ? (pr.map ?? p.look.map ?? "tl") : p.look.map };
+  const f = p.flight, s = p.live?.last ?? null;
   const live = !!p.live && p.live.stage === "flying";
   const air = live && s != null && s.onGround !== true;
   // after the touchdown there's no next fix, distance or landing time to give
@@ -256,7 +264,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   // the probe's squawk, else OFP Tower's "xpdr" block's
   const squawk = a.xpdrCode ?? s?.xpdrCode ?? null;
   const { lights, signs } = lampsOn(p);
-  const items = tickerItems(p, p.toGo);
+  const items = tickerItems(p, p.toGo, pr);
   // 1.22.7: each copy of the scrolling line is at least as wide as the strip, so a short line never shows twice at once
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollW, setScrollW] = useState<number | null>(null);
@@ -270,7 +278,8 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   // the ticker stands still on the final and after landing, and when asked to (OBS: no reduce-motion)
   // the fixes after the top of descent, for its sign's caption
   const ahead = td ? (p.aheadIds ?? []).filter((x) => x.nm > td.nm).map((x) => x.id) : [];
-  const moment = momentOf({ ...p, td, ahead });
+  const m0 = momentOf({ ...p, td, ahead });
+  const moment = m0 && on("moments") && on(m0.kind) ? m0 : null;
   // the ticker waits while a moment is up
   const quiet = lk.still || !!moment || (p.live != null && ["approach", "landed"].includes(p.live.phase));
   const secs = Math.max(30, Math.min(90, items.join("").length * 0.6));
@@ -292,21 +301,21 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
         .map(([k, v]) => ({ k, v }));
   return (
     <div className={`gv gv-over hud${lk.still ? " is-still" : ""}${lk.flap && live && !landed ? " is-flap" : ""}`} role="region" aria-label={`HUD: ${f.flightNo}`} style={{ "--hud-secs": `${secs}s` } as CSSProperties}>
-      {((!lk.flap && (next || (p.arrives != null && live && !landed) || td)) || squawk || s?.radio) && (
+      {((!lk.flap && ((on("next") && next) || (on("dis") && next) || (on("eta") && p.arrives != null && live && !landed) || (on("td") && td))) || (on("xpdr") && squawk) || (s?.radio && (on("txrx") || on("coms")))) && (
       <div className="hud-top">
         <div className="hud-nav">
-          {!lk.flap && next && <Cell k="NEXT">{next.id}</Cell>}
-          {!lk.flap && next && <Cell k="DIS">{nm(next.nm)} NM</Cell>}
-          {!lk.flap && p.arrives != null && live && !landed && <Cell k="ETA">{zClock(p.arrives)}</Cell>}
-          {!lk.flap && td && s && (
+          {!lk.flap && on("next") && next && <Cell k="NEXT">{next.id}</Cell>}
+          {!lk.flap && on("dis") && next && <Cell k="DIS">{nm(next.nm)} NM</Cell>}
+          {!lk.flap && on("eta") && p.arrives != null && live && !landed && <Cell k="ETA">{zClock(p.arrives)}</Cell>}
+          {!lk.flap && on("td") && td && s && (
             <Cell k="T/D">
               {nm(td.nm)} NM · {zClock(s.t + td.min * MIN)}
             </Cell>
           )}
         </div>
         <div className="hud-radio">
-          {squawk && <XpdrBlock mode={s?.xpdrMode ?? null} code={squawk} style={lk.seg ?? "h"} off={a.xpdrOn === false} ident={s?.xpdrIdent === true} />}
-          {s?.radio && <RadioEnd r={s.radio} near={[f.from.icao, f.to.icao]} />}
+          {on("xpdr") && squawk && <XpdrBlock mode={s?.xpdrMode ?? null} code={squawk} style={lk.seg ?? "h"} off={a.xpdrOn === false} ident={s?.xpdrIdent === true} />}
+          {s?.radio && (on("txrx") || on("coms")) && <RadioEnd r={s.radio} near={[f.from.icao, f.to.icao]} txrx={on("txrx")} coms={on("coms")} stations={on("stations")} />}
         </div>
       </div>
       )}
@@ -315,13 +324,15 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
       {lk.flap && live && !landed && <FlapStrip groups={flapGroups} />}
       {lk.map && live && s && !landed && <InsetMap route={p.route ?? []} at={s} pos={lk.map} />}
       {moment && <MomentSign m={moment} />}
-      <Toasts events={p.events} now={s?.t ?? p.now} />
+      {on("toasts") && <Toasts events={p.events} now={s?.t ?? p.now} />}
       <div className="hud-ticker">
-        <div className="hud-id">
-          {/* 14G: the ATC callsign with ICAO airports (EZY3214 · ENBR → EGPH); the flight number without one */}
-          {f.callsign ?? f.flightNo} · {f.from.icao} → {f.to.icao}
-          {p.toGo != null && live && <span>{nm(p.toGo)} NM</span>}
-        </div>
+        {on("flight") && (
+          <div className="hud-id">
+            {/* 14G: the ATC callsign with ICAO airports (EZY3214 · ENBR → EGPH); the flight number without one */}
+            {f.callsign ?? f.flightNo} · {f.from.icao} → {f.to.icao}
+            {p.toGo != null && live && <span>{nm(p.toGo)} NM</span>}
+          </div>
+        )}
         <div ref={scrollRef} className={`hud-scroll${quiet ? " is-quiet" : ""}`} aria-live="off" style={scrollW ? ({ "--hud-w": `${scrollW}px` } as CSSProperties) : undefined}>
           {items.length > 0 && (
             <div className="hud-roll">
@@ -338,7 +349,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
             </div>
           )}
         </div>
-        {(lights.length > 0 || signs.length > 0) && (
+        {on("lamps") && (lights.length > 0 || signs.length > 0) && (
           <div className={`hud-lamps st-${lk.lamps ?? "g"}`} aria-label={`On: ${[...lights, ...signs].join(", ")}`}>
             {lights.length > 0 && (
               <div className="hud-lamps-row">
@@ -356,7 +367,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
             )}
           </div>
         )}
-        <div className="hud-clock">{clock}</div>
+        {on("clock") && <div className="hud-clock">{clock}</div>}
       </div>
     </div>
   );
