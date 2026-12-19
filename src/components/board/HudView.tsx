@@ -50,6 +50,7 @@ function tickerItems(p: ViewProps, toGo: number | null): string[] {
   // only a change the feed saw happen: a feed that starts in the cruise has no top of climb
   if (en.cruise != null && en.climb != null && en.climb < en.cruise) log.push([en.cruise, "top of climb"]);
   if (en.descent != null && en.cruise != null && en.cruise < en.descent) log.push([en.descent, "top of descent"]);
+  if (p.live?.goAroundAt != null) log.push([p.live.goAroundAt, `go-around${(p.live.goArounds ?? 0) > 1 ? ` (${p.live.goArounds})` : ""}`]);
   if (st?.on != null) log.push([st.on, `landed${st.landingRate != null ? ` ${Math.round(st.landingRate)} fpm` : ""}${st.bounces ? ` · ${st.bounces} bounce${st.bounces > 1 ? "s" : ""}` : ""}`]);
   if (st?.in != null) log.push([st.in, "on blocks"]);
   for (const [t, what] of log.sort((a, b) => b[0] - a[0]).slice(0, 3)) out.push(`${zClock(t)} ${what}`);
@@ -146,6 +147,9 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; to
     const bits = [st.landingRate != null ? `${Math.round(st.landingRate)} FPM` : null, st.peakG != null ? `${st.peakG.toFixed(2)} G` : null, st.bounces ? `${st.bounces} BOUNCE${st.bounces > 1 ? "S" : ""}` : null].filter(Boolean);
     if (bits.length) return { tag: rwy(arr) ?? f.to.icao, msg: bits.join(" · "), arrow: "↓", caption: `${f.to.icao} ${zClock(st.on!)}` };
   }
+  // 1.22.6: a go-around (a missed approach or a touch-and-go), 15 s
+  if (live.goAroundAt != null && t - live.goAroundAt >= 0 && t - live.goAroundAt < 15_000)
+    return { tag: rwy(arr) ?? f.to.icao, msg: "GO-AROUND", arrow: "↗", caption: `${f.to.icao} ${zClock(live.goAroundAt)}` };
   if (recent(st.off)) return { tag: rwy(dep) ?? f.from.icao, msg: "AIRBORNE", arrow: "↗", caption: `${f.from.icao} ${zClock(st.off!)}` };
   if (recent(en.cruise) && en.climb != null && en.climb < en.cruise!) {
     const fl = `FL${String(Math.round(s.alt / 100)).padStart(3, "0")}`;
@@ -156,10 +160,13 @@ function momentOf(p: ViewProps & { td: TopOfDescent | null; ahead?: string[]; to
   const flightKey = `${f.flightNo}|${f.from.icao}|${f.to.icao}|${st.off ?? ""}`;
   const fresh = (x: number | null | undefined) => x != null && t - x >= 0 && t - x < 15_000;
   // initial approach: the first reading in the "approaching" stage (the FMS in its approach phase, or below FL100 descending with the belts on)
-  const approaching = !s.onGround && st.on == null && viewStage(live, p.plan ?? null) === "approaching";
-  if (!s.onGround && !approaching) beforeApproach.add(flightKey);
-  if (approaching && beforeApproach.has(flightKey) && !approachAt.has(flightKey)) approachAt.set(flightKey, t);
-  if (st.on == null && fresh(approachAt.get(flightKey))) return { tag: rwy(arr) ?? f.to.icao, msg: "APPROACH", arrow: "↘", caption: toGoEta };
+  // 1.22.6: after a go-around, the next approach signs again: once the detector has it on the approach (near and low, inbound)
+  const ga = live.goArounds ?? 0;
+  const apKey = `${flightKey}|${ga}`;
+  const approaching = !s.onGround && st.on == null && (ga > 0 ? live.phase === "approach" : viewStage(live, p.plan ?? null) === "approaching");
+  if (!s.onGround && !approaching) beforeApproach.add(apKey);
+  if (approaching && beforeApproach.has(apKey) && !approachAt.has(apKey)) approachAt.set(apKey, t);
+  if (st.on == null && fresh(approachAt.get(apKey))) return { tag: rwy(arr) ?? f.to.icao, msg: "APPROACH", arrow: "↘", caption: toGoEta };
   // passing T/D: the first reading after the detector's descent began (its time is when the drop started, already past)
   if (!s.onGround && st.on == null && !tdAt.has(flightKey) && en.descent != null && en.cruise != null && en.cruise < en.descent && t - en.descent < 90_000) tdAt.set(flightKey, t);
   if (st.on == null && fresh(tdAt.get(flightKey))) {

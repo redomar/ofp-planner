@@ -591,6 +591,11 @@ export interface FlightState {
   levelSince: number | null;
   /** 1.14: after landing, when the seatbelt sign went off (ms); null while it's on. */
   beltsOffAt: number | null;
+  /** 1.22.6: go-arounds so far, and when the latest one was (ms): a missed approach, or a touch-and-go (the landing is cleared). */
+  goArounds?: number;
+  goAroundAt?: number | null;
+  /** 1.22.6: the altitude at the landing's first contact (ft), to tell a touch-and-go from a bounce. */
+  tdAlt?: number | null;
 }
 
 /** The vertical speed shown: averaged over ~10 s so turbulence doesn't twitch it. */
@@ -711,6 +716,8 @@ export const RULE = {
   takeoffGs: 40,
   /** Climbing / descending (ft/min). */
   vertical: 300,
+  /** 1.22.6: this far above the first contact (ft), climbing: a touch-and-go, not a bounce. */
+  touchAndGoFt: 300,
   /** Level this long above FL100 = cruising (ms). */
   levelFor: 120_000,
   /** A climb or descent counts once it has lasted this long (ms of sim time): turbulence doesn't. */
@@ -783,11 +790,13 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
   const contact = s.landingRate != null || (s.touchdowns != null && s.touchdowns.length > 0);
   if (prev.airborne && contact) {
     if (st.stamps.on == null) {
-      const first = s.touchdowns?.find((x) => x.n === 1);
+      // after a touch-and-go, OFP Tower may number the next landing on from the first contact
+      const first = s.touchdowns?.find((x) => x.n === 1) ?? s.touchdowns?.[0];
       st.stamps.on = s.t;
+      st.tdAlt = s.alt;
       st.stamps.landingRate = first?.landingRate ?? s.landingRate ?? s.tdSim;
       st.stamps.tdSim = s.tdSim;
-      st.stamps.bounces = s.touchdowns ? Math.max(0, ...s.touchdowns.map((x) => x.n - 1)) : 0;
+      st.stamps.bounces = s.touchdowns?.length ? Math.max(...s.touchdowns.map((x) => x.n)) - Math.min(...s.touchdowns.map((x) => x.n)) : 0;
     } else if (s.t - st.stamps.on <= RULE.bounceFor) {
       st.stamps.bounces = s.touchdowns?.length ? Math.max(st.stamps.bounces ?? 0, ...s.touchdowns.map((x) => x.n - 1)) : (st.stamps.bounces ?? 0) + 1;
     }
@@ -796,6 +805,17 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
   if (s.skips && st.stamps.on != null && s.t - st.stamps.on <= RULE.bounceFor) st.stamps.skips = (st.stamps.skips ?? 0) + s.skips;
   if (s.tdPeakG && st.stamps.on != null && s.tdPeakG.n === 1) st.stamps.peakG = s.tdPeakG.peakG;
 
+  // 1.22.6: a touch-and-go: airborne after the landing, climbing, and 300 ft above where it touched (no bounce gets
+  // that high). The landing is cleared: the next touchdown is the landing, and the flight is flying again.
+  if (!ground && st.stamps.on != null && st.tdAlt != null && s.alt - st.tdAlt > RULE.touchAndGoFt && (s.vs ?? 0) > RULE.vertical) {
+    st.stamps = { ...st.stamps, on: null, landingRate: null, tdSim: null, bounces: null, skips: null, peakG: null, in: null };
+    st.tdAlt = null;
+    st.beltsOffAt = null;
+    st.goArounds = (prev.goArounds ?? 0) + 1;
+    st.goAroundAt = s.t;
+    st.entered = { ...prev.entered, approach: prev.entered.approach ?? prev.entered.landed ?? s.t };
+    phase = "climb";
+  }
   if (!ground) {
     // airborne
     if (!prev.airborne && prev.last && prev.stamps.out != null && st.stamps.off == null) st.stamps.off = s.t;
@@ -840,6 +860,7 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
     phase = "landed";
     if (st.stamps.on == null) {
       st.stamps.on = s.t;
+      st.tdAlt = s.alt;
       // without a measured rate, the last airborne reading's vertical speed (the one after contact
       // has already stopped sinking)
       const before = prev.last.vs;
@@ -903,7 +924,12 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
   st.vsAvg = ground ? null : smoothVs(prev.vsAvg, prev.vsAt, s.vs, s.t);
   st.vsAt = ground ? null : s.vs != null ? s.t : prev.vsAt;
   st.levelSince = st.vsAvg != null && Math.abs(st.vsAvg) < VS_LEVEL ? (prev.levelSince ?? s.t) : null;
-  if (phase !== prev.phase || prev.last == null) st.entered = { ...prev.entered, [phase]: prev.entered[phase] ?? s.t };
+  if (phase !== prev.phase || prev.last == null) st.entered = { ...st.entered, [phase]: st.entered[phase] ?? s.t };
+  // 1.22.6: a missed approach (no contact): from the approach back to the climb
+  if (prev.phase === "approach" && phase === "climb" && st.stamps.on == null && prev.last != null) {
+    st.goArounds = (prev.goArounds ?? 0) + 1;
+    st.goAroundAt = s.t;
+  }
   st.phase = phase;
   st.stage = STAGE_OF[phase];
   return st;
