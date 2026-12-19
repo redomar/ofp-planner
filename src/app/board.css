@@ -5015,6 +5015,9 @@ html.screen-mode body > :not(.screen-root) {
 .hud-items {
   display: inline-flex;
   align-items: center;
+  /* 1.22.7: a copy fills the strip at least (set from the strip's width), so a short line isn't seen twice */
+  min-width: var(--hud-w, 0);
+  box-sizing: border-box;
   padding-left: calc(var(--p) * 14);
   padding-right: calc(var(--p) * 18);
 }

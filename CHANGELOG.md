@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.7 — 2026-12-19
+
+- **HUD ticker:** a short line (on the ground: the weather and the fuel) no longer shows twice side by side. Each loop of the scrolling line is at least as wide as the strip.
+
 ## 1.22.6 — 2026-12-19
 
 - **HUD after a go-around:** a touch-and-go (wheels on the runway, then climbing away 300 ft above it) no longer counts as the landing. The flight is flying again: the top bar and radio come back, the next touchdown is the landing (with its own rate), and the second approach gets its APPROACH sign. A **GO-AROUND ↗** sign shows once at the moment it happens (a touch-and-go, or a missed approach without touching), and the ticker logs it. A bounce is still a bounce.

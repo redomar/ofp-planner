@@ -7,7 +7,7 @@
  * COM2) and the transponder's mode come with OFP Tower's radio data (a later release); until then
  * they aren't drawn.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ViewProps } from "./GateViews";
 import { aircraftStatus, type TopOfDescent } from "@/lib/feed/deck";
 import { plannedFobAt } from "@/lib/board/gate";
@@ -249,6 +249,16 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
   const squawk = a.xpdrCode ?? s?.xpdrCode ?? null;
   const { lights, signs } = lampsOn(p);
   const items = tickerItems(p, p.toGo);
+  // 1.22.7: each copy of the scrolling line is at least as wide as the strip, so a short line never shows twice at once
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollW, setScrollW] = useState<number | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setScrollW(Math.round(el.clientWidth)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // the ticker stands still on the final and after landing, and when asked to (OBS: no reduce-motion)
   // the fixes after the top of descent, for its sign's caption
   const ahead = td ? (p.aheadIds ?? []).filter((x) => x.nm > td.nm).map((x) => x.id) : [];
@@ -286,7 +296,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
           {f.callsign ?? f.flightNo} · {f.from.icao} → {f.to.icao}
           {p.toGo != null && live && <span>{nm(p.toGo)} NM</span>}
         </div>
-        <div className={`hud-scroll${quiet ? " is-quiet" : ""}`} aria-live="off">
+        <div ref={scrollRef} className={`hud-scroll${quiet ? " is-quiet" : ""}`} aria-live="off" style={scrollW ? ({ "--hud-w": `${scrollW}px` } as CSSProperties) : undefined}>
           {items.length > 0 && (
             <div className="hud-roll">
               {(quiet ? [0] : [0, 1]).map((k) => (
