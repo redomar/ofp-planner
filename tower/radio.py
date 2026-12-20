@@ -2,7 +2,7 @@
 
 Adds to each sample:
   "radio": {"com1": {"freq": "133.875", "txSel": bool, "rxSel": bool}, "com2": {...}}
-  "xpdr":  {"mode": "TA/RA"|"TA"|"ALT"|"ON"|"STBY", "code": "1000"}
+  "xpdr":  {"mode": "TA/RA"|"TA"|"ALT"|"ON"|"STBY", "code": "1000", "ident": bool}
 TRANSPONDER STATE: 0 off, 1 standby, 2 test, 3 on (mode A), 4 alt (mode C).
 Fenix A320: the TCAS knob L:S_XPDR_MODE is 0 STBY, 1 TA, 2 TA/RA (seen 16 Dec: 0 -> 2 before take-off).
 """
@@ -12,6 +12,7 @@ COM_KEYS = [
     ("COM TRANSMIT:1", "bool"), ("COM TRANSMIT:2", "bool"),
     ("COM RECEIVE:1", "bool"), ("COM RECEIVE:2", "bool"),
     ("TRANSPONDER STATE:1", "number"), ("TRANSPONDER CODE:1", "number"),
+    ("TRANSPONDER IDENT:1", "bool"),
 ]
 TCAS_LVARS = {"Fenix": ("L:S_XPDR_MODE", "number")}
 
@@ -67,6 +68,9 @@ def fields(d, profile_name):
             x["mode"] = mode
         if code is not None:
             x["code"] = f"{int(round(float(code))):04d}"
+        ident = _bool(d.get(("TRANSPONDER IDENT:1", "bool")))
+        if ident is not None and x:
+            x["ident"] = ident
         if x:
             out["xpdr"] = x
     except Exception:
