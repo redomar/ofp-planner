@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.13**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.14**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -79,7 +79,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.1
 | 1.22.10 | `ShowcaseView.tsx` (view `showcase`, token `top`); faces turn on `floor(now / 8 s) + card`; events 30 s (T/D from `entered.descent`, gear from `aircraftStatus(probe).gear`, touchdown); `FlightState.fobOff` (fuel at take-off) for burned; VATSIM inbound count from `useNetworkTraffic` | |
 | 1.22.11 | `HudExtras.tsx`: `FlapStrip` (tiles keyed `i:char`, so only a changed one remounts and flips; JetBrains Mono `--f-jbm`) and `InsetMap` (equirectangular fit of `routeAhead().all` + the aircraft). Look `flap` (parsed before the traffic looks' style "flap") and `map`/`maptr`/`mapbr`; `.hud.is-flap` moves the map and signs to 112p | |
 | 1.22.12 | view `inset` (InsetMap alone in `.hudp`; position from `Look.map`, token `maptr`/`mapbr`); `map` is the full-screen map's name, so not reused | |
-| 1.22.13 | `hudPrefs.ts` (switches + styles, short form "-next,+flap,map=tr,l=k,m=i,d=60") as `GateState.hud` (URL `hud=`; relayed in `streamSettingsQuery` with `hv=1`, so an older page's message leaves it). HudView/Cinematic/inset apply it over the link's look options. `HudOverlays.tsx` in the gate screen's right column (#hud-overlays); the look picker points there. gate.ts can't be imported by verify.mjs (extensionless value imports), so the relay is covered by reading, the HUD by a render with `hud=` | this release |
+| 1.22.13 | `hudPrefs.ts` (switches + styles, short form "-next,+flap,map=tr,l=k,m=i,d=60") as `GateState.hud` (URL `hud=`; relayed in `streamSettingsQuery` with `hv=1`, so an older page's message leaves it). HudView/Cinematic/inset apply it over the link's look options. `HudOverlays.tsx` in the gate screen's right column (#hud-overlays); the look picker points there. gate.ts can't be imported by verify.mjs (extensionless value imports), so the relay is covered by reading, the HUD by a render with `hud=` | done |
+| 1.22.14 | Changing the flight keeps the stream settings: `forFlight(g, flight)` in `gate.ts` lists what belongs to one flight and drops only that (was a hand-written keep list in GateDesk that missed `hud`, `endBoard`, `show`; the Airport tab kept nothing). A new per-flight setting must be added there; any other is kept by itself. | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

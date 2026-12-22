@@ -183,6 +183,17 @@ export const EMPTY_GATE: GateState = {
   hud: "",
 };
 
+/**
+ * 1.22.14: the settings for another flight: what belongs to the flight before (its delay, gate,
+ * status, names, message, clock) goes back to empty, and everything else stays: the scenes and
+ * stages, the HUD's switches, the ending's board, a look shown by hand, the next stream. Written as
+ * what to drop, so a setting added later is kept without being listed here.
+ */
+export function forFlight(g: GateState, flight: Partial<Pick<GateState, "f" | "d" | "sb" | "fs">>): GateState {
+  const { f, d, sb, stdAt, delay, pin, cancelled, gate, oldGate, reg, an, ac, anf, msg, fs } = EMPTY_GATE;
+  return { ...g, f, d, sb, stdAt, delay, pin, cancelled, gate, oldGate, reg, an, ac, anf, msg, fs, ...flight };
+}
+
 const PINS: PhaseKey[] = ["scheduled", "gate", "boarding", "final", "closed", "ready", "pushback", "lineup", "takeoff", "departed"];
 const text = (v: string | null, n: number) => (v ?? "").replace(/[^\p{L}\p{N} .,'!?:&()/+-]/gu, "").slice(0, n);
 /** 1.17.4: the next stream's words, arrows and the middle dot kept ("CPH → TOS"). */

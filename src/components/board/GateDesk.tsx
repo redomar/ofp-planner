@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { isoDate, MIN, nextDep, phases, type PhaseKey } from "@/lib/board/board";
-import { EMPTY_GATE, type FlightSource, type GateFlight, type GateState } from "@/lib/board/gate";
+import { forFlight, type FlightSource, type GateFlight, type GateState } from "@/lib/board/gate";
 import { goParam } from "@/lib/board/countdown";
 import { layersFrom, turnsFrom, VIEW_INFO } from "@/lib/board/looks";
 import type { FlightRow } from "@/lib/data/load";
@@ -110,7 +110,6 @@ export function FlightCard({
     }
     return out;
   }, [snap, hour]);
-  const keep = { rotate: gate.rotate, overlay: gate.overlay, view: gate.view, stages: gate.stages, scenes: gate.scenes, hold: gate.hold, go: gate.go, goFrom: gate.goFrom, bye: gate.bye, nextOn: gate.nextOn, nextAt: gate.nextAt, nextAirline: gate.nextAirline, nextRoute: gate.nextRoute, nextTitle: gate.nextTitle };
   const pin = (fs: FlightSource | null) => onPatch({ fs });
   const fsOn = gate.fs;
   const wait = !flight
@@ -220,7 +219,7 @@ export function FlightCard({
                 const u = user.trim();
                 if (!u) return;
                 writeSbUser(u);
-                onSet({ ...EMPTY_GATE, ...keep, sb: u, fs: fsOn });
+                onSet(forFlight(gate, { sb: u, fs: fsOn }));
               }}
             >
               <label className="jr-ctl">
@@ -231,7 +230,7 @@ export function FlightCard({
                 {gate.sb ? "Reload OFP" : "Use my latest OFP"}
               </button>
               {gate.sb && (
-                <button type="button" className="btn" onClick={() => onSet({ ...EMPTY_GATE, ...keep, f: gate.f, d: gate.d, fs: fsOn === "ofp" ? null : fsOn })}>
+                <button type="button" className="btn" onClick={() => onSet(forFlight(gate, { f: gate.f, d: gate.d, fs: fsOn === "ofp" ? null : fsOn }))}>
                   Forget OFP
                 </button>
               )}

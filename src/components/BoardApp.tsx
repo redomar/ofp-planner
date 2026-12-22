@@ -16,6 +16,7 @@ import { depOn, isoDate, MIN, movements, nextDep, type Movement, type Side } fro
 import {
   channelName,
   EMPTY_GATE,
+  forFlight,
   fetchOfp,
   fromOfp,
   fromPlan,
@@ -743,7 +744,7 @@ export function BoardApp() {
                         marked={marked}
                         onHover={setHover}
                         onPick={(m) => {
-                          setGate({ ...EMPTY_GATE, f: m.f.id, d: isoDate(m.depMs) });
+                          setGate((g) => forFlight(g, { f: m.f.id, d: isoDate(m.depMs) }));
                           setSnapFlight(m.f);
                           setTab("gate");
                           window.scrollTo({ top: 0 });
