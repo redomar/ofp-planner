@@ -18,6 +18,8 @@ Events:
 A take-off within 10 minutes of a landing, without stopping in between, is a touch-and-go:
 the landing is cleared and the flight goes on. Any other take-off after a landing starts a new
 flight, as does a new origin/destination while not airborne (a diversion keeps the flight).
+If Tower starts mid-flight (first sample already flying), out/off stay null; the landing, its
+bounces and on-blocks still count, and a bounce's lift-off is never taken for a take-off.
 """
 import json
 import math
@@ -65,6 +67,7 @@ class FlightSummary:
         self._rest_since = None
         self._stopped_after_on = False
         self._climb_check = False   # lifted off after a landing: bounce unless it climbs away
+        self._joined_airborne = False   # Tower started mid-flight: this flight's take-off was never seen
 
     # --- inputs -------------------------------------------------------------------------
     def note_plan(self, plan):
@@ -93,28 +96,36 @@ class FlightSummary:
         engines = rec.get("engines")
         prev = self._on_ground
 
+        # first sample already flying: Tower (re)started mid-flight, so "off" stays unknown,
+        # but the landing still counts (and a bounce on it is not a take-off)
+        if prev is None and on_ground is False and gs >= MIN_TAKEOFF_GS_KT and self.times["off"] is None:
+            self._joined_airborne = True
+
         # take-off (a slow "lift-off" is the aircraft settling after a spawn or slew)
         if prev is True and on_ground is False and gs >= MIN_TAKEOFF_GS_KT:
-            if self.times["on"] is not None:
+            after_landing = self.times["on"] is not None
+            if after_landing:
                 if t - self.times["on"] <= TOUCH_AND_GO_MS and not self._stopped_after_on:
                     self._climb_check = True        # a bounce, or a touch-and-go once it climbs away
                 else:                               # a new flight from here
                     self.reset()
-            if self.times["off"] is None:
+                    after_landing = False
+            if self.times["off"] is None and not after_landing:
                 self.times["off"], self.fuel["offKg"] = t, fob
                 self.runways["departure"] = self._plan_dep_rwy
                 if self.times["out"] is None:
                     self.times["out"], self.fuel["outKg"] = t, fob
 
         # out: first movement on the ground before take-off
-        if on_ground is True and self.times["off"] is None and self.times["out"] is None and gs > 3:
+        if (on_ground is True and self.times["off"] is None and self.times["out"] is None and gs > 3
+                and self.times["on"] is None and not self._joined_airborne):  # not a joined flight's roll-out
             self.times["out"], self.fuel["outKg"] = t, fob
 
         # touchdowns (written on the line after the contact)
         tds = rec.get("touchdowns") or ([{"n": 1, "landingRate": rec["landingRate"], "tdSim": rec.get("tdSim")}]
                                         if rec.get("landingRate") is not None else [])
         for td in tds:
-            if self.times["off"] is None:
+            if self.times["off"] is None and not self._joined_airborne:
                 continue                            # a contact before any take-off (sim loading)
             if td.get("n", 1) == 1:
                 self.times["on"], self.fuel["onKg"] = t, fob
