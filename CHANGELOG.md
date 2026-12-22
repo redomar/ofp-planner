@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.16 — 2026-12-22
+
+- **A second flight on the same open page starts fresh.** The gate screen and the OBS sources stayed on "arrived" through the next flight's boarding, push-back and taxi, then kept the first flight's off-block and take-off times (so the Logbook got them too), counted the take-off as a go-around and drew the first flight's track. The next flight now begins when its OFP or FMS route from this airport is loaded, when the aircraft leaves the stand after 10 minutes, or when it takes off.
+- Fixed: a flight waiting for the Logbook jumped down the page while the gate screen loaded.
+
 ## 1.22.15 — 2026-12-22
 
 - **A finished flight reads "Flight complete", not "Departed",** when there is no aircraft to follow (the sim closed, a source refreshed after the landing). The frame (BRB), the maps, the gate screen, the strips and the cards now use the same record of the flight as the ending screen: when it reached the stand, and the landing. Before, they went by the clock.

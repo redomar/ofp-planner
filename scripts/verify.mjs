@@ -167,8 +167,13 @@ async function run() {
     if (!localStorage.getItem("ofp-planner:airframes"))
       localStorage.setItem("ofp-planner:airframes", JSON.stringify({ list: [{ id: "ex", name: "G-ABCD", icao: "A20N", sbType: "123456_1700000000000", note: "example" }], preferred: "ex" }));
     window.__cls = 0;
+    window.__shifts = [];
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+      for (const e of l.getEntries())
+        if (!e.hadRecentInput) {
+          window.__cls += e.value;
+          window.__shifts.push({ at: Math.round(e.startTime), v: +e.value.toFixed(3), src: e.sources.map((x) => `${x.node?.className || x.node?.nodeName || "gone"} ${Math.round(x.previousRect.y)}>${Math.round(x.currentRect.y)}`) });
+        }
     }).observe({ type: "layout-shift", buffered: true });
   };
 
@@ -797,6 +802,36 @@ async function run() {
         ok
           ? pass("gate feed: OFP Tower's summary and track read, the ending kept per flight for 24 h, block 1h51 / air 1h34 / 6 min late, landings Butter → Hard, the airline renamed (W4 5PL)")
           : fail(`gate feed: ending ${JSON.stringify({ sum: sum && [sum.depRunway, sum.arrRunway, sum.fpm], bad: bad && [bad.off, bad.fpm, bad.depRunway], trk: trk.length, merged: merged.length, x: [x.block, x.air, x.late], back: !!back, other, stale, feels, named: [named.airline, named.flightNo] })}`);
+      }
+      // 1.22.16: at the gate after a flight, when the next one begins, and when it doesn't
+      {
+        const A = { lat: 49.62, lon: 6.2 }, B = { lat: 43.63, lon: 1.36 }, C = { lat: 43.66, lon: 7.22 };
+        const run = (list) => {
+          let t = 1e12, st = core.startState();
+          for (const [dt, o, ctx] of list) st = core.step(st, { t: (t += dt * 1000), alt: 500, pressAlt: null, indAlt: null, gs: 0, vs: 0, hdg: 90, onGround: true, parkBrake: true, engines: [false, false], beacon: false, doors: null, seatbelts: false, landingRate: null, tdSim: null, ...B, ...o }, ctx);
+          return { ...st, t };
+        };
+        const ab = { from: A, to: B }, bc = { from: B, to: C }, on = { engines: [true, true], parkBrake: false };
+        const flight = (ctx) => [[1, { alt: 2000, gs: 140, onGround: false, vs: -700, ...on }, ctx], [5, { gs: 120, landingRate: -200, ...on }, ctx], [60, { gs: 15, ...on }, ctx], [60, {}, ctx], [20, {}, ctx]];
+        const k = (x) => `${x.phase}/${x.stamps.on != null ? "on" : "-"}/${x.flights ?? 0}`;
+        const got = {
+          stays: k(run([...flight(ab), [900, {}, ab]])),
+          loaded: k(run([...flight(ab), [60, {}, bc]])),
+          elsewhere: k(run([...flight(ab), [60, {}, { from: C, to: A }]])),
+          forgotten: k(run([...flight(ab), [60, {}, {}]])),
+          back: k(run([...flight(bc), [60, {}, bc]])),
+          nudge: k(run([...flight(ab), [60, { gs: 3 }, ab]])),
+          later: run([...flight(ab), [60, { gs: 3 }, ab], [900, {}, ab], [10, { gs: 3, ...on }, ab]]),
+          quick: run([...flight(ab), [60, { gs: 3, ...on }, ab], [120, { gs: 15, ...on }, ab], [60, { gs: 150, alt: 900, vs: 2000, onGround: false, ...on }, ab]]),
+        };
+        const { later, quick } = got;
+        const ok =
+          got.stays === "gate/on/0" && got.loaded === "boarding/-/1" && got.elsewhere === "gate/on/0" && got.forgotten === "gate/on/0" && got.back === "gate/on/0" && got.nudge === "gate/on/0" &&
+          later.flights === 1 && later.stamps.out === later.t && later.stamps.off == null &&
+          quick.flights === 1 && quick.stamps.out === quick.t - 180_000 && quick.stamps.off === quick.t && !quick.goArounds;
+        ok
+          ? pass("gate feed: the next flight starts over when it's loaded from here, leaves after a turnaround or takes off; not on a nudge, a forgotten OFP, a flight from elsewhere or a return to the departure airport")
+          : fail(`gate feed: next flight ${JSON.stringify({ ...got, later: [k(later), later.stamps], quick: [k(quick), quick.stamps, quick.goArounds] })}`);
       }
       // 1.16: the cockpit (the probe's fields as EICK → EGBB showed them, 13 Nov) and the MCDU pages
       // (the Fenix's rows as recorded: lower-case letters are colour and size codes)
@@ -2416,6 +2451,9 @@ async function run() {
     await ctx.addInitScript(SEED);
     await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(cur) }));
     let flying = true;
+    // the page has two connections (the readings, and the settings): both get the readings, like OFP Tower
+    const sends = [];
+    const send = (...a) => sends.forEach((f) => f(...a));
     await ctx.routeWebSocket(/localhost:47800/, (ws) => {
       ws.send(JSON.stringify({ type: "hello", app: "OFP Tower", aircraft: "Fenix A320" }));
       if (!flying) return;
@@ -2424,6 +2462,7 @@ async function run() {
       for (let i = 0; i < 60; i++) S({ lat: 43.7 - i * 0.0011, lon: 1.3 + i * 0.001, alt: 3000 - i * 42, gs: 140, onGround: false, vs: -750, engines: [true, true], seatbelts: true });
       for (let i = 0; i < 20; i++) S({ lat: 43.6291, lon: 1.3638, alt: 499, gs: Math.max(15, 120 - i * 6), onGround: true, vs: 0, engines: [true, true], seatbelts: true });
       for (let i = 0; i < 60; i++) S({ lat: 43.6291, lon: 1.3638, alt: 499, gs: 0, onGround: true, vs: 0, engines: [false, false], seatbelts: false, parkingBrake: true }, 3000);
+      sends.push(S);
     });
     const errors = [];
     const page = await ctx.newPage();
@@ -2441,12 +2480,40 @@ async function run() {
     const loaded = /77K/.test(await page.locator("#gs-preview").innerText());
     await page.waitForTimeout(500);
     const after = await la();
-    const keptRoute = await page.evaluate(() => JSON.parse(localStorage.getItem("ofp-planner:ending") ?? "null")?.route);
+    const endingOfFirst = await page.evaluate(() => localStorage.getItem("ofp-planner:ending"));
+    const keptRoute = JSON.parse(endingOfFirst ?? "null")?.route;
     loaded && before.length === 1 && after.length === 1 && /ELLX → LFBO/i.test(after[0]) && !/LFMN/.test(after[0]) && keptRoute === "ELLX-LFBO"
       ? pass("log arrival: Reload OFP fetches the next flight, and the finished one keeps its own route and times")
       : fail(`log arrival: next OFP ${JSON.stringify({ loaded, before, after, keptRoute })}`);
+    // 1.22.16: the next flight on the same open page: boarding again, then its own times, and both flights offered
+    {
+      const park = { lat: 43.6291, lon: 1.3638, alt: 499, onGround: true, vs: 0 };
+      const shown = async () => (await page.locator("#gs-preview").innerText()).replace(/\s+/g, " ");
+      for (let i = 0; i < 5; i++) send({ ...park, gs: 0, engines: [false, false], seatbelts: false, parkingBrake: true }, 5000);
+      await page.waitForTimeout(600);
+      const gate2 = [await shown(), await la()];
+      for (let i = 0; i < 30; i++) send({ ...park, lat: 43.6291 + i * 1e-4, gs: 12, engines: [true, true], seatbelts: true, beacon: true });
+      for (let i = 0; i < 80; i++) send({ lat: 43.64 + i * 0.0003, lon: 1.4 + i * 0.0725, alt: i < 40 ? 500 + i * 300 : 12500 - (i - 40) * 300, gs: 250, onGround: false, vs: i < 40 ? 1500 : -900, engines: [true, true], seatbelts: true }, 20000);
+      for (let i = 0; i < 10; i++) send({ lat: 43.6584, lon: 7.2159, alt: 12, gs: 20, onGround: true, vs: 0, engines: [true, true], seatbelts: true }, 5000);
+      for (let i = 0; i < 5; i++) send({ lat: 43.6584, lon: 7.2159, alt: 12, gs: 0, onGround: true, vs: 0, engines: [false, false], seatbelts: false, parkingBrake: true }, 3000);
+      await page.waitForTimeout(800);
+      const w = await store("ofp-planner:log-waiting");
+      const a = w.find((x) => x.to === "LFBO");
+      const b = w.find((x) => x.to === "LFMN");
+      const m = (x) => (x ? +x.slice(0, 2) * 60 + +x.slice(3) : NaN);
+      const gone = b && ((m(b.off) - m(a?.in) + 1440) % 1440);
+      !/arrived|on stand|at the gate/i.test(gate2[0]) && /Not in your Logbook yet: EJU44H/i.test(gate2[1].join()) && w.length === 2 && a.callsign === "EJU44H" && b.callsign === "EJU77K" && b.out && b.off && b.on && b.in && gone >= 0 && gone < 10
+        ? pass(`log arrival: a second flight on the same page starts over, with its own times (OUT ${b.out}, OFF ${b.off}, ON ${b.on}, IN ${b.in}), and both wait for the Logbook`)
+        : fail(`log arrival: second flight ${JSON.stringify({ gate2, w })}`);
+      await page.locator(".la", { hasText: "LFMN" }).getByRole("button", { name: "Write to my Logbook" }).click();
+      // back to the first flight's record for the checks below
+      await page.evaluate((r) => localStorage.setItem("ofp-planner:ending", r), endingOfFirst);
+    }
     // the sim closed and the page refreshed: it still waits, and one click writes it once
     flying = false;
+    // from the top, like the other layout checks: a reload keeps the scroll, and lower down the footer moves as the flight loads
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
     await page.reload();
     await page.waitForSelector(".la", { timeout: 15_000 }).catch(() => {});
     const waits = await la();
