@@ -46,7 +46,7 @@ export function chart(p: Kit): Screens {
   return {
     S: () =>
       b(0, 0, 1920, 1080, "c-pg") +
-      sheet(44, 40, 1832, 1000, "c-fr", `${hd(x.to, `${x.from} ${x.clock}`)}${tb(top)}<div class="c-mid"><div>${p.map(1240, 707, x.done, { grid: 1, fs: 34 })}</div><div class="c-r">${rose(188)}<small>${x.count[0]}</small><b class="fit" style="max-width:540px">${x.count[1]}</b></div></div>${x.steps.length ? `<div class="c-tb stg">${x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><small>${s[0]}</small><b>${s[1]}</b></span>`).join("")}</div>` : ""}${crease("33.3%", "50%")}`, "", "rotate(-.8deg) translate(-4px,8px)"),
+      sheet(44, 40, 1832, 1000, "c-fr", `${hd(x.to, `${x.from} ${x.clock}`)}${tb(top)}<div class="c-mid"><div>${p.map(1240, 707, x.done, { grid: 1, fs: 34 })}</div><div class="c-r">${rose(188)}<small>${x.count[0]}</small><b class="fit ct" style="max-width:540px">${x.count[1]}</b></div></div>${x.steps.length ? `<div class="c-tb stg">${x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><small>${s[0]}</small><b>${s[1]}</b></span>`).join("")}</div>` : ""}${crease("33.3%", "50%")}`, "", "rotate(-.8deg) translate(-4px,8px)"),
     P: () =>
       p.map(1920, 1080, x.done, { grid: 1, fs: 34, rw: 7, r: 12, free: [0.03, 0.05, 0.62, 0.65] }) +
       b(0, 0, 1920, 1080, "c-ov", crease("20.8%", "50%")) +
@@ -193,7 +193,7 @@ export function livery(p: Kit): Screens {
           plane("S") +
           b(px - 12, low ? 16 : 34, 880, 0, "v-h1 fit", x.to, `font-size:${low && key === "u2" ? 210 : 236}px`) +
           b(px, 290, 800, 0, "v-sub fit", `from ${x.from}${x.dep ? ` at ${x.dep}` : ""}`) +
-          b(px, 362, 700, 0, "v-cd", `<small>${x.count[0]}</small><b>${x.count[1]}</b>`) +
+          b(px, 362, 700, 0, "v-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:${m ? 700 : 590}px">${x.count[1]}</b>`) +
           b(px, 966, m ? 800 : 1728, 0, "v-steps", x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><b>${s[1]}</b><small>${s[0]}</small></span>`).join("")) +
           by(m ? "left:30px;top:30px" : "right:30px;top:30px"),
       );
@@ -308,7 +308,7 @@ export function poster(p: Kit): Screens {
       (x.air === "ba" ? b(810, 30, 1090, 0, "j-pl", `<img src="/stream/p_plane.webp" alt="" style="width:100%">`, "transform:rotate(-9deg)") : "") +
       nm(64, 690, 232, x.to, 1180) +
       b(80, 960, 1160, 0, "j-tx fit", `from ${x.from}${x.dep ? ` at ${x.dep}` : ""} by ${x.airline}`) +
-      b(1240, 700, 600, 0, "j-cd", `<small>${x.count[0]}</small><b class="fit" style="display:block;max-width:600px">${x.count[1]}</b>`) +
+      b(1240, 700, 600, 0, "j-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:600px">${x.count[1]}</b>`) +
       (board ? b(1300, 930, 540, 0, "j-tx", `Boarding from ${board}`, "text-align:right") : ""),
     P: () =>
       b(0, 0, 1920, 1080, "j-bg") +
@@ -378,7 +378,7 @@ export function swiss(p: Kit): Screens {
         b(0, 0, 1920, 1080, "h-w") +
         b(m ? 60 : 960, -160, 900, 900, "h-r", rings(900, x.done || boarding)) +
         (p.plane ? b(m ? 30 : 716, x.air === "lx" ? 170 : 220, 1160, 0, "h-pl", `<img src="${p.plane}" alt="" style="width:100%;display:block">`, x.air === "ba" ? "transform:rotate(-12deg)" : "") : "") +
-        b(m ? 1394 : 56, 48, 500, 0, "h-cd", `<small>${x.count[0]}</small><b class="fit" style="display:block">${x.count[1]}</b>`) +
+        b(m ? 1394 : 56, 48, 500, 0, "h-cd", `<small>${x.count[0]}</small><b class="fit ct">${x.count[1]}</b>`) +
         b(m ? 1394 : 56, 330, 470, 0, "", tab(x.steps, `on${x.step + 1}`)) +
         b(36, (/[gjpqy]/.test(x.to) ? 640 : 690) - (x.to.length > 6 ? (/[gjpqy]/.test(x.to) ? 75 : 45) : 0), 1828, 0, "h-xl fit", x.to, m ? right : "") +
         b(m ? 56 : 1244, 960, 620, 0, "h-t", `<span class="fit" style="display:block">${x.flight}, from ${x.from}${x.dep ? ` at ${x.dep}` : ""}</span>${p.join(x.airline, x.type)}`, m ? "" : right) +

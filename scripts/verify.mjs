@@ -2387,7 +2387,7 @@ async function run() {
         : fail(`stream designs: pop-ups ${JSON.stringify({ first, second, on, later })}`);
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
-    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942] };
+    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900] };
     const open = async (k, state, q, { relay = null, change = false } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
       const now = Date.now();
@@ -2455,6 +2455,32 @@ async function run() {
       const grid = await w.page.evaluate(() => [...document.querySelectorAll(".h-tab p")].filter((e) => getComputedStyle(e).color === "rgb(227, 0, 27)").map((e) => e.querySelector("small").textContent));
       await w.ctx.close();
       plate.join() === "Boarding" && grid.join() === "Boarding" ? pass("stream designs: Start marks the step the flight is at (Boarding) on the plate and in Swiss") : fail(`stream designs: Start's step ${JSON.stringify({ plate, grid })}`);
+    }
+    // no countdown set: "Starting soon" on one line inside its place, in every design; Livery's clear of the aircraft
+    {
+      const bad = [];
+      for (const [air, sd] of [["ba", "livery"], ["u2", "livery"], ["lh", "livery"], ["sk", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]]) {
+        const s = await open(air, "gate", `scene=start&sd=${sd}`);
+        await s.page.waitForTimeout(400);
+        const r = await s.page.evaluate(() => {
+          const e = [...document.querySelectorAll(".sd b")].find((n) => n.textContent === "Starting soon");
+          if (!e) return "not drawn";
+          const g = document.createRange();
+          g.selectNodeContents(e);
+          const lines = new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size;
+          return lines !== 1 ? `${lines} lines` : e.scrollWidth > e.clientWidth + 1 ? `${e.scrollWidth} in ${e.clientWidth}` : null;
+        });
+        if (r) bad.push(`${sd} ${air}: ${r}`);
+        await s.ctx.close();
+      }
+      bad.length ? fail(`stream designs: "Starting soon" ${bad.join(", ")}`) : pass('stream designs: "Starting soon" is one line inside its place in every design');
+    }
+    // the designs' IBM Plex Sans has its own name: a 700 under the site's name changes the older sources' bold text
+    {
+      const o = await open("u2", "gate", "view=full");
+      const w = await o.page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, "") === "IBM Plex Sans").map((f) => f.weight));
+      await o.ctx.close();
+      w.length && !w.includes("700") ? pass("stream designs: the site's own font keeps its weights, so older sources look the same") : fail(`stream designs: IBM Plex Sans weights ${[...new Set(w)]}`);
     }
     // Screen Share draws nothing; Livery without the airline's version is Classic
     {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0 — 2026-12-22
+
+- **Stream designs are the headline of 1.23:** seven designs, every scene, one choice for the whole stream. They first went live in 1.22.17 (listed below); this version adds the fixes from the first check of the live site.
+- **Links you already use in OBS look the same as before 1.22.17 again.** Some bold text on them (the airline, the destination) had become slightly heavier.
+- **"Starting soon" fits in every stream design.** With no countdown set, it ran over the times, the barcode or the edge of its panel on Start in several designs.
+
 ## 1.22.17 — 2026-12-22
 
 - **Seven stream designs, one choice for the whole stream.** "Stream design" on the gate screen: Livery, Boarding pass, Jet-age poster, Approach chart, Classic light touch, Classic and Swiss. Each has every scene: Start, Flight Preview, Flying, Cinematic, BRB and Ending. Livery is drawn for British Airways, easyJet, Lufthansa, SAS and Saudia; other airlines get Classic there.
