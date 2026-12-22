@@ -10,7 +10,7 @@ echo  itself when the sim closes.
 echo ============================================================
 echo.
 start "" "https://plans.massorbit.co.uk/board?tab=gate&feed=link&view=full"
-"%LOCALAPPDATA%\Programs\Python\Python312\python.exe" recorder.py --serve
+"%LOCALAPPDATA%\Programs\Python\Python312\python.exe" recorder.py --serve --tablet
 echo.
 echo OFP Tower stopped. Recordings are in: %~dp0recordings
 pause
