@@ -19,3 +19,5 @@ The cut-outs in `public/stream/` are shared under the same licence as their orig
 
 Every other picture in `public/stream/` is the site owner's own simulator screenshot. The icons in `from-above/`
 (used) and in `backup-11-push-buttons/` and `backup-12-moving/` (spare) were drawn for this project.
+
+`plex-latin.woff2` and `plex-latin-ext.woff2`: IBM Plex Sans, © IBM Corp., [SIL Open Font License 1.1](https://openfontlicense.org).

@@ -43,7 +43,7 @@ export function classic(p: Kit): Screens {
       b(78, 190, 900, 0, "k-dest fit", x.to) +
       b(86, 440, 860, 0, "k-sub fit", `from ${x.from}${p.title}`) +
       b(86, 520, 860, 0, "k-row", kv("Departs", x.dep) + kv("Arrives", x.arr) + kvs(p.wxField)) +
-      b(84, 744, 1752, 264, "k-st k-cd", `<div class="k-c1"><small>${x.count[0]}</small><b>${x.count[1]}</b></div>${x.steps.length ? `<div style="padding-top:34px">${times(1080)}</div>` : ""}`) +
+      b(84, 744, 1752, 264, "k-st k-cd", `<div class="k-c1"><small>${x.count[0]}</small><b class="fit ct" style="max-width:${x.steps.length ? 480 : 1600}px">${x.count[1]}</b></div>${x.steps.length ? `<div style="padding-top:34px">${times(1080)}</div>` : ""}`) +
       (x.air && x.air !== "lx" ? p.credit("right:24px;top:7px") : ""),
     P: () =>
       p.map(1920, 1080, x.done, { grid: 1, fs: 34, rw: 7, r: 13, free: [0.02, 0.02, 0.57, 0.66] }) +
@@ -187,7 +187,7 @@ export function pass(p: Kit): Screens {
         668,
         1200,
         `${main()}<div class="t-fs" style="margin-top:52px">${f("Flight", x.flight)}${f("Aircraft", x.type)}${f("Departs", x.dep)}${f("Arrives", x.arr)}</div>${x.steps.length ? `<div class="t-ga">${x.steps.map((s, i) => f(s[0], s[1], i === x.step ? "on" : "")).join("")}</div>` : ""}`,
-        `${f(x.count[0], x.count[1], "xxl")}${f(`${x.from} time`, x.clock)}${p.code(370, 234)}`,
+        `<div class="t-f xxl"><small>${x.count[0]}</small><b class="fit ct" style="max-width:372px">${x.count[1]}</b></div>${f(`${x.from} time`, x.clock)}${p.code(370, 234)}`,
         "transform:rotate(-2.500deg)",
       ),
     P: () =>
