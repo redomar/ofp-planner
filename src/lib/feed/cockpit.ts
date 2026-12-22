@@ -19,6 +19,8 @@ export interface Part {
   tone: DeckEvent["tone"];
   /** A press counter: only going up is news. */
   count?: number;
+  /** Another state it reads now, and since when: not told until it holds (SETTLES). */
+  next?: { state: string; since: number };
 }
 
 const LIGHT: Record<Light, string> = { off: "Off", on: "On", auto: "Auto", taxi: "Taxi", to: "Take-off", retracted: "Retracted" };
@@ -27,7 +29,7 @@ const OFF = ["Off", "Retracted", "Up", "Released", "Closed", "Removed"];
 /**
  * Switches read straight from the Fenix's probe: what each value means, checked by the PC against 69
  * of the owner's recordings (22 Dec 2026). A value that isn't listed, or not sent, says nothing. External
- * power is left out: its switch only counts presses (docs/OFP-LINK.md).
+ * power's switch only counts presses (docs/OFP-LINK.md): its lights are read instead, below.
  */
 const ON_OFF = { 0: "Off", 1: "On" };
 export const SWITCHES: { k: string; key: string; name: string; states: Record<number, string> }[] = [
@@ -111,20 +113,38 @@ export function cockpitParts(s: FeedSample | null, status: AircraftStatus | null
       const v = probe[w.k];
       if (typeof v === "number") put("probe", w.key, w.name, w.states[v]);
     }
+    // the ON light; with AVAIL lit too it is the light test, as the two are never lit together otherwise
+    const on = probe["L:I_OH_ELEC_EXT_PWR_L"];
+    if (typeof on === "number" && !(on && probe["L:I_OH_ELEC_EXT_PWR_U"])) put("probe", "extPwr", "External power", on ? "On" : "Off");
     const n = probe[APU_START];
     if (typeof n === "number") out.push({ key: "apuStart", src: "probe", name: "APU", state: "Start", tone: "on", count: Math.ceil(n / 2) });
   }
   return out;
 }
 
+/**
+ * 1.23.4: read from a light or a moving lever, so they pass through states nobody chose: MED went dark for
+ * a second in flight, and the lever crosses "retracted" on its way from armed to out. They change once the
+ * new state has held this long, which at a reading a second is two seconds.
+ */
+const SETTLES = ["autobrake", "speedbrake", "extPwr"];
+export const SETTLE_MS = 1_500;
+
 /** What each part last was. */
 export type Held = Map<string, Part>;
 
-/** The parts that changed since `held`, which is brought up to date. A part met for the first time is no change. */
-export function cockpitChanges(held: Held, parts: Part[], t: number): DeckEvent[] {
+/** The parts that changed since `held`, which is brought up to date. A part met for the first time is no change. `settle`: 0 takes every state at once. */
+export function cockpitChanges(held: Held, parts: Part[], t: number, settle = SETTLE_MS): DeckEvent[] {
   const out: DeckEvent[] = [];
   for (const p of parts) {
     const was = held.get(p.key);
+    if (settle && was && was.src === p.src && was.state !== p.state && SETTLES.includes(p.key)) {
+      const since = was.next?.state === p.state ? was.next.since : t;
+      if (t - since < settle) {
+        held.set(p.key, { ...was, next: { state: p.state, since } });
+        continue;
+      }
+    }
     held.set(p.key, p);
     if (!was || was.src !== p.src) continue;
     if (p.count != null ? p.count > (was.count ?? p.count) : was.state !== p.state) out.push({ key: p.key, text: `${p.name} ${p.state}`, name: p.name, state: p.state, tone: p.tone, t });

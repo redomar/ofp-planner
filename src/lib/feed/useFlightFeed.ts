@@ -229,7 +229,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       // which cockpit it is became known: what was read before was read the wrong way
       const other = kind !== cockpitKind;
       cockpitKind = kind;
-      const add = cockpitChanges(held, cockpitParts(s, probe ? aircraftStatus(probe) : null, probe, kind === "fenix"), s?.t ?? Date.now());
+      const add = cockpitChanges(held, cockpitParts(s, probe ? aircraftStatus(probe) : null, probe, kind === "fenix"), s?.t ?? Date.now(), quiet || other ? 0 : undefined);
       // the aircraft unloading: nothing from that reading, nor from the ones right behind it
       if (loading(add, s?.onGround ?? null)) muteTill = Date.now() + 10_000;
       if (!add.length || quiet || other || Date.now() < muteTill) return;
