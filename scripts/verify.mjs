@@ -167,8 +167,13 @@ async function run() {
     if (!localStorage.getItem("ofp-planner:airframes"))
       localStorage.setItem("ofp-planner:airframes", JSON.stringify({ list: [{ id: "ex", name: "G-ABCD", icao: "A20N", sbType: "123456_1700000000000", note: "example" }], preferred: "ex" }));
     window.__cls = 0;
+    window.__shifts = [];
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+      for (const e of l.getEntries())
+        if (!e.hadRecentInput) {
+          window.__cls += e.value;
+          window.__shifts.push({ at: Math.round(e.startTime), v: +e.value.toFixed(3), src: e.sources.map((x) => `${x.node?.className || x.node?.nodeName || "gone"} ${Math.round(x.previousRect.y)}>${Math.round(x.currentRect.y)}`) });
+        }
     }).observe({ type: "layout-shift", buffered: true });
   };
 
@@ -2506,6 +2511,9 @@ async function run() {
     }
     // the sim closed and the page refreshed: it still waits, and one click writes it once
     flying = false;
+    // from the top, like the other layout checks: a reload keeps the scroll, and lower down the footer moves as the flight loads
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
     await page.reload();
     await page.waitForSelector(".la", { timeout: 15_000 }).catch(() => {});
     const waits = await la();
