@@ -1,5 +1,6 @@
 "use client";
 
+import type { EndStats } from "@/lib/board/ending";
 import type { CSSProperties } from "react";
 import { cityName, dur } from "@/lib/data/flight";
 import { routeColor, textOn } from "@/lib/colors";
@@ -7,7 +8,7 @@ import { countryName } from "@/lib/places";
 import { MIN, phaseAt, phases, type PhaseKey } from "@/lib/board/board";
 import type { GateFlight, GateState } from "@/lib/board/gate";
 import { aircraft } from "@/lib/aircraft";
-import { landingText, phaseLabel, type FlightPhase, type FlightPlan, type FlightState } from "@/lib/feed/core";
+import { EMPTY_STAMPS, landingText, phaseLabel, type FlightPhase, type FlightPlan, type FlightState } from "@/lib/feed/core";
 import { altText, Belt, liveFacts } from "./GateViews";
 import type { McduPage, ProbeValues } from "@/lib/feed/deck";
 
@@ -121,6 +122,7 @@ export function GateScreen({
   probe = null,
   belt = true,
   countdown,
+  done = null,
 }: {
   flight: GateFlight;
   state: GateState;
@@ -142,6 +144,8 @@ export function GateScreen({
    * becomes a big countdown, "Starting now" from zero on.
    */
   countdown?: number | null;
+  /** 1.22.15: the flight when it's over and there is no aircraft to follow (the sim closed). */
+  done?: EndStats | null;
 }) {
   const bg = routeColor(f.brand);
   const ink = textOn(bg);
@@ -208,6 +212,13 @@ export function GateScreen({
             ? `${f.from.iata ?? f.from.icao} → ${f.to.iata ?? f.to.icao}${f.cruiseFt ? ` · cruise FL${Math.round(f.cruiseFt / 100)}` : ""}`
             : `Off-block ${localClock(etd, fromTz)}`
           : (figures(live) ?? (live.stamps.out != null ? `Off-block ${localClock(live.stamps.out, fromTz)}` : null));
+  }
+  // 1.22.15: landed, with nothing sending any more: over, not "Departed" by the clock
+  const over = !live && done && !g.pin && !g.cancelled ? done : null;
+  if (over) {
+    status = over.in != null ? "Flight complete" : "Landed";
+    tone = "done";
+    next = [over.in != null ? `On stand ${localClock(over.in, toTz)}` : null, landingText({ ...EMPTY_STAMPS, landingRate: over.fpm, bounces: over.bounces, skips: over.skips })].filter(Boolean).join(" · ") || null;
   }
   if (g.pin && !g.cancelled) next = null;
   if (g.oldGate && g.gate && !g.cancelled) next = `Gate change: ${g.oldGate} → ${g.gate}`;
@@ -357,8 +368,8 @@ export function GateScreen({
         )}
         {!inFlight && f.source !== "fms" && eta != null && !g.cancelled && (
           <div>
-            <small>Arrives · {toZone}</small>
-            <b className="mono">{localClock(eta, toTz)}</b>
+            <small>{over?.on != null ? "Landed" : "Arrives"} · {toZone}</small>
+            <b className="mono">{localClock(over?.on ?? eta, toTz)}</b>
           </div>
         )}
         {countdown !== undefined ? (

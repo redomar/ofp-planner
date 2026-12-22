@@ -15,6 +15,8 @@ export interface EndingRecord {
   v: 1;
   /** "LHBP-LIMC": the flight it belongs to. */
   route: string;
+  /** 1.22.15: the OFP's scheduled off-block (SimBrief flights): another OFP on the same route is another flight. */
+  std?: number | null;
   /** When it was kept (ms). */
   at: number;
   summary: FlightSummary | null;
@@ -32,6 +34,7 @@ export function endingRecord(f: GateFlight, live: FlightState | null, summary: F
   return {
     v: 1,
     route: routeKey(f),
+    std: f.source === "simbrief" ? f.stdMs : null,
     at: now,
     summary,
     stamps: st ? { out: st.out, off: st.off, on: st.on, in: st.in, landingRate: st.landingRate, tdSim: st.tdSim, bounces: st.bounces ?? null, skips: st.skips ?? null, peakG: st.peakG ?? null } : null,
@@ -40,16 +43,37 @@ export function endingRecord(f: GateFlight, live: FlightState | null, summary: F
 }
 
 /** A kept ending, checked: null when it isn't one, is for another flight, or is old. */
-export function readEnding(raw: string | null, f: Pick<GateFlight, "from" | "to">, now: number): EndingRecord | null {
+export function readEnding(raw: string | null, f: Pick<GateFlight, "from" | "to"> & Partial<Pick<GateFlight, "source" | "stdMs">>, now: number): EndingRecord | null {
   if (!raw) return null;
   try {
     const r = JSON.parse(raw) as EndingRecord;
     if (r?.v !== 1 || r.route !== routeKey(f) || typeof r.at !== "number" || now - r.at > KEEP_MS || now < r.at - 60_000) return null;
+    if (r.std != null && f.source === "simbrief" && f.stdMs !== r.std) return null;
     const trail = Array.isArray(r.trail) ? r.trail.filter((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === "number" && Number.isFinite(x))) : [];
     return { ...r, trail, summary: r.summary && typeof r.summary === "object" ? r.summary : null, stamps: r.stamps && typeof r.stamps === "object" ? r.stamps : null };
   } catch {
     return null;
   }
+}
+
+/** OFP Tower's summary when it is of this route, else null (it keeps the last flight's until the next). */
+export const summaryOf = (f: Pick<GateFlight, "from" | "to">, s: FlightSummary | null): FlightSummary | null =>
+  s && (s.origin == null || s.origin === f.from.icao) && (s.destination == null || s.destination === f.to.icao) ? s : null;
+
+/** The same for a page that didn't see the landing: nor one from before this OFP's off-block (the last flight on the same route). */
+export const summaryNow = (f: GateFlight, s: FlightSummary | null): FlightSummary | null => {
+  const x = summaryOf(f, s);
+  return x?.on != null && f.source === "simbrief" && f.stdMs > x.on ? null : x;
+};
+
+/**
+ * 1.22.15: this flight when it's over, for the screens with no aircraft to follow (the sim closed, a
+ * source refreshed after the landing): the ending's own figures, so every screen says the same.
+ * Null when no landing is known.
+ */
+export function finished(f: GateFlight, summary: FlightSummary | null, kept: EndingRecord | null): EndStats | null {
+  const x = endStats(f, null, summaryNow(f, summary), kept);
+  return x.on != null || x.in != null ? x : null;
 }
 
 export interface EndStats {

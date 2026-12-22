@@ -43,13 +43,14 @@ import { CLOCK_FEED, feedFromParams, useFlightFeed, type FeedConfig } from "@/li
 import { GateViewScreen, shownNow } from "./board/GateViews";
 import { useShownStep } from "./board/useShownStep";
 import { overSim as overSim_, VIEW_INFO } from "@/lib/board/looks";
-import { LogArrival, REHEARSE_REC, RehearseStrip, ShowNow } from "./board/StreamPanel";
+import { LogArrival, LogWaiting, REHEARSE_REC, RehearseStrip, ShowNow } from "./board/StreamPanel";
 import { ScenesPreview } from "./board/StreamStudio";
 import { FlightCard, SendToObs, WrittenOn } from "./board/GateDesk";
 import { logFromFeed } from "@/lib/feed/toLog";
 import { KEYS, readJSON } from "@/lib/storage";
 import { namedFlight } from "@/lib/board/naming";
-import { ENDING_KEY, endingRecord } from "@/lib/board/ending";
+import { keepWaiting } from "@/lib/logbook";
+import { ENDING_KEY, endingRecord, summaryNow, summaryOf } from "@/lib/board/ending";
 import { localClock, zoneLabel, type GateWx } from "./board/GateScreen";
 import { TrafficPlaces } from "./board/TrafficViews";
 import { cx, radioKeys, roving } from "./ui";
@@ -251,6 +252,7 @@ export function BoardApp() {
       live = false;
     };
   }, [ready, gate.f, gate.sb, gate.fs, manifest]);
+  const [ofpAt, setOfpAt] = useState(0);
   const [ofp, setOfp] = useState<{ user: string; ofp: SbOfp | null; error: string | null } | null>(null);
   useEffect(() => {
     if (!ready || !gate.sb) return;
@@ -265,7 +267,7 @@ export function BoardApp() {
       (e: Error) => !ctl.signal.aborted && setOfp({ user, ofp: null, error: e.message }),
     );
     return () => ctl.abort();
-  }, [ready, gate.sb]);
+  }, [ready, gate.sb, ofpAt]);
 
   // 1.15: which flight, Auto (the OFP, then the timetable flight, then the FMS or a watched pilot's
   // plan) unless a source is pinned (fs=), so a link's sb= can't hide the flight being flown
@@ -356,12 +358,20 @@ export function BoardApp() {
     });
   }, [airlineCode, screen]);
 
+  // 1.22.15: the flight the aircraft flew: the one loaded until the landing. An OFP loaded after it (or a new
+  // route in the FMS) is the next flight, and doesn't take this one's times. The registration goes with it.
+  const landedNow = live.state?.stamps.on != null;
+  const [flown, setFlown] = useState<{ f: GateFlight; reg: string } | null>(null);
+  const sameFlight = !!flown && !!flight && flown.f.from.icao === flight.from.icao && flown.f.to.icao === flight.to.icao && flown.f.callsign === flight.callsign;
+  if (flight && (flown?.f !== flight || flown.reg !== gate.reg) && (!landedNow || !flown || sameFlight)) setFlown({ f: flight, reg: gate.reg });
+
   // 1.13: once down, keep the flight's ending (numbers and the line flown) for the ending screen, so
   // an OBS source refreshed after the flight, or with OFP Tower closed, still has it
   const endKey = flight && (live.state?.stamps.on != null || live.summary?.on != null) ? `${live.state?.stamps.on}|${live.state?.stamps.in}|${JSON.stringify(live.summary)}|${Math.floor(live.trail.length / 10)}` : null;
   useEffect(() => {
-    if (!endKey || !flight) return;
-    const rec = endingRecord(flight, live.state, live.summary, live.trail, Date.now());
+    const f = landedNow ? flown?.f : flight;
+    if (!endKey || !f) return;
+    const rec = endingRecord(f, live.state, landedNow ? summaryOf(f, live.summary) : summaryNow(f, live.summary), live.trail, Date.now());
     try {
       if (rec) window.localStorage.setItem(ENDING_KEY, JSON.stringify(rec));
     } catch {
@@ -543,9 +553,13 @@ export function BoardApp() {
   // at the gate (a live flight, not a rehearsal): one click writes its times to the Logbook
   const arrivedLog = useMemo(
     // (not for a feed that only joined at the gate afterwards: it saw none of the flight)
-    () => (!screen && !rehearse && flight && live.state?.stage === "arrived" && (live.state.stamps.off != null || live.state.stamps.on != null || live.summary?.on != null) ? logFromFeed(flight, live.state, live.using, gate.reg || null, live.summary) : null),
-    [screen, rehearse, flight, live.state, live.using, gate.reg, live.summary],
+    () => (!screen && !rehearse && flown && live.state?.stage === "arrived" && (live.state.stamps.off != null || live.state.stamps.on != null || live.summary?.on != null) ? logFromFeed(flown.f, live.state, live.using, flown.reg || null, live.summary) : null),
+    [screen, rehearse, flown, live.state, live.using, live.summary],
   );
+  // 1.22.15: and until it's written it waits on this PC, through a new OFP, a refresh or the sim closing
+  useEffect(() => {
+    if (arrivedLog && live.using !== "replay") keepWaiting(arrivedLog);
+  }, [arrivedLog, live.using]);
 
   // the link for one browser source that follows the aircraft and the OBS scene (with as=, always that scene)
   const streamUrl = (as: string | null = null) => {
@@ -796,7 +810,7 @@ export function BoardApp() {
                           <ShowNow gate={gate} now={now} onShow={(show, showUntil) => patch({ show, showUntil })} />
                         </>
                       }
-                      arrived={arrivedLog && <LogArrival entry={arrivedLog} />}
+                      arrived={arrivedLog && <LogArrival key={arrivedLog.id} entry={arrivedLog} />}
                       onPatch={patch}
                       onLook={setPreviewToken}
                     />
@@ -808,6 +822,7 @@ export function BoardApp() {
                       </div>
                     </div>
                   )}
+                  <LogWaiting except={arrivedLog?.id ?? null} />
                 </div>
                 {/* while the flight loads, the right column waits: it would only move down under it */}
                 {!flightPending && (
@@ -824,7 +839,11 @@ export function BoardApp() {
                     reg={regInfo}
                     logNote={logNote}
                     onPatch={patch}
-                    onSet={setGate}
+                    onSet={(g) => {
+                      setGate(g);
+                      // the same username again: its latest OFP, fetched anew
+                      if (g.sb) setOfpAt((n) => n + 1);
+                    }}
                     onFeed={setFeedCfg}
                   />
                   {flight && <WrittenOn gate={gate} flight={flight} dataFlight={baseFlight ?? planFlight} now={now} left={!!live.state && (live.state.stage !== "ready" || live.state.stamps.out != null)} autoReg={autoReg} airlineCode={airlineCode} namesApply={namesApply} onPatch={patch} />}
