@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useId, useMemo, useState, type PointerEvent as RPointerEvent } from "react";
 import type { GateState } from "@/lib/board/gate";
 import { detectAll, fitToRoute, parseRecording, type FlightContext, type ViewStage, type FlightState, viewStage } from "@/lib/feed/core";
 import type { FlightFeed } from "@/lib/feed/useFlightFeed";
-import { readLog, saveFlight, type LogFlight } from "@/lib/logbook";
+import { dropWaiting, readLog, readWaiting, saveFlight, type LogFlight } from "@/lib/logbook";
+import { useStorageVersion } from "@/lib/storage";
 import Link from "next/link";
 import { STAGE_INFO } from "./StreamStudio";
 
@@ -144,8 +145,30 @@ export function RehearseStrip({
  * Once the aircraft is at the gate, the times the screen stamped (OUT, OFF, ON, IN) and the landing
  * rate go to the Logbook in one click. Writing it again replaces the same entry.
  */
-export function LogArrival({ entry }: { entry: LogFlight }) {
+/** 1.22.15: earlier flights that reached the gate and were never written, each with its own button. */
+export function LogWaiting({ except }: { except: string | null }) {
+  const v = useStorageVersion();
+  // one written here stays in view (with its link to the Logbook) until the page is left
+  const [here, setHere] = useState<LogFlight[]>([]);
+  const waiting = useMemo(() => (v < 0 ? [] : readWaiting()), [v]);
+  const list = [...waiting, ...here.filter((h) => !waiting.some((w) => w.id === h.id))].filter((x) => x.id !== except);
+  return list.map((e) => (
+    <LogArrival
+      key={e.id}
+      entry={e}
+      waiting
+      onSaved={() => setHere((l) => [...l.filter((x) => x.id !== e.id), e])}
+      onDrop={() => {
+        setHere((l) => l.filter((x) => x.id !== e.id));
+        dropWaiting(e.id);
+      }}
+    />
+  ));
+}
+
+export function LogArrival({ entry, waiting = false, onSaved, onDrop }: { entry: LogFlight; waiting?: boolean; onSaved?: () => void; onDrop?: () => void }) {
   const [done, setDone] = useState<"saved" | "failed" | null>(null);
+  const hid = useId();
   const had = useMemo(() => readLog().some((x) => x.id === entry.id), [entry.id, done]); // eslint-disable-line react-hooks/exhaustive-deps
   const times = (
     [
@@ -156,10 +179,12 @@ export function LogArrival({ entry }: { entry: LogFlight }) {
     ] as const
   ).filter(([, v]) => v);
   return (
-    <section className="la" aria-labelledby="la-h">
+    <section className="la" aria-labelledby={hid}>
       <div>
-        <h3 id="la-h" className="sp-h">
-          Arrived: {entry.from} → {entry.to}
+        <h3 id={hid} className="sp-h">
+          {waiting ? `${done === "saved" ? "Written" : "Not in your Logbook yet"}: ${entry.callsign ?? entry.flight ?? ""} ` : "Arrived: "}
+          {entry.from} → {entry.to}
+          {waiting ? `, ${entry.date}` : ""}
         </h3>
         <p className="la-times mono">
           {times.map(([k, v]) => (
@@ -179,7 +204,11 @@ export function LogArrival({ entry }: { entry: LogFlight }) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => setDone(saveFlight(entry) ? "saved" : "failed")}
+          onClick={() => {
+            const ok = saveFlight(entry);
+            setDone(ok ? "saved" : "failed");
+            if (ok) onSaved?.();
+          }}
         >
           {done === "saved" ? "Written to your Logbook" : had ? "Update it in your Logbook" : "Write to my Logbook"}
         </button>
@@ -187,6 +216,11 @@ export function LogArrival({ entry }: { entry: LogFlight }) {
           <Link className="linkish small" href="/logbook">
             Open the Logbook
           </Link>
+        )}
+        {waiting && done !== "saved" && (
+          <button type="button" className="linkish small" onClick={onDrop}>
+            Don’t keep it
+          </button>
         )}
         {done === "failed" && <span className="small">The browser refused to save it (storage full or blocked).</span>}
       </div>

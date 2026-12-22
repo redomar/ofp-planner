@@ -77,8 +77,25 @@ export function writeLog(l: LogFlight[]): boolean {
 }
 /** Saves a flight; `replaces` is the id it had before an edit changed it (one write, so a refused save loses nothing). */
 export function saveFlight(f: LogFlight, replaces?: string | null): boolean {
-  return writeLog([f, ...readLog().filter((x) => x.id !== f.id && x.id !== replaces)]);
+  const ok = writeLog([f, ...readLog().filter((x) => x.id !== f.id && x.id !== replaces)]);
+  if (ok) dropWaiting(f.id);
+  return ok;
 }
+/* 1.22.15: flights that reached the gate and aren't in the logbook yet: they wait here, whatever flight is loaded next */
+const WAITING_MAX = 10;
+export const readWaiting = () => readJSON<LogFlight[]>(KEYS.logWaiting, []);
+export function dropWaiting(id: string): void {
+  const l = readWaiting();
+  if (l.some((x) => x.id === id)) writeJSON(KEYS.logWaiting, l.filter((x) => x.id !== id));
+}
+/** Keeps a finished flight until it's saved or dismissed; the same flight again replaces it (its IN time came). */
+export function keepWaiting(f: LogFlight): void {
+  if (readLog().some((x) => x.id === f.id)) return dropWaiting(f.id);
+  const l = readWaiting();
+  if (JSON.stringify(l.find((x) => x.id === f.id)) === JSON.stringify(f)) return;
+  writeJSON(KEYS.logWaiting, [f, ...l.filter((x) => x.id !== f.id)].slice(0, WAITING_MAX));
+}
+
 export function deleteFlight(id: string): boolean {
   return writeLog(readLog().filter((x) => x.id !== id));
 }

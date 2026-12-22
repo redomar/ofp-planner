@@ -7,10 +7,10 @@ import { contrast, highlightFor, routeColor, textOn } from "@/lib/colors";
 import { MIN } from "@/lib/board/board";
 import { plannedFobAt, type GateFlight, type GateState } from "@/lib/board/gate";
 import { goTarget } from "@/lib/board/countdown";
-import { ENDING_KEY, endStats, landingFeel, readEnding, routeKey, type EndingRecord } from "@/lib/board/ending";
+import { ENDING_KEY, endStats, finished, landingFeel, readEnding, routeKey, type EndingRecord, type EndStats } from "@/lib/board/ending";
 import { BACKS, layers, layersTo, lookFrom, SHOWS_VS, shownBacks, stepAt, turnsFrom, turnsOf, turnsTo, VIEW_INFO, type Layers, type Look, type LookBack, type ShownView, type Turns } from "@/lib/board/looks";
 import { activeLeg777, aircraftStatus, progressEta777, deckPage, deckRows, fmsFigures, fmsTd, type TopOfDescent, isPmdgProbe, mcduPage, mcduRuns, pmdgFigures, showEvents, type AircraftStatus, type DeckEstimates, type DeckEvent, type FmsFigures, type Light, type McduPage, type ProbeValues } from "@/lib/feed/deck";
-import { afterContact, bearing, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
+import { afterContact, bearing, EMPTY_STAMPS, distNm, fmsArrival, routeBefore, steadyTime, landingText, levelFt, phaseLabel, utcAt, wentAround, viewStage, type ViewStage, startState, type FeedSample, type FeedSource, type FlightPlan, type FlightPhase, type FlightState, type FlightSummary, vsText, VS_HIDE_MS } from "@/lib/feed/core";
 import { useOutlines } from "@/lib/outlines";
 import { useTerrain } from "@/lib/terrain";
 import { baseLayers, mapRadius } from "../RouteMap";
@@ -154,12 +154,32 @@ const DESCENT_KT = 300;
 /** About the ground speed on the final approach (kt). */
 const FINAL_KT = 150;
 
-export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null, mcdu: McduPage[] | null = null, probe: ProbeValues | null = null): LiveFacts {
+export function liveFacts(f: GateFlight, g: GateState, live: FlightState | null, now: number, plan: FlightPlan | null = null, mcdu: McduPage[] | null = null, probe: ProbeValues | null = null, done: EndStats | null = null): LiveFacts {
   const t = screenNow(now, f, g);
   const etd = f.stdMs + g.delay * MIN;
   const plannedEta = f.block != null ? etd + f.block * MIN : null;
   const total = f.nm ?? distNm(f.from, f.to);
   const s = live?.last ?? null;
+  // 1.22.15: no aircraft to follow, but this flight is known to have landed: over, not "Departed" by the clock
+  if ((!live || !s) && done && !g.cancelled) {
+    const rate = landingText({ ...EMPTY_STAMPS, landingRate: done.fpm, bounces: done.bounces, skips: done.skips });
+    const when = done.in != null ? `On stand ${localClock(done.in, f.to.tz)}` : `Landed ${localClock(done.on!, f.to.tz)}`;
+    return {
+      status: done.in != null ? "Flight complete" : "Landed",
+      tone: "done",
+      line: [when, rate].filter(Boolean).join(" · "),
+      alt: null,
+      gs: null,
+      toGo: null,
+      minLeft: null,
+      arrives: done.on ?? done.in,
+      etaSrc: null,
+      flown: 1,
+      pos: null,
+      hdg: null,
+      vs: null,
+    };
+  }
   if (!live || !s) {
     const gone = t > etd;
     return {
@@ -1417,13 +1437,37 @@ export function GateViewScreen(p: ViewProps & { back?: number | null; step?: { l
   );
 }
 
+/** The ending a page on this PC kept for this flight (the last 24 h), and again when another page keeps one. */
+function useKeptEnding(f: GateFlight): EndingRecord | null {
+  const [kept, setKept] = useState<EndingRecord | null>(null);
+  const key = `${routeKey(f)}|${f.source === "simbrief" ? f.stdMs : ""}`;
+  useEffect(() => {
+    const read = () => {
+      try {
+        setKept(readEnding(window.localStorage.getItem(ENDING_KEY), f, Date.now()));
+      } catch {
+        setKept(null);
+      }
+    };
+    read();
+    // another OBS source on this PC kept it
+    const on = (e: StorageEvent) => e.key === ENDING_KEY && read();
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the flight is its route (and its OFP's time)
+  }, [key]);
+  return kept;
+}
+
 /** One look: a view at its size and corner. `back` shows a flip card's back side (that index) instead of following its timer. */
 function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?: number | null }) {
   // 1.15: back sides without data yet aren't shown (their codes still read); 1.16: nor the cockpit's
   // sides while OFP Tower (Fenix) isn't sending them (a preview asked for a side shows it anyway)
   const lk = VIEW_INFO[p.look.v].flip ? { ...p.look, backs: shownBacks(p.look.backs, p.back != null ? {} : deckHas(p.probe, p.mcdu)) } : p.look;
+  const kept = useKeptEnding(p.flight);
+  const done = p.live?.last || p.preview ? null : finished(p.flight, p.summary ?? null, kept);
   const view = lk.v;
-  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} mcdu={p.mcdu ?? null} probe={p.probe ?? null} belt={lk.belt} />;
+  if (view === "full") return <GateScreen flight={p.flight} state={p.state} now={p.now} wx={p.wx} live={p.live} source={SOURCE[p.source]} plan={p.plan ?? null} mcdu={p.mcdu ?? null} probe={p.probe ?? null} belt={lk.belt} done={done} />;
   if (view === "countdown") {
     // the stream's start: from the page loading, a clock time, or the flight's off-block (its delay too)
     const std = p.flight.source === "fms" ? null : (p.state.stdAt ?? p.flight.stdMs) + p.state.delay * MIN;
@@ -1440,7 +1484,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
   const bg = routeColor(f.brand);
   const ink = textOn(bg);
   const accent = f.brand?.colors.secondary && /^#[0-9a-f]{6}$/i.test(f.brand.colors.secondary) && f.brand.colors.secondary.toLowerCase() !== bg.toLowerCase() ? f.brand.colors.secondary : ink;
-  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null, p.probe ?? null);
+  const facts = liveFacts(f, p.state, p.live, p.now, p.plan ?? null, p.mcdu ?? null, p.probe ?? null, done);
   const t = screenNow(p.now, f, p.state);
   // two airports in one city (London City → Heathrow): their own names
   const sameCity = cityName(f.to) != null && cityName(f.to) === cityName(f.from);
@@ -1868,23 +1912,7 @@ function EndingView(p: ViewProps & { look?: Look }) {
   // 1.17.7: the board's side (connections, arrivals or both in turn) and style: Stream settings',
   // else the link's own ("view=ending.flip.flap")
   const endLook = useMemo(() => (p.state.endBoard ? (lookFrom(`ending.${p.state.endBoard}`) ?? undefined) : p.look), [p.state.endBoard, p.look]);
-  const key = routeKey(f);
-  const [kept, setKept] = useState<EndingRecord | null>(null);
-  useEffect(() => {
-    const read = () => {
-      try {
-        setKept(readEnding(window.localStorage.getItem(ENDING_KEY), f, Date.now()));
-      } catch {
-        setKept(null);
-      }
-    };
-    read();
-    // another OBS source on this PC kept it
-    const on = (e: StorageEvent) => e.key === ENDING_KEY && read();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the flight is its route
-  }, [key]);
+  const kept = useKeptEnding(f);
   const plan = p.plan ?? null;
   const rw = (role: "departure" | "arrival") => plan?.runways.find((r) => r.role === role && r.airport === (role === "departure" ? f.from.icao : f.to.icao))?.runway ?? null;
   const x = endStats(f, p.live, p.summary ?? null, kept, rw("departure") ?? f.runway, rw("arrival"));

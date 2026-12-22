@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.15 — 2026-12-22
+
+- **A finished flight reads "Flight complete", not "Departed",** when there is no aircraft to follow (the sim closed, a source refreshed after the landing). The frame (BRB), the maps, the gate screen, the strips and the cards now use the same record of the flight as the ending screen: when it reached the stand, and the landing. Before, they went by the clock.
+- **A finished flight can still be written to the Logbook after the next OFP is loaded.** It waits on the Gate screen tab, through a new OFP, a refresh or the sim closing, until it's written or dismissed.
+- Fixed: with the next OFP loaded at the gate, "Write to my Logbook" offered that flight with the last one's times and landing. The ending kept for a refresh had the same mix-up.
+- Fixed: "Reload OFP" fetched nothing when the username was the same.
+
 ## 1.22.14 — 2026-12-22
 
 - **Changing the flight keeps your stream settings.** Loading a SimBrief OFP, reloading it or forgetting it put the HUD's switches, the ending's board and a look shown by hand back to their defaults, and with OFP Tower running sent that to OBS too. Picking a flight on the Airport board also cleared the scenes, the stages, the sign-off and the next stream. All of them stay now; only what belongs to the flight before is cleared (its delay, gate, status, names, message and clock).

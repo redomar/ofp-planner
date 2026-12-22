@@ -2302,6 +2302,7 @@ async function run() {
       await nm.page.goto(`${base}/board?tab=gate&f=${FR}&in=30`, { waitUntil: "networkidle" });
       await nm.page.waitForSelector(".dk-flight-line b");
       await nm.page.getByLabel("Airline name").fill("Ryanair Sun");
+      await nm.page.waitForFunction(() => /anf=RYR/.test(location.href) && /Ryanair Sun/.test(document.querySelector(".dk-flight-line")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
       const keyed = /anf=RYR/.test(nm.page.url()) && /Ryanair Sun/.test(await nm.page.locator(".dk-flight-line").innerText());
       !/Wizz/.test(other) && /RYR|FR/.test(other) && /Wizz Air Malta/.test(legacy) && /W4/.test(legacy) && keyed
         ? pass("stream panel: names typed for Wizz Air Malta (anf=WMT) don't show on a Ryanair flight; names from before 1.15 still do; names typed now are kept for this airline (anf=RYR)")
@@ -2400,6 +2401,85 @@ async function run() {
     await page.getByRole("button", { name: "▶ Rehearse in 60 s" }).click();
     await page.waitForTimeout(4000);
     (await page.locator(".la").count()) === 0 ? pass("log arrival: a rehearsal offers nothing for the Logbook") : fail("log arrival: offered during a rehearsal");
+    await ctx.close();
+  });
+
+  /* ---------- 1.22.15: a finished flight: "complete" with the sim closed, and still there for the Logbook after the next OFP ---------- */
+  await section("log arrival after the next OFP", async () => {
+    const now = Date.now();
+    const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+    const A = { LUX: { icao_code: "ELLX", pos_lat: "49.6233", pos_long: "6.2044", name: "LUXEMBOURG" }, TLS: { icao_code: "LFBO", pos_lat: "43.6291", pos_long: "1.3638", name: "TOULOUSE" }, NCE: { icao_code: "LFMN", pos_lat: "43.6584", pos_long: "7.2159", name: "NICE" } };
+    const ofp = (o, d, n, std) => ({ fetch: { status: "Success" }, general: { icao_airline: "EJU", flight_number: n, initial_altitude: "31000", gc_distance: "430" }, atc: { callsign: `EJU${n}` }, origin: A[o], destination: A[d], times: { sched_out: iso(std), est_out: iso(std), sched_block: "01:30:00", taxi_out: "00:10:00" }, aircraft: { icaocode: "A320", reg: "G-ABCD" }, params: { time_generated: iso(now - 3 * 36e5) }, navlog: [] });
+    const first = ofp("LUX", "TLS", "44H", now - 87 * 6e4);
+    let cur = first;
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 1000 } });
+    await ctx.addInitScript(SEED);
+    await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(cur) }));
+    let flying = true;
+    await ctx.routeWebSocket(/localhost:47800/, (ws) => {
+      ws.send(JSON.stringify({ type: "hello", app: "OFP Tower", aircraft: "Fenix A320" }));
+      if (!flying) return;
+      let t = now - 600e3;
+      const S = (o, dt = 1000) => ws.send(JSON.stringify({ type: "sample", hdg: 140, ...o, zulu: ((t += dt) % 86400000) / 1000 }));
+      for (let i = 0; i < 60; i++) S({ lat: 43.7 - i * 0.0011, lon: 1.3 + i * 0.001, alt: 3000 - i * 42, gs: 140, onGround: false, vs: -750, engines: [true, true], seatbelts: true });
+      for (let i = 0; i < 20; i++) S({ lat: 43.6291, lon: 1.3638, alt: 499, gs: Math.max(15, 120 - i * 6), onGround: true, vs: 0, engines: [true, true], seatbelts: true });
+      for (let i = 0; i < 60; i++) S({ lat: 43.6291, lon: 1.3638, alt: 499, gs: 0, onGround: true, vs: 0, engines: [false, false], seatbelts: false, parkingBrake: true }, 3000);
+    });
+    const errors = [];
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(String(e)));
+    const la = async () => (await page.locator(".la").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+    const store = (k) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), k);
+    await page.goto(`${base}/board?tab=gate&sb=example-pilot&feed=link`);
+    await page.waitForSelector(".la", { timeout: 20_000 });
+    const before = await la();
+    cur = ofp("TLS", "NCE", "77K", now + 36e5);
+    if (!(await page.getByPlaceholder("Your SimBrief username").count())) await page.locator("[aria-controls=dk-flight-src]").click();
+    await page.getByPlaceholder("Your SimBrief username").fill("example-pilot");
+    await page.getByRole("button", { name: "Reload OFP" }).click();
+    await page.waitForFunction(() => /77K/.test(document.querySelector("#gs-preview")?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => {});
+    const loaded = /77K/.test(await page.locator("#gs-preview").innerText());
+    await page.waitForTimeout(500);
+    const after = await la();
+    const keptRoute = await page.evaluate(() => JSON.parse(localStorage.getItem("ofp-planner:ending") ?? "null")?.route);
+    loaded && before.length === 1 && after.length === 1 && /ELLX → LFBO/i.test(after[0]) && !/LFMN/.test(after[0]) && keptRoute === "ELLX-LFBO"
+      ? pass("log arrival: Reload OFP fetches the next flight, and the finished one keeps its own route and times")
+      : fail(`log arrival: next OFP ${JSON.stringify({ loaded, before, after, keptRoute })}`);
+    // the sim closed and the page refreshed: it still waits, and one click writes it once
+    flying = false;
+    await page.reload();
+    await page.waitForSelector(".la", { timeout: 15_000 }).catch(() => {});
+    const waits = await la();
+    await checkPage("log arrival waiting 1366", page, []);
+    await page.getByRole("button", { name: "Write to my Logbook" }).click();
+    await page.waitForTimeout(300);
+    const log = (await store("ofp-planner:logbook")).filter((x) => x.to === "LFBO");
+    const left = await store("ofp-planner:log-waiting");
+    const said = await la();
+    await page.reload();
+    await page.waitForTimeout(1500);
+    waits.length === 1 && /Not in your Logbook yet/i.test(waits[0]) && log.length === 1 && log[0].callsign === "EJU44H" && log[0].on && log[0].in && log[0].reg === "G-ABCD" && !left.length && /Written/i.test(said[0]) && (await page.locator(".la").count()) === 0
+      ? pass("log arrival: after a refresh with the sim closed the flight still waits, and is written once")
+      : fail(`log arrival: waiting ${JSON.stringify({ waits, log, left, said })}`);
+    // every screen says the flight is over; a new OFP on the same route isn't
+    const status = async (view, sel) => {
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => errors.push(String(e)));
+      await p.goto(`${base}/board?tab=gate&sb=example-pilot&screen=1&feed=link&view=${view}`);
+      await p.waitForSelector(sel, { timeout: 15_000 }).catch(() => {});
+      await p.waitForTimeout(700);
+      const x = (await p.locator(sel).first().innerText().catch(() => "none")).replace(/\s+/g, " ");
+      await p.close();
+      return `${view}: ${x}`;
+    };
+    cur = first;
+    const over = await Promise.all([...["frame", "map", "route", "mapwin"].map((v) => status(v, ".gv-status")), status("full", ".gs"), status("ending", ".gv-tk-top")]);
+    cur = ofp("LUX", "TLS", "44H", now + 86_400_000 - 87 * 6e4);
+    const again = await Promise.all([status("frame", ".gv-status"), status("full", ".gs")]);
+    over.slice(0, 5).every((x) => /Flight complete/i.test(x) && /On stand/i.test(x) && !/Departed/i.test(x)) && /Complete/i.test(over[5]) && again.every((x) => !/complete|landed/i.test(x))
+      ? pass(`log arrival: with the sim closed the frame, the maps, the gate screen and the ending all say complete (${over[0]}); tomorrow's OFP on the same route doesn't`)
+      : fail(`log arrival: over ${JSON.stringify({ over, again })}`);
+    errors.length ? fail(`log arrival after the next OFP: errors ${errors.join(" ")}`) : pass("log arrival after the next OFP: 0 page errors");
     await ctx.close();
   });
 

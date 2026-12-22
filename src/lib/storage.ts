@@ -20,6 +20,8 @@ export const KEYS = {
   ready: `${NS}ready`,
   display: `${NS}display`,
   logbook: `${NS}logbook`,
+  /** 1.22.15: flights that reached the gate and aren't in the logbook yet. */
+  logWaiting: `${NS}log-waiting`,
   range: `${NS}range`,
   dispatched: `${NS}dispatched`,
   airlineNames: `${NS}airline-names`,
@@ -93,6 +95,7 @@ const anyObj = { obj: () => true };
 const saved = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.o) && isStr(v.d);
 const SHAPES: Record<string, Shape> = {
   [KEYS.logbook]: { list: (v) => isObj(v) && isStr(v.id) && isStr(v.date) && isStr(v.from) && isStr(v.to) },
+  [KEYS.logWaiting]: { list: (v) => isObj(v) && isStr(v.id) && isStr(v.date) && isStr(v.from) && isStr(v.to) },
   [KEYS.favourites]: { list: saved },
   [KEYS.history]: { list: saved },
   [KEYS.favGroups]: { list: isStr },
