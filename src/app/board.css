@@ -5701,3 +5701,18 @@ html.screen-mode body > :not(.screen-root) {
 .ho-b[hidden] {
   display: none;
 }
+
+/* ---------- 1.22.17: Stream design on the gate screen ---------- */
+.sdc-list {
+  display: grid;
+  gap: 0.35rem;
+}
+.sdc-scenes {
+  margin-bottom: 0.5rem;
+}
+#sdc-b h4 {
+  margin-top: 1rem;
+}
+.sdc-links li {
+  grid-template-columns: 1fr auto;
+}

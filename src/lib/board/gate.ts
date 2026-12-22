@@ -4,6 +4,7 @@
  * and a controller tab sends live changes to an open screen window over a BroadcastChannel.
  */
 import { hudPrefsFrom, hudPrefsTo } from "./hudPrefs";
+import { designFrom, designTo } from "../stream/designs";
 import type { AirlineInfo } from "../data/types";
 import type { Airport, FlightRow } from "../data/load";
 import { blockTime, flightNo, gcNm } from "../data/flight";
@@ -96,6 +97,8 @@ export interface GateState {
   anf: string;
   /** 1.22.13: what the HUD and its sources show (hudPrefs.ts, short form; "" = the defaults). Relayed with the other settings. */
   hud: string;
+  /** 1.22.17: the stream's design and its choices (lib/stream/designs.ts, short form; "" = the default). Relayed with the other settings. */
+  sd: string;
 }
 
 export type FlightSource = "fms" | "ofp" | "tt" | "vatsim";
@@ -181,6 +184,7 @@ export const EMPTY_GATE: GateState = {
   fs: null,
   anf: "",
   hud: "",
+  sd: "",
 };
 
 /**
@@ -301,6 +305,7 @@ export function gateFromParams(q: URLSearchParams, now: number): GateState {
     fs: FLIGHT_SOURCES.includes(q.get("fs") as FlightSource) ? (q.get("fs") as FlightSource) : null,
     anf: /^[A-Z0-9]{2,4}$/.test((q.get("anf") ?? "").toUpperCase()) ? (q.get("anf") ?? "").toUpperCase() : "",
     hud: hudPrefsTo(hudPrefsFrom(q.get("hud"))),
+    sd: designTo(designFrom(q.get("sd"))),
   };
 }
 
@@ -361,6 +366,7 @@ export function gateToParams(g: GateState, now: number, extra: Record<string, st
   set("bye", g.bye);
   set("fs", g.fs);
   set("hud", g.hud);
+  set("sd", g.sd);
   for (const [k, v] of Object.entries(extra)) set(k, v);
   return q;
 }
@@ -393,6 +399,9 @@ export function streamSettingsQuery(g: GateState, who: string | null = null): st
   // 1.22.13: the HUD's settings; "hv=1" says they're in it (absent = the defaults), so an older page's message leaves them be
   q.set("hv", "1");
   if (g.hud) q.set("hud", g.hud);
+  // 1.22.17: the stream's design, the same way ("dv=1")
+  q.set("dv", "1");
+  if (g.sd) q.set("sd", g.sd);
   const show = showTo(g);
   if (show) q.set("show", show);
   setNext(g, (k, v) => q.set(k, v));
@@ -401,7 +410,7 @@ export function streamSettingsQuery(g: GateState, who: string | null = null): st
   return q.toString();
 }
 
-export type StreamSettings = Pick<GateState, "stages" | "scenes" | "hold" | "delay" | "cancelled" | "gate" | "oldGate" | "reg" | "an" | "ac" | "msg" | "rotate"> & Partial<Pick<GateState, "bye" | "fs" | "anf" | "show" | "showUntil" | "nextOn" | "nextAt" | "nextAirline" | "nextRoute" | "nextTitle" | "endBoard" | "hud">>;
+export type StreamSettings = Pick<GateState, "stages" | "scenes" | "hold" | "delay" | "cancelled" | "gate" | "oldGate" | "reg" | "an" | "ac" | "msg" | "rotate"> & Partial<Pick<GateState, "bye" | "sd" | "fs" | "anf" | "show" | "showUntil" | "nextOn" | "nextAt" | "nextAirline" | "nextRoute" | "nextTitle" | "endBoard" | "hud">>;
 
 /** A relayed settings query, or null when it isn't complete (no stage table: an old, empty or partial message). */
 export function streamSettingsFrom(q: string, now: number): StreamSettings | null {
@@ -409,7 +418,7 @@ export function streamSettingsFrom(q: string, now: number): StreamSettings | nul
   if (!p.get("st") || !p.get("sc")) return null;
   const s = gateFromParams(p, now);
   const base = { stages: s.stages, scenes: s.scenes, hold: s.hold, delay: s.delay, cancelled: s.cancelled, gate: s.gate, oldGate: s.oldGate, reg: s.reg, an: s.an, ac: s.ac, msg: s.msg, rotate: s.rotate };
-  const hud = p.get("hv") === "1" ? { hud: s.hud } : {};
+  const hud = { ...(p.get("hv") === "1" ? { hud: s.hud } : {}), ...(p.get("dv") === "1" ? { sd: s.sd } : {}) };
   return p.get("sv") === "2" ? { ...base, ...hud, bye: s.bye, fs: s.fs, anf: s.anf, show: s.show, showUntil: s.showUntil, nextOn: s.nextOn, nextAt: s.nextAt, nextAirline: s.nextAirline, nextRoute: s.nextRoute, nextTitle: s.nextTitle, endBoard: s.endBoard } : base;
 }
 

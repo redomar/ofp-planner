@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.16**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.17**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -82,7 +82,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.22.1
 | 1.22.13 | `hudPrefs.ts` (switches + styles, short form "-next,+flap,map=tr,l=k,m=i,d=60") as `GateState.hud` (URL `hud=`; relayed in `streamSettingsQuery` with `hv=1`, so an older page's message leaves it). HudView/Cinematic/inset apply it over the link's look options. `HudOverlays.tsx` in the gate screen's right column (#hud-overlays); the look picker points there. gate.ts can't be imported by verify.mjs (extensionless value imports), so the relay is covered by reading, the HUD by a render with `hud=` | done |
 | 1.22.14 | Changing the flight keeps the stream settings: `forFlight(g, flight)` in `gate.ts` lists what belongs to one flight and drops only that (was a hand-written keep list in GateDesk that missed `hud`, `endBoard`, `show`; the Airport tab kept nothing). A new per-flight setting must be added there; any other is kept by itself. | done |
 | 1.22.15 | With no live reading, `finished()` in `ending.ts` (Tower's summary of this route, else the kept ending) goes to `liveFacts`/`GateScreen` as `done`. The kept ending carries the OFP's `std`, so another OFP on the same route isn't "complete". `flown` in BoardApp is the flight loaded until the touchdown: the Logbook entry and the kept ending use it, not the OFP loaded after. Unsaved flights wait in `ofp-planner:log-waiting` (`LogWaiting`, not for replays). | done |
-| 1.22.16 | The detector starts over for the next flight: `nextFlight()` in `core.ts`, only from the phase "gate": another flight from here is loaded (against `endCtx`, the ends when it landed; not a return to the departure airport), a move after `RULE.turnaround` (10 min), or a take-off (OUT = `leftAt`). `FlightState.flights` counts them; `useFlightFeed` clears the trail when it changes. | this release |
+| 1.22.16 | The detector starts over for the next flight: `nextFlight()` in `core.ts`, only from the phase "gate": another flight from here is loaded (against `endCtx`, the ends when it landed; not a return to the departure airport), a move after `RULE.turnaround` (10 min), or a take-off (OUT = `leftAt`). `FlightState.flights` counts them; `useFlightFeed` clears the trail when it changes. | done |
+| 1.22.17 | **Stream designs**: `src/lib/stream/` (`designs.ts` list, short form `sd=` such as `swiss.top.tapes.arr.nocr`; `classic.ts` and `poster.ts` draw each screen as HTML; `parts.ts` shared parts and icons; `world.ts` map projections; `pops.ts` pop-ups), `StreamScreen.tsx` (`&scene=start\|preview\|share\|flying\|cinematic\|brb\|ending`; morphs the DOM, cuts the windows out with a clip-path), `streamFacts.ts` (real data only, missing figures left out), `StreamDesignCard.tsx` (selector). Relayed with `dv=1`; links without `scene=` are unchanged. Pictures: `public/stream/`, credits in `docs/design/stream/CREDITS.md`. "Over the …" is not worked out yet, so those words are left out. | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

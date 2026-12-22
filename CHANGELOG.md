@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.17 — 2026-12-22
+
+- **Seven stream designs, one choice for the whole stream.** "Stream design" on the gate screen: Livery, Boarding pass, Jet-age poster, Approach chart, Classic light touch, Classic and Swiss. Each has every scene: Start, Flight Preview, Flying, Cinematic, BRB and Ending. Livery is drawn for British Airways, easyJet, Lufthansa, SAS and Saudia; other airlines get Classic there.
+- **A few options beside it:** the Flying strip at the bottom, at the top or in the design's own shape; Cinematic plain or with the cockpit view; Connections, Arrivals or no list on the Ending; photo credits on or off.
+- **One link per OBS scene**, each with a preview. With OFP Tower running, a change of design reaches the open sources live.
+- **Pop-ups in the designs:** flaps, landing gear, spoilers and autobrake, 5 seconds each, with new icons drawn from above.
+- Long flights get a map of the world centred on the route, in the design's own colours.
+- Links you already use in OBS keep their look.
+
 ## 1.22.16 — 2026-12-22
 
 - **A second flight on the same open page starts fresh.** The gate screen and the OBS sources stayed on "arrived" through the next flight's boarding, push-back and taxi, then kept the first flight's off-block and take-off times (so the Logbook got them too), counted the take-off as a go-around and drew the first flight's track. The next flight now begins when its OFP or FMS route from this airport is loaded, when the aircraft leaves the stand after 10 minutes, or when it takes off.

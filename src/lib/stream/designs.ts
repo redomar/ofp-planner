@@ -1,0 +1,75 @@
+/**
+ * 1.22.17: the seven stream designs and what each stream scene draws in them. A design is chosen
+ * once for the whole stream (the gate settings); each source's link says which scene it is.
+ */
+import { chart, livery, poster, swiss } from "./poster";
+import { classic, light, pass } from "./classic";
+import { kit, type AirKey, type DrawOptions, type Kit, type Screens, type StreamFacts } from "./parts";
+
+export const DESIGNS = [
+  { k: "livery", name: "Livery", css: "v", airs: ["ba", "u2", "lh", "sk", "sv"], note: "The airline's own shapes, lettering and aircraft.", draw: livery },
+  { k: "pass", name: "Boarding pass", css: "t", airs: null, note: "Real ticket stock; your landing is stamped on it.", draw: pass },
+  { k: "poster", name: "Jet-age poster", css: "j", airs: null, note: "A six-ink travel poster.", draw: poster },
+  { k: "chart", name: "Approach chart", css: "c", airs: null, note: "The plate from your flight bag, on folded paper.", draw: chart },
+  { k: "light", name: "Classic, light touch", css: "k l", airs: ["ba", "u2", "lh", "sk", "sv"], note: "The sim fills the screen, with one thin strip.", draw: light },
+  { k: "classic", name: "Classic", css: "k", airs: ["ba", "u2", "lh", "sk", "sv"], note: "Your look from before 1.22, redrawn.", draw: classic },
+  { k: "swiss", name: "Swiss", css: "h", airs: ["lx", "ba", "u2", "lh", "sk", "sv"], note: "A strict grid: black, white and one colour.", draw: swiss },
+] as const satisfies readonly { k: string; name: string; css: string; airs: readonly AirKey[] | null; note: string; draw: (p: Kit) => Screens }[];
+export type DesignKey = (typeof DESIGNS)[number]["k"];
+export const isDesign = (v: string | null | undefined): v is DesignKey => DESIGNS.some((d) => d.k === v);
+
+/** The stream's scenes. Screen Share is there so its source can have a link too: it draws nothing. */
+export const STREAM_SCENES = [
+  { k: "start", name: "Start" },
+  { k: "preview", name: "Flight Preview" },
+  { k: "share", name: "Screen Share" },
+  { k: "flying", name: "Flying" },
+  { k: "cinematic", name: "Cinematic" },
+  { k: "brb", name: "BRB" },
+  { k: "ending", name: "Ending" },
+] as const;
+export type StreamScene = (typeof STREAM_SCENES)[number]["k"];
+export const isScene = (v: string | null | undefined): v is StreamScene => STREAM_SCENES.some((s) => s.k === v);
+
+/** What the owner picks for the stream. Short in the link and the relay: "livery.top.tapes.arr.nocr". */
+export interface StreamDesign {
+  design: DesignKey;
+  flying: "bottom" | "top" | "iconic";
+  tapes: boolean;
+  list: "none" | "connections" | "arrivals";
+  credits: boolean;
+}
+export const DEFAULT_DESIGN: StreamDesign = { design: "livery", flying: "bottom", tapes: false, list: "none", credits: true };
+export function designFrom(v: string | null | undefined): StreamDesign {
+  const [k, ...t] = (v ?? "").split(".");
+  if (!isDesign(k)) return DEFAULT_DESIGN;
+  return { design: k, flying: t.includes("top") ? "top" : t.includes("icon") ? "iconic" : "bottom", tapes: t.includes("tapes"), list: t.includes("conn") ? "connections" : t.includes("arr") ? "arrivals" : "none", credits: !t.includes("nocr") };
+}
+/** "" for the default, so nothing is written for a stream that hasn't chosen. */
+export function designTo(d: StreamDesign): string {
+  const s = [d.design, d.flying === "top" && "top", d.flying === "iconic" && "icon", d.tapes && "tapes", d.list === "connections" && "conn", d.list === "arrivals" && "arr", !d.credits && "nocr"].filter(Boolean).join(".");
+  return s === DEFAULT_DESIGN.design ? "" : s;
+}
+
+/** The airline's version of a design; Livery without one is drawn as Classic (it would wear another airline's shapes). */
+export function designFor(k: DesignKey, air: AirKey | null) {
+  const d = DESIGNS.find((x) => x.k === k)!;
+  return k === "livery" && !(air && (d.airs as readonly string[]).includes(air)) ? DESIGNS.find((x) => x.k === "classic")! : d;
+}
+
+/** One screen as HTML, 1920 x 1080. `landing`: just touched down, so Flying shows the landing. */
+export function drawScreen(scene: StreamScene, sd: StreamDesign, x: StreamFacts, o: Pick<DrawOptions, "pops" | "sample" | "proj"> & { landing?: boolean }): string {
+  if (scene === "share") return "";
+  const d = designFor(sd.design, x.air);
+  const p = kit(x, { ...o, strip: sd.flying === "top" ? "top" : "bottom", iconic: sd.flying === "iconic", list: sd.list, credits: sd.credits });
+  const s = d.draw(p);
+  const html =
+    scene === "start" ? s.S()
+    : scene === "preview" ? s.P()
+    : scene === "brb" ? s.B()
+    : scene === "ending" ? s.E()
+    : scene === "cinematic" ? (sd.tapes ? (d.css === "v" ? `<div class="v-air a-${p.known}">${p.cock()}</div>` : p.cock()) : s.C())
+    : (o.landing ? s.L() : sd.flying === "iconic" ? s.I() : s.F()) + (o.pops.length ? s.O() : "");
+  const air = d.airs ? (x.air && (d.airs as readonly string[]).includes(x.air) ? x.air : d.k === "swiss" ? "lx" : "ba") : "ba";
+  return `<div class="s ${d.css} air-${air}">${html}</div>`;
+}

@@ -38,6 +38,9 @@ import { FidsBoard } from "./board/FidsBoard";
 import type { FlightContext } from "@/lib/feed/core";
 import { useObsScene } from "@/lib/feed/obs";
 import { HudOverlays } from "@/components/board/HudOverlays";
+import { StreamDesignCard } from "@/components/board/StreamDesignCard";
+import { StreamScreen } from "@/components/board/StreamScreen";
+import { isScene, type StreamScene } from "@/lib/stream/designs";
 import { sendRelay, useRelay } from "@/lib/feed/relay";
 import { CLOCK_FEED, feedFromParams, useFlightFeed, type FeedConfig } from "@/lib/feed/useFlightFeed";
 import { GateViewScreen, shownNow } from "./board/GateViews";
@@ -316,6 +319,14 @@ export function BoardApp() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
     if (v && v.trim()) setAsScene(v.trim().slice(0, 40));
   }, []);
+  // 1.22.17: &scene=flying: this source is that scene of the stream, in the design chosen on the page. Only links
+  // with it change: the ones from before keep their looks
+  const [drawn, setDrawn] = useState<StreamScene | null>(null);
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("scene");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
+    if (isScene(v)) setDrawn(v);
+  }, []);
   const obsLive = useObsScene();
   const obsScene = asScene ?? obsLive;
   // with no Finder flight or OFP (or pinned to it), the flight programmed in the aircraft's FMS (OFP
@@ -457,11 +468,12 @@ export function BoardApp() {
   // from before 1.15: "refresh this source".
   const screenId = useRef("");
   const screenAs = useRef<string | null>(null);
+  const screenScene = useRef<string | null>(null);
   const [screens, setScreens] = useState<OpenScreen[]>([]);
   const [olderSeen, setOlderSeen] = useState<number | null>(null);
   const helloAt = useRef<number[]>([]);
   const hereMsg = useCallback(
-    () => ({ kind: "here", id: screenId.current, as: screenAs.current, view: latestGate.current.view, v: APP_VERSION }),
+    () => ({ kind: "here", id: screenId.current, as: screenAs.current, view: screenScene.current ? `scene:${screenScene.current}` : latestGate.current.view, v: APP_VERSION }),
     [],
   );
   const onRelay = useCallback(
@@ -500,6 +512,8 @@ export function BoardApp() {
     if (!relayOpen || !screen) return;
     if (!screenId.current) screenId.current = Math.random().toString(36).slice(2, 10);
     screenAs.current = new URLSearchParams(window.location.search).get("as")?.trim().slice(0, 40) || null;
+    const sc = new URLSearchParams(window.location.search).get("scene");
+    screenScene.current = isScene(sc) ? sc : null;
     sendRelay({ kind: "hello" });
     sendRelay(hereMsg());
   }, [relayOpen, screen, hereMsg]);
@@ -571,6 +585,11 @@ export function BoardApp() {
     const q = gateToParams({ ...gate, view }, now, { tab: "gate", screen: "1", feed: "auto", who: feedCfg.who });
     return `${typeof window === "undefined" ? "" : window.location.origin}/board?${q}`;
   };
+  // 1.22.17: a scene of the stream in the chosen design
+  const sceneUrl = (scene: StreamScene) => {
+    const q = gateToParams({ ...gate, view: "full" }, now, { tab: "gate", screen: "1", feed: "auto", who: feedCfg.who, scene });
+    return `${typeof window === "undefined" ? "" : window.location.origin}/board?${q}`;
+  };
   const [rehearseRate, setRehearseRate] = useState<number | null>(null);
   // an OFP or a timetable flight on its way (the page would grow above the right column on a phone)
   // and a live feed's first reading (at most 2.5 s): the controls fold by where the aircraft is
@@ -623,6 +642,18 @@ export function BoardApp() {
 
   if (screen) {
     if (!ready) return null;
+    if (drawn)
+      return createPortal(
+        <TrafficPlaces.Provider value={places}>
+          <div className="screen-root is-overlay">
+            <ScreenModeClass overlay />
+            <div className="gs-frame">
+              {flight && drawn !== "share" && <StreamScreen scene={drawn} design={gate.sd} flight={flight} state={shownGate} now={now} wx={gateWx} live={live.state} source={live.using} plan={live.plan} summary={live.summary} probe={live.probe} mcdu={live.mcdu} events={live.events} towerTraffic={live.traffic} stands={live.stands} />}
+            </div>
+          </div>
+        </TrafficPlaces.Provider>,
+        document.body,
+      );
     return createPortal(
       <TrafficPlaces.Provider value={places}>
         <div className={cx("screen-root", overSim && "is-overlay")}>
@@ -848,6 +879,7 @@ export function BoardApp() {
                     onFeed={setFeedCfg}
                   />
                   {flight && <WrittenOn gate={gate} flight={flight} dataFlight={baseFlight ?? planFlight} now={now} left={!!live.state && (live.state.stage !== "ready" || live.state.stamps.out != null)} autoReg={autoReg} airlineCode={airlineCode} namesApply={namesApply} onPatch={patch} />}
+                  {flight && <StreamDesignCard gate={gate} shown={shownGate} flight={flight} now={now} wx={gateWx} relayOpen={relayOpen} sceneUrl={sceneUrl} onPatch={patch} />}
                   {flight && <HudOverlays gate={gate} relayOpen={relayOpen} hasFlight={!!flight} lookUrl={lookUrl} onPatch={patch} />}
                   <SendToObs
                     gate={gate}
