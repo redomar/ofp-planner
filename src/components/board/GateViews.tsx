@@ -1900,7 +1900,7 @@ function LookScreen(p: ViewProps & { look: Look; back?: number | null; stepFrom?
 /* ---------- 1.13: the ending screen ---------- */
 
 /** The default sign-off under the game window. */
-export const BYE = "That's the stream for today. Thanks for flying along, catch me next time!";
+export const BYE = "That's the stream for today. Thanks for watching, catch me next time!";
 
 /**
  * The ending screen: a window for the game top left, the sign-off under it, and on the right the

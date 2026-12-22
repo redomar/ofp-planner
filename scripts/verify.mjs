@@ -2483,6 +2483,14 @@ async function run() {
         await theirs.nth(i).and(pc.locator("[aria-checked=true]")).waitFor({ timeout: 4000 }).catch(() => bad.push(`${group} ${a[i]} doesn't reach the PC`));
       }
     }
+    {
+      const name = "Show the game in a window on the Ending";
+      const pcBox = card.getByRole("checkbox", { name });
+      const was = await pcBox.isChecked();
+      await t.getByRole("switch", { name }).click();
+      const ok = await pc.waitForFunction(([n, w]) => [...document.querySelectorAll("#stream-design input[type=checkbox]")].find((e) => e.closest("label").textContent.includes(n))?.checked === !w, [name, was], { timeout: 4000 }).then(() => true, () => false);
+      if (was || !ok) bad.push(`the Ending's window doesn't reach the PC (${was})`);
+    }
     bad.length ? fail(`tablet: ${bad.join(" | ")}`) : pass("tablet: the seven designs and every option have the site's names and reach the gate screen");
 
     // the HUD's switches: the same list, each one reaches the gate screen
@@ -2500,6 +2508,9 @@ async function run() {
     const boxes = t.locator("#p-hud .sw input");
     for (let i = (await boxes.count()) - 1; i >= 0; i--) if (await boxes.nth(i).isEnabled()) await boxes.nth(i).click();
     before && (await same()) ? pass("tablet: the HUD's switches are the site's, and each reaches the gate screen") : fail(`tablet: HUD ${await list(t, "#p-hud .sw")} / ${await list(pc, "#ho-b .ho-sw")}`);
+
+    const named = await t.evaluate(() => [["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5], ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0], ["Mozilla/5.0 (iPad; CPU OS 12_0 like Mac OS X)", 5], ["Mozilla/5.0 (Linux; Android 15)", 5]].map(([userAgent, maxTouchPoints]) => deviceName({ userAgent, maxTouchPoints })).join());
+    named === "iPad,Mac,iPad,Android" ? pass("tablet: an iPad is named iPad and a Mac is named Mac") : fail(`tablet: names ${named}`);
 
     // parts it doesn't know go back as they came; a reload needs no code
     for (const f of open) f(last.replace('"q":"', '"q":"zz=keep%2Bme&'));
@@ -2588,7 +2599,7 @@ async function run() {
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900] };
-    const open = async (k, state, q, { relay = null, change = false } = {}) => {
+    const open = async (k, state, q, { relay = null, change = false, traffic = "" } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
       const now = Date.now();
       const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
@@ -2600,6 +2611,7 @@ async function run() {
       const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
       await ctx.addInitScript(SEED);
       await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
+      await ctx.route(/vatsim\.net|ivao\.aero/, (r) => r.abort()); // the real traffic would come and go in the lists
       const said = [];
       await ctx.routeWebSocket(/localhost:47800/, (ws) => {
         const send = (m) => ws.send(JSON.stringify(m));
@@ -2607,6 +2619,12 @@ async function run() {
         send({ type: "hello", app: "OFP Tower" });
         send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1, "L:S_OH_EXT_LT_LANDING_L": 0, "L:S_OH_EXT_LT_LANDING_R": 0, "L:S_OH_EXT_LT_NOSE": 0, "L:S_OH_EXT_LT_RWY_TURNOFF": 0, "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "KOHLSMAN SETTING MB:1": 1013.25 } });
         if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
+        // flights at the destination: leaving ("dep"), coming in ("arr")
+        const row = (i, x) => ({ callsign: `BAW${100 + i}`, parking: `Gate A${i}`, state: "sleep", ...x });
+        if (traffic) send({ type: "traffic", airport: d, aircraft: [
+          ...(/dep/.test(traffic) ? [1, 2, 3, 4, 5].map((i) => row(i, { from: d, to: "EGLL", etd: now / 1000 + i * 600, lat: AP[d][0], lon: AP[d][1], onGround: true })) : []),
+          ...(/arr/.test(traffic) ? [6, 7, 8, 9].map((i) => row(i, { from: "EGKK", to: d, eta: now / 1000 + i * 300, lat: AP[d][0] + i / 4, lon: AP[d][1], alt: 20_000, gs: 380, onGround: false })) : []),
+        ] });
         if (change) setTimeout(() => send({ type: "probe", v: change === true ? { "L:S_FC_FLAPS": 2 } : change }), 2500);
         if (relay) setTimeout(() => send({ type: "relay", channel: "stream", msg: { kind: "settings", q: relay } }), 1500);
       });
@@ -2646,6 +2664,53 @@ async function run() {
         await o.ctx.close();
       }
     bad.length ? fail(`stream designs: ${bad.join(" | ")}`) : pass(`stream designs: seven designs x six scenes draw without errors; Start and Ending solid, the game shows through the rest (${JSON.stringify(seenClear)})`);
+    // 1.23.3: the Ending's window for the game: the same quarter of the screen in every design, and nothing else see-through
+    {
+      const bad = [];
+      const hole = async (page) => {
+        const b64 = (await page.screenshot({ omitBackground: true })).toString("base64");
+        return page.evaluate(async (src) => {
+          const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob());
+          const c = new OffscreenCanvas(1920, 1080).getContext("2d");
+          c.drawImage(im, 0, 0);
+          const d = c.getImageData(0, 0, 1920, 1080).data;
+          const r = [1e4, 1e4, -1, -1];
+          for (let i = 0; i < 1920 * 1080; i++) if (d[i * 4 + 3] === 0) { const x = i % 1920, y = Math.floor(i / 1920); r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x + 1); r[3] = Math.max(r[3], y + 1); }
+          return `${r[0]},${r[1]} ${r[2] - r[0]}x${r[3] - r[1]}`;
+        }, b64);
+      };
+      const jobs = ["livery", "pass", "poster", "chart", "light", "classic", "swiss"].flatMap((d) => [[d, "conn"], [d, "nolist"]]);
+      await Promise.all(Array.from({ length: 3 }, async () => {
+        for (let j; (j = jobs.shift()); ) {
+          const [d, list] = j;
+          const o = await open(d === "swiss" ? "lx" : "u2", "cruise", `scene=ending&sd=${d}.${list}.win`, { traffic: "dep,arr" });
+          const h = await hole(o.page);
+          const n = await o.page.locator(".sd .bd p").count();
+          const under = await o.page.evaluate(() => [...document.querySelectorAll(".sd .bd p, .sd .kv")].filter((e) => { const q = e.getBoundingClientRect(); return q.bottom > 1080 || q.right > 1920 || (q.right > 900 && q.left < 1860 && q.bottom > 60 && q.top < 600); }).length);
+          if (h !== "900,60 960x540" || (list === "conn" ? n < 4 : n) || under || o.errors.length) bad.push(`${d}.${list}: window ${h}, ${n} rows, ${under} misplaced ${o.errors[0] ?? ""}`);
+          await o.ctx.close();
+        }
+      }));
+      bad.length ? fail(`stream designs: the Ending's window ${bad.join(" | ")}`) : pass("stream designs: the Ending's window for the game is 960 x 540 at 900, 60 in every design, with and without a list, nothing over it");
+    }
+    // the Ending's lists: both in turn unless one is chosen; the only one with flights stays
+    {
+      const heads = async (page) => (await page.locator(".sd .bd h4").allTextContents()).map((h) => h.split(" ")[0]).join();
+      const o = await open("u2", "cruise", "scene=ending&sd=classic", { traffic: "dep,arr" });
+      const first = await heads(o.page);
+      const other = first === "Arrivals" ? "Connections" : "Arrivals";
+      const turned = await o.page.waitForFunction((w) => document.querySelector(".sd .bd h4")?.textContent.startsWith(w), other, { timeout: 23_000 }).then(() => true, () => false);
+      await o.ctx.close();
+      const fixed = [];
+      for (const [sd, traffic] of [["classic.arr", "dep,arr"], ["classic.conn", "dep,arr"], ["classic", "dep"], ["classic", "arr"], ["classic.nolist", "dep,arr"]]) {
+        const r = await open("u2", "cruise", `scene=ending&sd=${sd}`, { traffic });
+        fixed.push(await heads(r.page));
+        await r.ctx.close();
+      }
+      /^(Arrivals|Connections)$/.test(first) && turned && fixed.join("|") === "Arrivals|Connections|Connections|Arrivals|"
+        ? pass("stream designs: the Ending shows the connections and the arrivals in turn by default, only one when chosen, and the one that has flights when the other has none")
+        : fail(`stream designs: the Ending's lists ${JSON.stringify({ first, turned, fixed })}`);
+    }
     // 28 min before push-back is Boarding: the plate's step in navy, Swiss's in its colour, and only that one
     {
       const c = await open("u2", "gate", "scene=start&sd=chart");
@@ -2745,6 +2810,23 @@ async function run() {
       await card.getByRole("button", { name: "Copy the Flying link" }).click();
       const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
       const drawnAs = await card.locator(".sd .s").getAttribute("class");
+      // the Ending's own choices, as its link has them
+      const ends = [];
+      const end = async () => {
+        await card.getByRole("button", { name: "Copy the Ending link" }).click();
+        ends.push(new URL(await page.evaluate(() => navigator.clipboard.readText())).searchParams.get("sd"));
+      };
+      const group = card.getByRole("radiogroup", { name: "Ending", exact: true });
+      const byDefault = await group.locator("[aria-checked=true]").textContent();
+      for (const l of ["No list", "Arrivals", "Connections", "Both, in turn"]) {
+        await group.getByRole("radio", { name: l }).click();
+        await end();
+      }
+      await card.getByLabel(/Show the game in a window/).check();
+      await end();
+      byDefault === "Both, in turn" && ends.join() === "swiss.top.tapes.nolist.nocr,swiss.top.tapes.arr.nocr,swiss.top.tapes.conn.nocr,swiss.top.tapes.nocr,swiss.top.tapes.win.nocr"
+        ? pass(`stream designs: the Ending at ${w}: both in turn by default; each list and the game's window go into its link`)
+        : fail(`stream designs: the Ending's choices ${w} ${byDefault} ${ends}`);
       n === 7 && url.searchParams.get("scene") === "flying" && url.searchParams.get("sd") === "swiss.top.tapes.nocr" && url.searchParams.get("screen") === "1" && /^s h air-lx/.test(drawnAs ?? "")
         ? pass(`stream designs: the selector at ${w}: seven designs, the preview follows, a scene's link carries the choice (${url.searchParams.get("sd")})`)
         : fail(`stream designs: selector ${w} ${JSON.stringify({ n, url: String(url), drawnAs })}`);

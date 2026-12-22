@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.3 — 2026-12-22
+
+- **The stream designs' Ending can show the game in a window,** for passengers getting off while the numbers are up. Turn on "Show the game in a window on the Ending" under Stream design. It is a quarter of the screen (960 × 540, 16:9), in the same place in all seven designs, so OBS is set up once: the game at 900, 60, below this source.
+- **The Ending shows connections and arrivals by default,** in turn, 20 seconds each. If only one of them has flights, that one stays. Connections only, Arrivals only and No list are still there. A stream that was on "No list" now shows both: choose "No list" again to hide them.
+- **"Thanks for watching"** instead of "Thanks for flying" in every design, and in the older ending screen's own sign-off (yours, if you wrote one, stays).
+- The tablet page has the same choices, and calls a Mac "Mac" instead of "iPad" (once OFP Tower's copy is updated).
+
 ## 1.23.2 — 2026-12-22
 
 - **The stream designs show every cockpit change.** Seat belts, no smoking, exit lights, parking brake, doors, all the lights, engines, APU, bleed, packs, batteries, anti-ice, probe heat, autopilots, autothrust, altimeter, transponder, squawk and radio frequencies now pop up in the Flying scene, next to flaps, gear, spoilers and autobrake. Before, all but those four were dropped.

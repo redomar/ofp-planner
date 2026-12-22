@@ -36,18 +36,21 @@ export interface StreamDesign {
   design: DesignKey;
   flying: "bottom" | "top" | "iconic";
   tapes: boolean;
-  list: "none" | "connections" | "arrivals";
+  /** "both": the connections, then the arrivals, in turn. */
+  list: "both" | "none" | "connections" | "arrivals";
+  /** A window for the game on the Ending. */
+  window: boolean;
   credits: boolean;
 }
-export const DEFAULT_DESIGN: StreamDesign = { design: "livery", flying: "bottom", tapes: false, list: "none", credits: true };
+export const DEFAULT_DESIGN: StreamDesign = { design: "livery", flying: "bottom", tapes: false, list: "both", window: false, credits: true };
 export function designFrom(v: string | null | undefined): StreamDesign {
   const [k, ...t] = (v ?? "").split(".");
   if (!isDesign(k)) return DEFAULT_DESIGN;
-  return { design: k, flying: t.includes("top") ? "top" : t.includes("icon") ? "iconic" : "bottom", tapes: t.includes("tapes"), list: t.includes("conn") ? "connections" : t.includes("arr") ? "arrivals" : "none", credits: !t.includes("nocr") };
+  return { design: k, flying: t.includes("top") ? "top" : t.includes("icon") ? "iconic" : "bottom", tapes: t.includes("tapes"), list: t.includes("conn") ? "connections" : t.includes("arr") ? "arrivals" : t.includes("nolist") ? "none" : "both", window: t.includes("win"), credits: !t.includes("nocr") };
 }
 /** "" for the default, so nothing is written for a stream that hasn't chosen. */
 export function designTo(d: StreamDesign): string {
-  const s = [d.design, d.flying === "top" && "top", d.flying === "iconic" && "icon", d.tapes && "tapes", d.list === "connections" && "conn", d.list === "arrivals" && "arr", !d.credits && "nocr"].filter(Boolean).join(".");
+  const s = [d.design, d.flying === "top" && "top", d.flying === "iconic" && "icon", d.tapes && "tapes", d.list === "connections" && "conn", d.list === "arrivals" && "arr", d.list === "none" && "nolist", d.window && "win", !d.credits && "nocr"].filter(Boolean).join(".");
   return s === DEFAULT_DESIGN.design ? "" : s;
 }
 
@@ -57,11 +60,18 @@ export function designFor(k: DesignKey, air: AirKey | null) {
   return k === "livery" && !(air && (d.airs as readonly string[]).includes(air)) ? DESIGNS.find((x) => x.k === "classic")! : d;
 }
 
-/** One screen as HTML, 1920 x 1080. `landing`: just touched down, so Flying shows the landing. */
-export function drawScreen(scene: StreamScene, sd: StreamDesign, x: StreamFacts, o: Pick<DrawOptions, "pops" | "sample" | "proj"> & { landing?: boolean }): string {
+/** The list the Ending shows now: with both in turn, the one whose turn it is, or the only one with flights. */
+export function listNow(list: StreamDesign["list"], turn: "dep" | "arr", x: Pick<StreamFacts, "connections" | "arrivals">): DrawOptions["list"] {
+  if (list !== "both") return list;
+  if (!x.connections.length || !x.arrivals.length) return x.arrivals.length ? "arrivals" : "connections";
+  return turn === "arr" ? "arrivals" : "connections";
+}
+
+/** One screen as HTML, 1920 x 1080. `landing`: just touched down, so Flying shows the landing. `turn`: whose turn it is when the Ending shows both lists. */
+export function drawScreen(scene: StreamScene, sd: StreamDesign, x: StreamFacts, o: Pick<DrawOptions, "pops" | "sample" | "proj"> & { landing?: boolean; turn?: "dep" | "arr" }): string {
   if (scene === "share") return "";
   const d = designFor(sd.design, x.air);
-  const p = kit(x, { ...o, strip: sd.flying === "top" ? "top" : "bottom", iconic: sd.flying === "iconic", list: sd.list, credits: sd.credits });
+  const p = kit(x, { ...o, strip: sd.flying === "top" ? "top" : "bottom", iconic: sd.flying === "iconic", list: listNow(sd.list, o.turn ?? "dep", x), turns: sd.list === "both", window: sd.window, credits: sd.credits });
   const s = d.draw(p);
   const html =
     scene === "start" ? s.S()

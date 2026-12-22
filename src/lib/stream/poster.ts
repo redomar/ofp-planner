@@ -66,6 +66,14 @@ export function chart(p: Kit): Screens {
     E: () => {
       const land: Field[] = [...some("G force", x.g), ...(x.bounces != null ? ([["Bounces", String(x.bounces)]] as Field[]) : []), ...some("Runway", x.runway)];
       const after: Field[] = [...some("On stand", x.stand), ...some("Against plan", p.early), ...p.wxField];
+      if (p.o.window)
+        return (
+          b(0, 0, 1920, 1080, "c-pg") +
+          sheet(44, 44, 806, 572, "c-fr", `${hd("Thanks for watching", x.flight).replace("max-width:1300px", "max-width:540px")}<div class="c-er" style="border:0">${p.fpm ? `<div class="c-sm"><b>${p.feel} landing</b><span>${p.fpm} fpm</span></div>` : ""}${tb(land)}${tb(after)}<div style="padding:30px 40px 0;color:#1a3557">${p.scale(690, ["#9cc9b4", "#e9cf8a", "#dd9a8c"])}</div></div>`, "", "rotate(.6deg) translate(-4px,6px)") +
+          // the sheet's edge and frame are 16 px, so the window is exactly the shared one
+          sheet(884, 44, 992, 572, "c-fr", `<div class="win" style="position:relative;height:540px">${p.hole("wing.jpg")}</div>`, "", "rotate(.5deg) translate(4px,6px)") +
+          sheet(44, 652, 1832, 388, "c-fr", `<div class="c-endw"><div class="c-er">${p.hasList ? p.list() : `<div style="padding:70px 50px 0">${p.rwy(840, 180, { road: "#d5dbe2", paint: "#1a3557" })}</div>`}</div><div><div class="c-pr">${p.prof(780, 150, 1, { top: 40, j: 28 })}</div>${tb(x.sum, "two")}</div></div>`, "", "rotate(-.3deg) translate(4px,6px)")
+        );
       return (
         b(0, 0, 1920, 1080, "c-pg") +
         sheet(
@@ -74,7 +82,7 @@ export function chart(p: Kit): Screens {
           1832,
           1000,
           "c-fr",
-          `${hd("Thanks for flying", x.flight)}<div class="c-end"><div style="position:relative;width:1180px;height:617px;overflow:hidden"><img src="/stream/sunset.jpg" alt=""></div><div class="c-er">${p.fpm ? `<div class="c-sm"><b>${p.feel} landing</b><span>${p.fpm} fpm</span></div>` : ""}${tb(land)}${tb(after)}${p.hasList ? p.list() : `<div style="padding:26px 30px 0">${p.scale(552, ["#9cc9b4", "#e9cf8a", "#dd9a8c"])}<div style="height:30px"></div>${p.rwy(552, 112, { road: "#d5dbe2", paint: "#1a3557" })}</div>`}</div></div><div class="c-end2"><div style="padding:26px 50px;color:#1a3557">${p.prof(1080, 140, 1, { top: 40, j: 30 })}</div>${tb(x.sum, "two")}</div>${crease("66.6%", "50%")}`,
+          `${hd("Thanks for watching", x.flight)}<div class="c-end"><div style="position:relative;width:1180px;height:617px;overflow:hidden"><img src="/stream/sunset.jpg" alt=""></div><div class="c-er">${p.fpm ? `<div class="c-sm"><b>${p.feel} landing</b><span>${p.fpm} fpm</span></div>` : ""}${tb(land)}${tb(after)}${p.hasList ? p.list() : `<div style="padding:26px 30px 0">${p.scale(552, ["#9cc9b4", "#e9cf8a", "#dd9a8c"])}<div style="height:30px"></div>${p.rwy(552, 112, { road: "#d5dbe2", paint: "#1a3557" })}</div>`}</div></div><div class="c-end2"><div style="padding:26px 50px;color:#1a3557">${p.prof(1080, 140, 1, { top: 40, j: 30 })}</div>${tb(x.sum, "two")}</div>${crease("66.6%", "50%")}`,
           "",
           "rotate(.7deg) translate(4px,6px)",
         )
@@ -166,6 +174,9 @@ const SHAPES: Record<Exclude<AirKey, "lx">, Shapes> = {
   },
 };
 
+/** Where the aircraft stands on the Ending with a window for the game: x, y, width. */
+const END_PLANE: Record<Exclude<AirKey, "lx">, [number, number, number]> = { ba: [40, 570, 820], u2: [30, 570, 820], lh: [40, 570, 800], sk: [40, 570, 800], sv: [30, 580, 820] };
+
 export function livery(p: Kit): Screens {
   const { x } = p;
   const key = x.air && x.air !== "lx" ? x.air : "ba";
@@ -238,11 +249,26 @@ export function livery(p: Kit): Screens {
       ),
     E: () => {
       const px = m ? 1000 : 96;
+      if (p.o.window) {
+        // the aircraft and the airline's shapes sit lower, clear of the words and the list
+        const [ax, ay, aw] = END_PLANE[key];
+        return V(
+          page() +
+            `<div style="position:absolute;inset:0;transform:translateY(${key === "u2" ? 20 : 60}px)">${th.low()}</div>` +
+            (p.plane ? b(ax, ay, aw, 0, "v-pl", `<img src="${p.plane}" alt="" style="width:100%;display:block">`, "filter:drop-shadow(0 26px 18px #0a1c4a4d)") : "") +
+            b(56, 50, 800, 0, "v-h1 fit", "Thanks<br>for watching", "font-size:128px;line-height:.96") +
+            b(62, 318, 790, 0, "v-fx", `${p.fpm ? `<p class="v-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`) +
+            p.gameWindow("v-win") +
+            (p.hasList ? b(900, 626, 960, 0, "v-bd", p.list()) : b(900, 626, 960, 250, "", p.flown())) +
+            b(96, 976, 1728, 0, "v-ft", kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "")) +
+            by("left:30px;top:14px"),
+        );
+      }
       return V(
         page() +
           (key === "ba" && !p.hasList ? th.big() : th.low()) +
           plane("E") +
-          (p.hasList ? b(px - 6, 56, 860, 0, "v-h1", "Thanks for flying", "font-size:106px") : b(px - 8, 56, 860, 0, "v-h1", "Thanks<br>for flying", "font-size:160px;line-height:.96")) +
+          (p.hasList ? b(px - 6, 56, 860, 0, "v-h1 fit", "Thanks for watching", "font-size:106px") : b(px - 8, 56, 860, 0, "v-h1 fit", "Thanks<br>for watching", "font-size:160px;line-height:.96")) +
           b(px, p.hasList ? 196 : 400, 860, 0, "v-fx", `${p.fpm ? `<p class="v-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`) +
           (p.hasList ? b(px, 398, 820, 0, "v-bd", p.list()) : "") +
           b(96, 966, 1728, 0, "v-ft", kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "")) +
@@ -334,10 +360,18 @@ export function poster(p: Kit): Screens {
     L: () => p.live("touch.jpg", p.slim() + burst(1650, p.down ? 820 : 738, 232, -7)),
     C: () => p.live("sunset.jpg", nm(70, 40, 250, x.big) + b(86, 300, 1700, 0, "j-tx", p.join(p.overOr, p.landing || null), "font-size:42px")),
     B: () => b(0, 0, 1920, 1080, "j-bg") + art("p_sun.webp", 0, 0, 1920, 1080) + p.win(716, 60, 1130, 636, "wing.jpg", "j-win") + nm(60, 56, 168, "Back<br>in a<br>jiffy", 640) + b(70, 860, 1780, 166, "j-tk", `${kvs(x.brb)}${x.eta ? `<em>${p.lands} ${x.eta}</em>` : ""}`),
-    E: () =>
+    E: () => p.o.window ?
+      b(0, 0, 1920, 1080, "j-bg") +
+      art("p_sun.webp", 0, 0, 1920, 1080) +
+      nm(64, 40, 122, "Thanks<br>for watching", 780) +
+      burst(p.hasList ? 592 : 240, p.hasList ? 290 : 330, p.hasList ? 236 : 440, 8) +
+      p.gameWindow("j-win", 14) +
+      (p.hasList ? b(64, 538, 776, 0, "j-bdb", p.list()) : "") +
+      b(70, 880, 1780, 160, "j-tk j-tk6", `${kvs(end)}${p.early ? `<em>${p.cap(p.early)}</em>` : ""}`)
+    :
       b(0, 0, 1920, 1080, "j-bg") +
       art(x.air === "ba" ? "p_nose.webp" : "p_sun.webp", 0, 0, 1920, 1080) +
-      nm(64, 40, 150, "Thanks<br>for flying") +
+      nm(64, 40, 150, "Thanks<br>for watching") +
       (p.hasList ? burst(1440, 40, 270, 8) + b(1172, 350, 686, 0, "j-bdb", p.list()) : burst(1480, 330, 320, 8)) +
       b(70, 860, 1780, 166, "j-tk j-tk6", `${kvs(end)}${p.early ? `<em>${p.cap(p.early)}</em>` : ""}`),
   };
@@ -403,10 +437,17 @@ export function swiss(p: Kit): Screens {
       p.win(760, 0, 1160, 652, "wing.jpg") +
       b(44, 30, 720, 0, "h-xl", "Be<br>right<br>back", "font-size:214px") +
       b(760, 700, 1104, 0, "", tab([...x.brb, ...some(p.lands, x.eta)])),
-    E: () =>
+    E: () => p.o.window ?
+      b(0, 0, 1920, 1080, "h-w") +
+      b(46, 52, 800, 0, "h-xl", "Thanks<br>for<br>watching", "font-size:140px") +
+      (p.fpm ? b(0, 456, 840, 132, "h-red", `<b>${p.fpm}</b><p>feet a minute<br>${p.join(p.feel, p.gText, p.bounce)}</p>`, "padding-left:56px") : "") +
+      b(56, 616, 784, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...some("On stand", x.stand), ...some("Against the plan", p.early), ...p.wxShort], "sm")) +
+      p.gameWindow() +
+      (p.hasList ? b(900, 636, 960, 0, "", p.list("", 7)) : p.photo("sunset.jpg", "left:900px;top:640px;width:960px;height:380px;object-position:72% 60%"))
+    :
       p.photo("sunset.jpg", `left:0;width:1160px;height:${p.hasList ? 700 : 1080}px;object-position:72% ${p.hasList ? 70 : 50}%`) +
       (p.hasList ? b(0, 700, 1160, 380, "h-w", `<div style="padding:26px 50px 0 56px">${p.list()}</div>`) : "") +
-      b(1160, 0, 760, 1080, "h-w", `<div class="h-xl" style="font-size:136px;padding:30px 0 0 46px">Thanks<br>for<br>flying</div>`) +
+      b(1160, 0, 760, 1080, "h-w", `<div class="h-xl" style="font-size:136px;padding:30px 0 0 46px">Thanks<br>for<br>watching</div>`) +
       (p.fpm ? b(1160, 424, 760, 132, "h-red", `<b>${p.fpm}</b><p>feet a minute<br>${p.join(p.feel, p.gText, p.bounce)}</p>`) : "") +
       b(1210, 590, 660, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...some("On stand", x.stand), ...some("Against the plan", p.early), ...p.wxShort], "sm")),
   };

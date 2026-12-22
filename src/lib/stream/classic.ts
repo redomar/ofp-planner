@@ -61,13 +61,23 @@ export function classic(p: Kit): Screens {
       p.win(70, 54, 1240, 698, "wing.jpg", "k-win") +
       b(70, 790, 1240, 236, "k-card k-pv", `<div class="k-dest" style="font-size:112px;line-height:1.1">Be right back</div><div class="k-st">${x.eta ? `<small>${p.lands} ${x.eta}</small>` : ""}<b class="fit" style="max-width:330px">${x.status}</b></div>`) +
       (x.brb.length ? b(1350, 790, 506, 236, "k-card", `<div class="k-row k-g2">${kvs(x.brb)}</div>`) : ""),
-    E: () =>
+    E: () => o.window ?
+      b(0, 0, 1920, 1080, "k-field") +
+      b(0, 0, 24, 1080, "k-red") +
+      b(80, 58, 780, 0, "k-air fit", air(44)) +
+      b(76, 150, 790, 0, "k-dest", "Thanks<br>for watching", "font-size:128px;line-height:.98") +
+      b(80, 440, 760, 0, "k-row k-g2", kvs(x.sum)) +
+      landingCard(p, 80, 690, 560) +
+      p.gameWindow("k-win") +
+      (p.hasList ? b(900, 634, 960, 0, "k-bd", p.list()) : b(900, 634, 960, 244, "", p.flown())) +
+      (arrived.length ? b(80, 912, 1780, 130, "k-st k-arr", arrived.map((v) => `<p><small>${v[0]}</small><b>${v[1]}</b></p>`).join("")) : "")
+    :
       p.photo("sunset.jpg", "left:70px") +
       b(0, 0, 760, 1080, "k-field") +
       b(760, 0, 12, 1080, "k-red") +
       b(0, 0, 24, 1080, "k-red") +
       b(80, 58, 660, 0, "k-air fit", air(44)) +
-      b(76, 150, 680, 0, "k-dest", "Thanks<br>for flying", "font-size:128px;line-height:.98") +
+      b(76, 150, 640, 0, "k-dest fit", "Thanks<br>for watching", "font-size:128px;line-height:.98") +
       b(80, 440, 620, 0, "k-row k-g2", kvs(x.sum)) +
       (p.hasList ? b(80, 690, 640, 0, "k-bd", p.list()) : b(80, 680, 620, 340, "k-map", p.map(620, 340, 1, { fs: 24 }))) +
       landingCard(p, 1476, 44) +
@@ -106,11 +116,22 @@ export function light(p: Kit): Screens {
     L: () => p.live("touch.jpg", p.slim() + pill(`Landed in ${x.to}`) + landingCard(p, 38, top ? 900 : 828, 390, "l-sm")),
     C: () => p.live("sunset.jpg", b(110, 60, 1740, 0, "l-huge fit", x.big) + b(126, 372, 1700, 0, "l-cap", p.join(p.overOr, p.landing || null))),
     B: () => p.live("wing.jpg", pill("Be right back", 40) + b(60, 150, 1000, 0, "l-huge", "Back<br>soon", "font-size:200px;line-height:.9") + over() + strip()),
-    E: () =>
+    E: () => p.o.window ?
+      p.photo("sky.webp") +
+      (p.plane ? b(50, 500, 800, 0, "", `<img src="${p.plane}" alt="" style="width:100%;display:block">`) : "") +
+      pill(`${way}, complete`, 40) +
+      b(44, 130, 820, 0, "l-huge", "Thanks<br>for watching", "font-size:124px;line-height:.95;color:var(--k4);text-shadow:none") +
+      b(52, 386, 800, 0, "l-fx", facts.map((t) => `<p class="fit">${t}</p>`).join("")) +
+      landingCard(p, 44, 740, 390, "l-sm") +
+      p.gameWindow("l-win") +
+      (p.hasList ? b(900, 628, 960, 0, "l-card l-bd", p.list()) : b(900, 628, 960, 276, "l-card", p.flown())) +
+      (sum.length ? b(44, 930, 1832, 0, "l-card l-sum", kvs(sum)) : "") +
+      p.credit("right:24px;top:7px;--dark:1")
+    :
       (x.air === "ba"
         ? p.photo("cloud.jpg", "left:-140px;top:-20px;width:2060px;height:1159px")
         : p.photo("sky.webp") + (p.plane ? b(70, 330, 960, 0, "", `<img src="${p.plane}" alt="" style="width:100%;display:block">`) : "")) +
-      b(1060, 60, 840, 0, "l-huge", "Thanks<br>for flying", `font-size:${p.hasList ? 120 : 150}px;line-height:.95;color:var(--k4);text-shadow:none`) +
+      b(1060, 60, 840, 0, "l-huge", "Thanks<br>for watching", `font-size:${p.hasList ? 120 : 150}px;line-height:.95;color:var(--k4);text-shadow:none`) +
       pill(`${way}, complete`, 40) +
       landingCard(p, 44, 130, 390, "l-sm") +
       b(1070, p.hasList ? 320 : 390, 800, 0, "l-fx", facts.map((t) => `<p class="fit">${t}</p>`).join("")) +
@@ -205,7 +226,13 @@ export function pass(p: Kit): Screens {
       p.win(60, 50, 1160, 653, "wing.jpg", "t-win", "transform:rotate(-.8deg)") +
       b(1280, 60, 580, 633, "t-mapp", p.map(580, 633, x.done, { fs: 25 })) +
       ticket(60, 740, 1800, 290, 1330, `<div class="t-say">Be right back</div>`, `${f(p.lands, x.eta, "xl")}${fs(x.brb.slice(0, 1))}`, "", "Transit card"),
-    E: () =>
+    E: () => p.o.window ?
+      b(0, 0, 1920, 1080, "t-desk") +
+      (p.hasList ? b(60, 46, 780, 568, "t-sh", `<div class="t-t t-bd" style="--cut:-60px">${PATTERN}${p.list("", 8)}</div>`) : b(60, 60, 766, 540, "t-mapp", p.map(766, 540, 1, { grid: 1, fs: 27 }))) +
+      p.gameWindow("t-win", 14) +
+      ticket(60, 650, 1800, 390, 1270, `<div class="t-say fit" style="font-size:150px">Thanks for watching</div><div class="t-fs" style="margin-top:22px">${fs(sum)}</div>`, f("On stand", x.stand, "xl"), "", "Used, thank you") +
+      stamp(1512, 684, 336, "transform:rotate(-14deg)")
+    :
       p.photo("sunset.jpg", "filter:blur(5px);transform:scale(1.02)") +
       (p.hasList ? b(110, 838, 1700, 186, "t-sh", `<div class="t-t t-bd" style="--cut:-60px">${PATTERN}${p.list("rw")}</div>`) : "") +
       ticket(
@@ -214,7 +241,7 @@ export function pass(p: Kit): Screens {
         1700,
         600,
         1210,
-        `<div class="t-say" style="margin-top:14px">Thanks for flying</div><div class="t-od" style="margin-top:34px"><b>${x.a}</b>${p.prof(840, 110, 1, { top: 30, j: 26 })}<b>${x.b}</b></div><div class="t-fs" style="margin-top:30px">${fs(sum)}</div>`,
+        `<div class="t-say fit" style="margin-top:14px">Thanks for watching</div><div class="t-od" style="margin-top:34px"><b>${x.a}</b>${p.prof(840, 110, 1, { top: 30, j: 26 })}<b>${x.b}</b></div><div class="t-fs" style="margin-top:30px">${fs(sum)}</div>`,
         f("On stand", x.stand, "xl"),
         "transform:rotate(-1.500deg)",
         "Used, thank you",

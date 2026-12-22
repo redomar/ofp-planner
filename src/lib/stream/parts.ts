@@ -93,6 +93,10 @@ export interface DrawOptions {
   iconic?: boolean;
   strip: "bottom" | "top";
   list: "none" | "connections" | "arrivals";
+  /** The list changes over with the other one: it fades in. */
+  turns?: boolean;
+  /** The Ending has a window for the game. */
+  window?: boolean;
   pops: PopUp[];
   /** Pictures of the sim where the stream shows the live one (the settings page's previews). */
   sample: boolean;
@@ -205,6 +209,9 @@ export interface MapOptions {
 
 const rnd = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
+/** The Ending's window for the game: a quarter of the screen, in one place in every design, so OBS is set up once. */
+export const END_WINDOW = { x: 900, y: 60, w: 960, h: 540 } as const;
+
 export type Kit = ReturnType<typeof kit>;
 export type Screens = Record<"S" | "P" | "F" | "I" | "O" | "L" | "C" | "B" | "E", () => string>;
 
@@ -229,6 +236,8 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   /** Where the stream shows the live sim: a hole in the picture (a sample one in a preview). */
   const win = (px: number, y: number, w: number, h: number, n: string, c = "", st = "") => b(px, y, w, h, `win ${c}`, hole(n), st);
   const hole = (n: string) => (o.sample ? `<img src="/stream/${n}" alt="">` : "");
+  /** The Ending's window; `edge`: the width of the frame its class draws around it. */
+  const gameWindow = (c = "", edge = 0) => win(END_WINDOW.x - edge, END_WINDOW.y - edge, END_WINDOW.w + 2 * edge, END_WINDOW.h + 2 * edge, "wing.jpg", c);
   const live = (n: string, h: string) => (o.sample ? photo(n) : "") + h;
   /** The airline's aircraft, cut out; null when there's no picture of this airline's. */
   const plane = x.air ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
@@ -273,6 +282,9 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
       "overflow:visible;display:block",
     );
   };
+
+  /** The whole flight on one line between its airports: under the Ending's window when there's no list. */
+  const flown = () => `<div class="e-way"><b>${x.a}</b>${prof(720, 170, 1, { top: 34, j: 28 })}<b>${x.b}</b></div>`;
 
   /* ---- the route map ---- */
   const map = (w: number, h: number, done: number, q: MapOptions = {}) => {
@@ -423,9 +435,9 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   /* ---- the ending's list ---- */
   const lines = o.list === "connections" ? x.connections : o.list === "arrivals" ? x.arrivals : [];
   const hasList = lines.length > 0;
-  const list = (c = "") =>
-    `<div class="bd ${c}"><h4 class="fit">${o.list === "connections" ? `Connections from ${x.to}` : `Arrivals in ${x.to}`}</h4>${lines
-      .slice(0, 4)
+  const list = (c = "", rows = 4) =>
+    `<div class="bd ${c}${o.turns ? ` turn-${o.list === "arrivals" ? "arr" : "dep"}` : ""}"><h4 class="fit">${o.list === "connections" ? `Connections from ${x.to}` : `Arrivals in ${x.to}`}</h4>${lines
+      .slice(0, rows)
       .map((r) => `<p><b>${r.time}</b><span>${r.where}</span><small>${r.flight}</small><em class="${r.late ? "lt" : ""}">${r.note}</em></p>`)
       .join("")}</div>`;
 
@@ -480,7 +492,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   };
 
   return {
-    x, o, known, credit, photo, win, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, weather, wxField, wxShort, fpm, bounce, gText, join, feel,
-    prof, map, scale, rwy, code, slim, down, shown, hasList, list, cock,
+    x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, weather, wxField, wxShort, fpm, bounce, gText, join, feel,
+    prof, flown, map, scale, rwy, code, slim, down, shown, hasList, list, cock,
   };
 }

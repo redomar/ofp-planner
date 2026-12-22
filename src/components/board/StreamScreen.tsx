@@ -10,7 +10,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import "@/app/stream.css";
 import type { DeckEvent } from "@/lib/feed/deck";
 import type { TrafficRow } from "@/lib/feed/traffic";
-import { look } from "@/lib/board/looks";
+import { FLIP_DEFAULT_S, look, sideAt } from "@/lib/board/looks";
 import { cityName } from "@/lib/data/flight";
 import { designFrom, drawScreen, type StreamScene } from "@/lib/stream/designs";
 import { EUROPE, type BoardLine, type PopUp } from "@/lib/stream/parts";
@@ -133,23 +133,27 @@ function usePops(events: DeckEvent[] | null | undefined, on: boolean): PopUp[] {
 export function StreamScreen(p: Props) {
   const sd = designFrom(p.design);
   // the connections and arrivals read VATSIM, IVAO and the sim's traffic: only where they are shown
-  return p.scene === "ending" && sd.list !== "none" ? <WithList {...p} side={sd.list === "arrivals" ? "arr" : "dep"} /> : <Drawn {...p} />;
+  return p.scene === "ending" && sd.list !== "none" ? <WithList {...p} /> : <Drawn {...p} />;
 }
 
 const WORDS: Partial<Record<TrafficRow["status"], string>> = { "ON BLOCKS": "On stand", "AT GATE": "At gate" };
-function WithList({ side, ...p }: Props & { side: "dep" | "arr" }) {
+const LISTS = { dep: { ...look("ending"), side: "dep" as const }, arr: { ...look("ending"), side: "arr" as const } };
+/** The connections and the arrivals at the destination, read from the same feeds; the design's setting says which show. */
+function WithList(p: Props) {
   const { airports } = useContext(TrafficPlaces);
-  const lk = useMemo(() => ({ ...look("ending"), side }), [side]);
-  const board = useBoard({ f: p.flight, live: p.live, now: p.now, arrives: null, look: lk, towerTraffic: p.towerTraffic, stands: p.stands, preview: p.preview }, 6, true);
-  const lines: BoardLine[] = board.rows
-    .filter((r) => !r.me && r.t != null)
-    .slice(0, 4)
-    .map((r) => {
-      const o = r.other ? airports?.get(r.other) : null;
-      const st = WORDS[r.status] ?? r.status.charAt(0) + r.status.slice(1).toLowerCase();
-      return { time: localClock(r.t!, p.flight.to.tz), where: (o && (cityName(o) ?? o.name)) || r.other || "", flight: r.callsign, note: side === "dep" && r.gate ? `Gate ${r.gate}` : st };
-    });
-  return <Drawn {...p} lists={side === "dep" ? { connections: lines, arrivals: [] } : { connections: [], arrivals: lines }} />;
+  const at = { f: p.flight, live: p.live, now: p.now, arrives: null, towerTraffic: p.towerTraffic, stands: p.stands, preview: p.preview };
+  const dep = useBoard({ ...at, look: LISTS.dep }, 9, true);
+  const arr = useBoard({ ...at, look: LISTS.arr }, 9, true);
+  const lines = (board: typeof dep): BoardLine[] =>
+    board.rows
+      .filter((r) => !r.me && r.t != null)
+      .slice(0, 8)
+      .map((r) => {
+        const o = r.other ? airports?.get(r.other) : null;
+        const st = WORDS[r.status] ?? r.status.charAt(0) + r.status.slice(1).toLowerCase();
+        return { time: localClock(r.t!, p.flight.to.tz), where: (o && (cityName(o) ?? o.name)) || r.other || "", flight: r.callsign, note: board.side === "dep" && r.gate ? `Gate ${r.gate}` : st };
+      });
+  return <Drawn {...p} lists={{ connections: lines(dep), arrivals: lines(arr) }} />;
 }
 
 function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
@@ -166,7 +170,7 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   return (
     <>
       {mapped && proj !== EUROPE ? <WorldMap proj={proj} /> : mapped && europe && <Outline w={EUROPE.w} h={EUROPE.h} {...europe} />}
-      <Canvas html={drawScreen(p.scene, sd, x, { pops, sample: !!p.sample, proj, landing })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
+      <Canvas html={drawScreen(p.scene, sd, x, { pops, sample: !!p.sample, proj, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
     </>
   );
 }
