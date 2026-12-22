@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23.1 — 2026-12-22
+
+- **Control the stream from a tablet.** "Pair a tablet" on the gate screen shows an address and a six-digit code: open the address on the tablet and type the code, once per tablet. It works on your home Wi-Fi or with Tailscale. The tablet can change the stream design and its options, the delay, what the HUD shows, "Show on stream" and "Hold a stage", and the PC and OBS follow at once.
+- The button shows only while OFP Tower has its tablet port on (`--tablet`). "Unpair all tablets" beside it cuts every tablet off.
+
 ## 1.23.0 — 2026-12-22
 
 - **Stream designs are the headline of 1.23:** seven designs, every scene, one choice for the whole stream. They first went live in 1.22.17 (listed below); this version adds the fixes from the first check of the live site.
