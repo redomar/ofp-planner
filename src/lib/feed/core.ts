@@ -601,6 +601,10 @@ export interface FlightState {
   tdAlt?: number | null;
   /** 1.22.10: fuel on board at take-off (kg), when the feed saw it. */
   fobOff?: number | null;
+  /** 1.22.16: how many flights this feed has finished and left behind; the flight's two ends when it landed; the first move after the stand. */
+  flights?: number;
+  endCtx?: { from: Place | null; to: Place | null } | null;
+  leftAt?: number | null;
 }
 
 /** The vertical speed shown: averaged over ~10 s so turbulence doesn't twitch it. */
@@ -741,6 +745,10 @@ export const RULE = {
   bounceFor: 30_000,
   /** Without engine state (VATSIM), parked this long after landing = at the gate (ms). */
   parkedFor: 60_000,
+  /** 1.22.16: on stand this long, moving again is the next flight, not a last nudge (ms). */
+  turnaround: 600_000,
+  /** 1.22.16: "arrived" shows at least this long before a newly loaded flight takes over (ms). */
+  arrivedFor: 10_000,
 } as const;
 
 /**
@@ -771,7 +779,27 @@ function forwards(prev: FeedSample | null, s: FeedSample) {
 /** Within this of the destination, a first reading on the ground means the flight is over (nm). */
 const ARRIVED_NM = 5;
 
-export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}): FlightState {
+/**
+ * 1.22.16: at the gate after a flight, does this reading belong to the next one? Yes when another flight
+ * from here is loaded, when the aircraft leaves the stand after a turnaround, or when it takes off (a short
+ * turnaround). A flight back at its own departure airport stays arrived until one of the last two.
+ */
+function nextFlight(prev: FlightState, s: FeedSample, ctx: FlightContext): boolean {
+  if (prev.phase !== "gate" || !prev.last) return false;
+  if (!grounded(s, ctx)) return s.gs >= RULE.takeoffGs;
+  const since = s.t - (prev.stamps.in ?? prev.entered.gate ?? s.t);
+  if (s.gs >= RULE.moving && since >= RULE.turnaround) return true;
+  const near = (p: Place | null | undefined) => !!p && distNm(s, p) < ARRIVED_NM;
+  const same = (a: Place | null | undefined, b: Place | null | undefined) => (a && b ? distNm(a, b) < ARRIVED_NM : !a === !b);
+  const end = prev.endCtx;
+  return since >= RULE.arrivedFor && near(ctx.from) && !!ctx.to && !near(ctx.to) && !(same(end?.from, ctx.from) && same(end?.to, ctx.to));
+}
+
+export function step(before: FlightState, s: FeedSample, ctx: FlightContext = {}): FlightState {
+  // the next flight: nothing of the last one stays but the latest reading (and, already taking off, when it left the stand)
+  const prev: FlightState = nextFlight(before, s, ctx)
+    ? { ...startState(), last: before.last, stamps: { ...EMPTY_STAMPS, out: grounded(s, ctx) ? null : (before.leftAt ?? null) }, flights: (before.flights ?? 0) + 1 }
+    : before;
   const st: FlightState = { ...prev, stamps: { ...prev.stamps }, last: s };
   // 1.17.18: before take-off, leaving the ground below take-off speed isn't flying: the aircraft
   // settling after it appears at the gate (MSFS loading) flickers off the ground at 0 kt, and that
@@ -939,6 +967,11 @@ export function step(prev: FlightState, s: FeedSample, ctx: FlightContext = {}):
     st.goArounds = (prev.goArounds ?? 0) + 1;
     st.goAroundAt = s.t;
   }
+  // 1.22.16: which flight landed (another one loaded later is the next), and the first move after the stand
+  if (st.airborne && ground && prev.endCtx == null) st.endCtx = { from: ctx.from ?? null, to: ctx.to ?? null };
+  else if (!ground) st.endCtx = null;
+  if (phase !== "gate") st.leftAt = null;
+  else if (moving && prev.phase === "gate") st.leftAt = prev.leftAt ?? s.t;
   st.phase = phase;
   st.stage = STAGE_OF[phase];
   return st;

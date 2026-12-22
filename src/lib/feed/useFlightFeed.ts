@@ -139,7 +139,13 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       if (from === "link") linkAt = Date.now();
       else if (source === "auto" && Date.now() - linkAt < 10_000) return;
       const s = withBurn(raw);
+      const flights = st.flights ?? 0;
       st = withSummaryTimes(step(st, s, ctxNow()), lastSum, s.t);
+      // 1.22.16: the next flight: its own flown line, not the last one's carried on
+      if ((st.flights ?? 0) !== flights) {
+        trail = [];
+        trailT = [];
+      }
       const now = st;
       const last = trail[trail.length - 1];
       if (!last || s.t - trailAt >= 30_000 || Math.hypot(s.lon - last[0], s.lat - last[1]) > 0.033) {

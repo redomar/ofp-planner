@@ -822,7 +822,8 @@ export function BoardApp() {
                       </div>
                     </div>
                   )}
-                  <LogWaiting except={arrivedLog?.id ?? null} />
+                  {/* after the flight has loaded: the preview would push it down */}
+                  {!flightPending && <LogWaiting except={arrivedLog?.id ?? null} />}
                 </div>
                 {/* while the flight loads, the right column waits: it would only move down under it */}
                 {!flightPending && (
