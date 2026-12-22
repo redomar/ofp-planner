@@ -649,7 +649,7 @@ export function BoardApp() {
           <div className="screen-root is-overlay">
             <ScreenModeClass overlay />
             <div className="gs-frame">
-              {flight && drawn !== "share" && <StreamScreen scene={drawn} design={gate.sd} flight={flight} state={shownGate} now={now} wx={gateWx} live={live.state} source={live.using} plan={live.plan} summary={live.summary} probe={live.probe} mcdu={live.mcdu} events={live.events} towerTraffic={live.traffic} stands={live.stands} />}
+              {flight && drawn !== "share" && <StreamScreen scene={drawn} design={gate.sd} flight={flight} state={shownGate} now={now} wx={gateWx} live={live.state} source={live.using} plan={live.plan} summary={live.summary} probe={live.probe} mcdu={live.mcdu} events={live.changes} towerTraffic={live.traffic} stands={live.stands} />}
             </div>
           </div>
         </TrafficPlaces.Provider>,

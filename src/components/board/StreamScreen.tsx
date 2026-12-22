@@ -14,7 +14,7 @@ import { look } from "@/lib/board/looks";
 import { cityName } from "@/lib/data/flight";
 import { designFrom, drawScreen, type StreamScene } from "@/lib/stream/designs";
 import { EUROPE, type BoardLine, type PopUp } from "@/lib/stream/parts";
-import { nextPops, type Shown } from "@/lib/stream/pops";
+import { nextPops, onScreen, type Shown } from "@/lib/stream/pops";
 import { projectionOf, worldPaths } from "@/lib/stream/world";
 import { useOutlines } from "@/lib/outlines";
 import { localClock } from "./GateScreen";
@@ -113,18 +113,19 @@ function usePops(events: DeckEvent[] | null | undefined, on: boolean): PopUp[] {
   useEffect(() => {
     const list = events ?? [];
     if (!seen.current) {
-      seen.current = new Set(list.map((e) => `${e.key}@${e.t}`));
+      seen.current = new Set();
+      nextPops([], list, seen.current, 0);
       return;
     }
     setShown((s) => nextPops(s, list, seen.current!, Date.now()));
   }, [events]);
-  const until = shown.length ? Math.min(...shown.map((s) => s.until)) : null;
+  const until = shown.length ? Math.min(...onScreen(shown).map((s) => s.until!)) : null;
   useEffect(() => {
     if (until == null) return;
-    const id = setTimeout(() => setShown((s) => s.filter((x) => x.until > Date.now())), Math.max(0, until - Date.now()) + 20);
+    const id = setTimeout(() => setShown((s) => nextPops(s, [], seen.current ?? new Set(), Date.now())), Math.max(0, until - Date.now()) + 20);
     return () => clearTimeout(id);
   }, [until]);
-  return useMemo(() => (on ? shown.map((s) => s.pop) : []), [shown, on]);
+  return useMemo(() => (on ? onScreen(shown).map((s) => s.pop) : []), [shown, on]);
 }
 
 /* ---------- the screen ---------- */

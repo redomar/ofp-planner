@@ -126,7 +126,7 @@ export const jet = (s: number, st = "") => `<svg viewBox="0 0 100 100" width="${
 /* ---------- the pop-up icons: "From above", the owner's choice ----------
    The aircraft is currentColor and the part that moved var(--hi) (--hd on the two faded ones). */
 
-export const ICON = { spoilers: 0, gear: 1, flaps: 2, brakeLow: 3, brakeMed: 4, brakeMax: 5, plain: 6 } as const;
+export const ICON = { spoilers: 0, gear: 1, flaps: 2, brakeLow: 3, brakeMed: 4, brakeMax: 5, plain: 6, on: 7, off: 8, info: 9 } as const;
 const ICONS = (() => {
   const ink = 'fill="currentColor"',
     H = 'fill="var(--hi)"',
@@ -143,7 +143,9 @@ const ICONS = (() => {
   // autobrake: the main wheels (low), and 1 row of marks behind them (medium) or 3 (max)
   const brake = (rows: number) =>
     faded + mir(rr(41, 48, 5.5, 17, 2.5, HD) + rr(48, 48, 5.5, 17, 2.5, HD) + Array.from({ length: rows }, (_, j) => rr(41, 70 + j * 12, 12.5, 7.5, 2, HD)).join(""));
-  return [plane + spoilers, faded + gear, plane + flaps, brake(0), brake(1), brake(3), plane];
+  // no icon chosen yet: a plain mark, full for on, a ring for off, a bar for a value
+  const marks = [`<circle cx="60" cy="60" r="27" ${ink}/>`, `<circle cx="60" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="10"/>`, rr(33, 53, 54, 14, 7)];
+  return [plane + spoilers, faded + gear, plane + flaps, brake(0), brake(1), brake(3), plane, ...marks];
 })();
 export const ic = (i: number, s = 56, st = "") => `<svg class="hi" viewBox="0 0 120 120" width="${s}" height="${s}" style="${st}">${ICONS[i]}</svg>`;
 
