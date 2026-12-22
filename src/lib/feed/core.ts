@@ -35,6 +35,8 @@ export interface FeedSample {
   doors: number[] | null;
   seatbelts: boolean | null;
   noSmoking: "off" | "auto" | "on" | null;
+  /** The emergency exit lights' switch (OFP Tower's aircraft profiles). */
+  emerExitLt?: "off" | "arm" | "on" | null;
   /** Touchdown rate (ft/min, negative = down), only on the reading where the wheels touch. */
   landingRate: number | null;
   /** The sim's own latched touchdown velocity (ft/min, negative), kept for the record. */
@@ -210,6 +212,7 @@ export function toSample(r: Record<string, unknown>, t: number, version = 2): Fe
     doors: Array.isArray(r.doors) ? r.doors.map((d: unknown) => num(d) ?? 0) : null,
     seatbelts: bool(r.seatbelts),
     noSmoking: tri(r.noSmoking),
+    emerExitLt: r.emerExitLt === "off" || r.emerExitLt === "arm" || r.emerExitLt === "on" ? r.emerExitLt : null,
     landingRate: version === 1 ? null : num(r.landingRate),
     tdSim: version === 1 ? down(num(r.td)) : num(r.tdSim),
     hdgMag: num(r.hdgMag),

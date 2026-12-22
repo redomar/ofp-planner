@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { standsFrom, type Stand } from "./traffic";
 import { aircraftStatus, isA350Probe, isPmdgProbe, keepEvents, keepPages, mcduPage, mergeProbe, pmdgProbe, statusEvents, type DeckEvent, type McduPage, type ProbeValues } from "./deck";
+import { cockpitChanges, cockpitParts, loading, type Held } from "./cockpit";
 import { fitToRoute, mergeTrail, startState, step, withSummaryTimes, type FeedSample, type FeedSource, type FlightContext, type FlightPlan, type FlightState, type FlightSummary } from "./core";
 import { LINK_PORT, linkSource, replaySource, vatsimSource, type FeedStatus } from "./sources";
 
@@ -68,6 +69,8 @@ export interface FlightFeed {
   mcdu: McduPage[];
   /** 1.16: cockpit changes, for the strip's and pills' pop-ups (on the readings' clock). */
   events: DeckEvent[];
+  /** 1.23.2: every cockpit change, for the stream designs (cockpit.ts). */
+  changes: DeckEvent[];
   /** 1.17, OFP Tower: its latest `traffic` message (the sim's aircraft near an airport) and the stands it sent. */
   traffic: Record<string, unknown> | null;
   stands: { airport: string; stands: Stand[] } | null;
@@ -166,6 +169,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
         const v = { "GENERAL ENG COMBUSTION:1": s.engines[0] ? 1 : 0, "GENERAL ENG COMBUSTION:2": s.engines[1] ? 1 : 0 };
         if (Object.entries(v).some(([k, x]) => probe![k] !== x)) onProbe(v, false);
       }
+      watch(s, false);
     };
     const said = (from: "link" | "vatsim" | "replay") => (status: FeedStatus) => put(from === "replay" ? { status } : { [from]: status, status });
     const fitTo = fit && c0.from && c0.to ? (x: FeedSample[]) => fitToRoute(x, c0.from!, c0.to!) : undefined;
@@ -215,6 +219,23 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
     let probe: ProbeValues | null = null;
     let pages: McduPage[] = [];
     let events: DeckEvent[] = [];
+    // every part of the cockpit as last read; the changes since, for the stream designs
+    let changes: DeckEvent[] = [];
+    const held: Held = new Map();
+    let cockpitKind = "";
+    let muteTill = 0;
+    const watch = (s: FeedSample | null, quiet: boolean) => {
+      const kind = !probe ? "" : isPmdgProbe(probe) ? "777" : isA350Probe(probe) ? "a350" : "fenix";
+      // which cockpit it is became known: what was read before was read the wrong way
+      const other = kind !== cockpitKind;
+      cockpitKind = kind;
+      const add = cockpitChanges(held, cockpitParts(s, probe ? aircraftStatus(probe) : null, probe, kind === "fenix"), s?.t ?? Date.now());
+      // the aircraft unloading: nothing from that reading, nor from the ones right behind it
+      if (loading(add, s?.onGround ?? null)) muteTill = Date.now() + 10_000;
+      if (!add.length || quiet || other || Date.now() < muteTill) return;
+      changes = [...changes, ...add].slice(-80);
+      put({ changes });
+    };
     // the probe's cockpit fields are read for a Fenix (its L:vars) and the iniBuilds A350 (its L:INI_ ones,
     // 1.16.5); any other aircraft reads the Fenix's as 0, which would say beacon off and gear up
     let knownCockpit = true;
@@ -232,6 +253,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
         if (add.length) events = keepEvents(events, add, t);
       }
       put({ probe, events });
+      watch(st.last, full || quiet);
     };
     const onMcdu = (unit: number, rows: unknown, t: number) => {
       const pg = mcduPage(unit, t, rows, b777);
@@ -247,12 +269,14 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       probe = null;
       pages = [];
       events = [];
+      changes = [];
+      held.clear();
       linkPlan = false;
       vatsimKey = "";
       planCruise = null;
       planCtx = {};
       // planAt stays: it is the FMS flight's departure time, and the same plan comes straight back
-      put({ probe: null, mcdu: [], events: [], plan: null, traffic: null, stands: null });
+      put({ probe: null, mcdu: [], events: [], changes: [], plan: null, traffic: null, stands: null });
     };
     const onTraffic = (m: Record<string, unknown>) => put({ traffic: m });
     const onStands = (m: Record<string, unknown>) => {
@@ -282,4 +306,4 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
 }
 
 const MIN_MS = 60_000;
-const NO_FEED: FlightFeed = { state: null, status: null, using: "clock", link: null, vatsim: null, trail: [], plan: null, planAt: null, summary: null, probe: null, mcdu: [], events: [], traffic: null, stands: null };
+const NO_FEED: FlightFeed = { state: null, status: null, using: "clock", link: null, vatsim: null, trail: [], plan: null, planAt: null, summary: null, probe: null, mcdu: [], events: [], changes: [], traffic: null, stands: null };

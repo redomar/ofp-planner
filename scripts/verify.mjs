@@ -2531,14 +2531,60 @@ async function run() {
     {
       const ev = (key, text, t) => ({ key, text, t });
       const seen = new Set();
-      let on = pops.nextPops([], [ev("flaps", "Flaps 2", 1), ev("autobrake", "Autobrake RTO", 1), ev("beacon", "Beacon on", 1)], seen, 1000);
-      const first = on.map((x) => `${x.pop.name} ${x.pop.text}`).join();
+      const say = (l) => pops.onScreen(l).map((x) => `${x.pop.name} ${x.pop.text}`).join();
+      let on = pops.nextPops([], [ev("flaps", "Flaps 2", 1), ev("autobrake", "Autobrake RTO", 1), ev("odd", "Beeps", 1)], seen, 1000);
+      const first = say(on);
       on = pops.nextPops(on, [ev("flaps", "Flaps 2", 1), ev("flaps", "Flaps 3", 2), ev("gear", "Gear DOWN", 2)], seen, 4000);
-      const second = on.map((x) => `${x.pop.name} ${x.pop.text}`).join();
+      const second = say(on);
       const later = pops.nextPops(on, [], seen, 9001);
-      first === "Flaps 2" && second === "Flaps 3,Landing gear Down" && on[0].until === 9000 && later.length === 0
-        ? pass("stream designs: pop-ups are the cockpit's changes only, 5 s each; the same part again takes its card's place (no RTO, no lights)")
+      first === "Flaps 2,Autobrake RTO,Cockpit Beeps" && second === "Flaps 3,Autobrake RTO,Cockpit Beeps,Gear DOWN" && on[0].until === 9000 && later.length === 0
+        ? pass("stream designs: pop-ups are the cockpit's changes only, 5 s each, none dropped; the same part again takes its card's place")
         : fail(`stream designs: pop-ups ${JSON.stringify({ first, second, on, later })}`);
+      // nine changes: four at once, the rest after them; pairs in the same state on one card, apart when they differ
+      const nine = pops.nextPops([], ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((k) => ev(k, `${k} On`, 1)), new Set(), 0);
+      const turns = [nine];
+      while (turns.at(-1).length) turns.push(pops.nextPops(turns.at(-1), [], new Set(), turns.length * 5000));
+      const pair = pops.nextPops([], [ev("light:landingL", "Left landing light On", 1), ev("light:landingR", "Right landing light On", 1), ev("eng2", "Engine 2 On", 1)], seen, 0);
+      const pair2 = pops.nextPops(pair, [ev("eng1", "Engine 1 On", 2), ev("light:landingR", "Right landing light Off", 3)], seen, 1000);
+      turns.map((l) => pops.onScreen(l).length).join() === "4,4,1,0" && say(pair) === "Landing lights On,Engine 2 On" && say(pair2) === "Right landing light Off,Engines 1 and 2 On"
+        ? pass("stream designs: at most four pop-ups at once, the others wait their turn; pairs share a card")
+        : fail(`stream designs: queue ${turns.map((l) => pops.onScreen(l).length)}, pairs ${say(pair)} | ${say(pair2)}`);
+    }
+    {
+      // every part of the Fenix, one at a time: from what OFP Tower sends to the change's words
+      const ck = await import(join(process.cwd(), "src/lib/feed/cockpit.ts")), dk = await import(join(process.cwd(), "src/lib/feed/deck.ts"));
+      const L = "L:S_OH_";
+      const S0 = { onGround: true, engines: [true, true], parkBrake: true, seatbelts: false, noSmoking: "auto", emerExitLt: "arm", beacon: false, doors: [100, 0, 0, 0], xpdrMode: "STBY", xpdrCode: "1000", radio: { com1: { freq: "121.800" }, com2: null } };
+      const P0 = { [L + "EXT_LT_STROBE"]: 1, [L + "EXT_LT_NAV_LOGO"]: 1, [L + "EXT_LT_NOSE"]: 0, [L + "EXT_LT_RWY_TURNOFF"]: 0, [L + "EXT_LT_WING"]: 0, [L + "EXT_LT_LANDING_L"]: 0, [L + "EXT_LT_LANDING_R"]: 0, [L + "EXT_LT_LANDING_BOTH"]: 0, "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 1, "GEAR TOTAL PCT EXTENDED": 1, "L:A_FC_SPEEDBRAKE": 1, "L:I_MIP_AUTOBRAKE_LO_L": 0, "L:I_MIP_AUTOBRAKE_MED_L": 0, "L:I_MIP_AUTOBRAKE_MAX_L": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "L:I_FCU_ATHR": 0, "L:S_ENG_MASTER_1": 1, "L:S_ENG_MASTER_2": 1, "L:S_ENG_MODE": 1, [L + "ELEC_APU_MASTER"]: 0, [L + "ELEC_APU_START"]: 4, [L + "PNEUMATIC_APU_BLEED"]: 0, [L + "PNEUMATIC_PACK_1"]: 1, [L + "PNEUMATIC_PACK_2"]: 1, [L + "ELEC_BAT1"]: 1, [L + "ELEC_BAT2"]: 1, [L + "ELEC_EXT_PWR"]: 2, [L + "INT_LT_DOME"]: 0, [L + "NAV_IR1_MODE"]: 1, [L + "PNEUMATIC_ENG1_ANTI_ICE"]: 0, [L + "PNEUMATIC_ENG2_ANTI_ICE"]: 0, [L + "PNEUMATIC_WING_ANTI_ICE"]: 0, [L + "PROBE_HEAT"]: 0, "KOHLSMAN SETTING MB:1": 1003 };
+      const run = (...steps) => {
+        const held = new Map();
+        let s = S0, p = P0, add = ck.cockpitChanges(held, ck.cockpitParts(s, dk.aircraftStatus(p), p, true), 0);
+        if (add.length) return "found at the start";
+        for (const [ds, dp] of steps) {
+          s = { ...s, ...ds }; p = { ...p, ...dp };
+          add = ck.cockpitChanges(held, ck.cockpitParts(s, dk.aircraftStatus(p), p, true), 1);
+        }
+        return Object.assign(add.map((e) => e.text).join(), { add, s });
+      };
+      const say = (...a) => String(run(...a));
+      const want = [
+        [{ parkBrake: false }, {}, "Parking brake Released"], [{ seatbelts: true }, {}, "Seat belts On"], [{ noSmoking: "on" }, {}, "No smoking On"], [{ emerExitLt: "off" }, {}, "Exit lights Off"], [{ beacon: true }, {}, "Beacon On"],
+        [{ doors: [0, 0, 0, 0] }, {}, "Door Closed"], [{ doors: [100, 0, 0, 30] }, {}, ""], [{ xpdrMode: "TA/RA" }, {}, "Transponder TA/RA"], [{ xpdrCode: "2201" }, {}, "Squawk 2201"], [{ radio: { com1: { freq: "118.500" }, com2: null } }, {}, "COM 1 118.500"],
+        [{}, { [L + "EXT_LT_STROBE"]: 2 }, "Strobe On"], [{}, { [L + "EXT_LT_NAV_LOGO"]: 0 }, "Nav lights Off"], [{}, { [L + "EXT_LT_NOSE"]: 2 }, "Nose light Take-off"], [{}, { [L + "EXT_LT_RWY_TURNOFF"]: 1 }, "Turn-off lights On"], [{}, { [L + "EXT_LT_WING"]: 1 }, "Wing lights On"],
+        [{}, { [L + "EXT_LT_LANDING_L"]: 2, [L + "EXT_LT_LANDING_R"]: 2, [L + "EXT_LT_LANDING_BOTH"]: 2 }, "Left landing light On,Right landing light On"], [{}, { "L:S_FC_FLAPS": 4 }, "Flaps Full"], [{}, { "L:A_FC_SPEEDBRAKE": 0 }, "Spoilers Armed"], [{}, { "L:A_FC_SPEEDBRAKE": 2.4 }, "Spoilers Out"], [{}, { "L:I_MIP_AUTOBRAKE_MAX_L": 1 }, "Autobrake Max"],
+        [{}, { "L:I_FCU_AP1": 1 }, "Autopilot 1 On"], [{}, { "L:I_FCU_ATHR": 1 }, "Autothrust On"], [{}, { "L:S_ENG_MASTER_2": 0 }, "Engine 2 Off"], [{}, { "L:S_ENG_MODE": 2 }, "Engine mode Ignition"], [{}, { [L + "ELEC_APU_MASTER"]: 1 }, "APU master On"], [{}, { [L + "ELEC_APU_START"]: 6 }, "APU Start"], [{}, { [L + "ELEC_APU_START"]: 0 }, ""],
+        [{}, { [L + "PNEUMATIC_APU_BLEED"]: 1 }, "APU bleed On"], [{}, { [L + "PNEUMATIC_PACK_1"]: 0 }, "Pack 1 Off"], [{}, { [L + "ELEC_BAT2"]: 0 }, "Battery 2 Off"], [{}, { [L + "ELEC_EXT_PWR"]: 4 }, ""], [{}, { [L + "INT_LT_DOME"]: 2 }, "Dome light On"], [{}, { [L + "NAV_IR1_MODE"]: 0 }, "IR 1 Off"],
+        [{}, { [L + "PNEUMATIC_ENG1_ANTI_ICE"]: 1 }, "Engine 1 anti-ice On"], [{}, { [L + "PNEUMATIC_ENG2_ANTI_ICE"]: 1 }, "Engine 2 anti-ice On"], [{}, { [L + "PNEUMATIC_WING_ANTI_ICE"]: 1 }, "Wing anti-ice On"], [{}, { [L + "PROBE_HEAT"]: 1 }, "Probe heat On"], [{}, { "KOHLSMAN SETTING MB:1": 1013.25 }, "Altimeter Standard"],
+      ];
+      const off = want.map(([s, p, w]) => [w, say([s, p])]).filter(([w, g]) => w !== g);
+      const gear = say([{ onGround: false }, {}], [{}, { "L:S_MIP_GEAR": 0, "GEAR TOTAL PCT EXTENDED": 0.4 }], [{}, { "GEAR TOTAL PCT EXTENDED": 0 }]);
+      const cut = { "L:S_ENG_MASTER_1": 0, "L:S_ENG_MASTER_2": 0 };
+      const lampTest = say([{ engines: [false, false] }, cut], [{}, { "L:I_FCU_AP1": 1, "L:I_FCU_AP2": 1, "L:I_FCU_ATHR": 1 }]);
+      const gone = run([{ onGround: false }, {}], [{}, { [L + "ELEC_BAT1"]: 0, [L + "ELEC_BAT2"]: 0, [L + "NAV_IR1_MODE"]: 0 }]);
+      const both = run([{ engines: [false, false] }, { [L + "ELEC_BAT1"]: 0, [L + "ELEC_BAT2"]: 0 }]);
+      off.length || gear !== "Landing gear Up" || lampTest !== "" || !ck.loading(gone.add, false) || ck.loading(both.add, true) || say([{}, { [L + "PROBE_HEAT"]: undefined }]) !== ""
+        ? fail(`stream designs: cockpit changes ${JSON.stringify({ off, gear, lampTest, gone: String(gone), both: String(both) })}`)
+        : pass(`stream designs: ${want.length} changes on the Fenix each say what moved; the gear once it is up; not the light test, a press counter, or the aircraft unloading`);
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900] };
@@ -2559,9 +2605,9 @@ async function run() {
         const send = (m) => ws.send(JSON.stringify(m));
         ws.onMessage((raw) => said.push(JSON.parse(String(raw)).msg));
         send({ type: "hello", app: "OFP Tower" });
-        send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1 } });
+        send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1, "L:S_OH_EXT_LT_LANDING_L": 0, "L:S_OH_EXT_LT_LANDING_R": 0, "L:S_OH_EXT_LT_NOSE": 0, "L:S_OH_EXT_LT_RWY_TURNOFF": 0, "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "KOHLSMAN SETTING MB:1": 1013.25 } });
         if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
-        if (change) setTimeout(() => send({ type: "probe", v: { "L:S_FC_FLAPS": 2 } }), 2500);
+        if (change) setTimeout(() => send({ type: "probe", v: change === true ? { "L:S_FC_FLAPS": 2 } : change }), 2500);
         if (relay) setTimeout(() => send({ type: "relay", channel: "stream", msg: { kind: "settings", q: relay } }), 1500);
       });
       const page = await ctx.newPage();
@@ -2655,6 +2701,21 @@ async function run() {
       const here = o.said.find((m) => m?.kind === "here");
       await o.ctx.close();
       shown && gone > 4000 && gone < 6500 && here?.view === "scene:flying" ? pass(`stream designs: a flap change pops up and leaves after ${(gone / 1000).toFixed(1)} s; the source says which scene it is`) : fail(`stream designs: pop-up ${JSON.stringify({ shown, gone, here })}`);
+      // the longest names, four at once, in every design: nothing cut off, spilling or off the screen; none on opening
+      const wide = [];
+      const LONG = { "L:S_OH_EXT_LT_LANDING_L": 2, "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE": 1, "L:S_OH_EXT_LT_NOSE": 2, "L:I_FCU_AP1": 1, "L:I_FCU_AP2": 1, "L:S_OH_EXT_LT_RWY_TURNOFF": 1, "KOHLSMAN SETTING MB:1": 1003 };
+      for (const d of ["livery", "pass", "poster", "chart", "light", "classic", "swiss"]) {
+        const r = await open(d === "swiss" ? "lx" : "ba", "cruise", `scene=flying&sd=${d}`, { change: LONG });
+        const early = await r.page.evaluate(() => document.querySelectorAll(".sd [class$='-to'] .hi, .sd .h-sq .hi").length);
+        const n = await r.page.waitForFunction(() => document.querySelectorAll(".sd [class$='-to'] .hi, .sd .h-sq .hi").length >= 4, null, { timeout: 6000 }).then(() => 4).catch(() => 0);
+        const out = await r.page.evaluate(() => [...document.querySelectorAll(".sd [class$='-to'], .sd .h-sq")].flatMap((box) => [...box.querySelectorAll("small,b,span")].filter((e) => {
+          const c = e.closest("[class$='-to'] > div, .h-sq > div, .c-in > div") ?? box, q = e.getBoundingClientRect(), k = c.getBoundingClientRect();
+          return q.right > k.right - 6 || q.bottom > k.bottom + 1 || q.right > innerWidth || q.bottom > innerHeight;
+        }).map((e) => e.textContent)));
+        if (early || n !== 4 || out.length || r.errors.length) wide.push(`${d}: ${early} on opening, ${n} shown, spilling ${out}, ${r.errors}`);
+        await r.ctx.close();
+      }
+      wide.length ? fail(`stream designs: long pop-ups ${wide.join(" | ")}`) : pass("stream designs: the longest pop-ups fit, four at once, in every design; none for the cockpit as found");
       const cls = async (relay) => {
         const r = await open("u2", "cruise", "scene=flying&sd=pass", { relay });
         await r.page.waitForTimeout(1500);

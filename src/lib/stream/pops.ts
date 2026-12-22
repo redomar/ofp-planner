@@ -1,56 +1,80 @@
 /**
- * 1.22.17: the stream designs' pop-ups: only what changed in the cockpit, each for 5 seconds. Types
- * only from the other files, so the tests load it as it is.
+ * The stream designs' pop-ups: only what changed in the cockpit, each for 5 seconds. 1.23.2: every
+ * change (lib/feed/cockpit.ts), at most four at once with the rest waiting their turn, and parts that
+ * go together on one card. Types only from the other files, so the tests load it as it is.
  */
 import type { DeckEvent } from "../feed/deck";
 import type { PopUp } from "./parts";
 
 export const POP_MS = 5_000;
-/** The icons' order in parts.ts (ICON): spoilers, gear, flaps, the autobrake's three, the plain aircraft. */
-const PLAIN = 6;
+export const POP_MAX = 4;
+/** The icons' order in parts.ts (ICON): spoilers, gear, flaps, the autobrake's three, the plain aircraft, then the plain marks. */
+const PLAIN = 6,
+  MARK = { on: 7, off: 8, info: 9 } as const;
 
-/** The pop-up for a cockpit change; null for the ones that have none (lights, autopilot, RTO). */
-export function popOf(e: Pick<DeckEvent, "key" | "text">): PopUp | null {
-  const v = e.text.replace(/^\S+\s+/, "");
-  const word = v.charAt(0) + v.slice(1).toLowerCase();
-  switch (e.key) {
-    case "flaps":
-      return { key: e.key, icon: v === "UP" ? PLAIN : 2, name: "Flaps", text: /^\d+$/.test(v) ? v : word };
-    case "gear":
-      return { key: e.key, icon: v === "DOWN" ? 1 : PLAIN, name: "Landing gear", text: word };
-    case "speedbrake":
-      return { key: e.key, icon: v === "RETRACTED" ? PLAIN : 0, name: "Spoilers", text: word };
-    case "autobrake": {
-      if (v === "RTO") return null;
-      const [icon, text] = ({ LO: [3, "Low"], "1": [3, "1"], MED: [4, "Medium"], "2": [4, "2"], "3": [4, "3"], MAX: [5, "Max"], "4": [5, "4"], "MAX AUTO": [5, "Max auto"], ARMED: [3, "Armed"], OFF: [PLAIN, "Off"], DISARM: [PLAIN, "Disarmed"] } as Record<string, [number, string]>)[v] ?? [PLAIN, word];
-      return { key: e.key, icon, name: "Autobrake", text };
-    }
-    default:
-      return null;
-  }
+type Change = Pick<DeckEvent, "key" | "text"> & Partial<Pick<DeckEvent, "name" | "state" | "tone">>;
+
+/** The pop-up for a cockpit change. The owner's icons where there is one, else a plain on or off mark. */
+export function popOf(e: Change): PopUp {
+  // an event without its own name and state: its text, the last word being the state
+  const [, first, last] = /^(.*\S)\s+(\S+)$/.exec(e.text) ?? [null, "Cockpit", e.text];
+  const name = e.name ?? first,
+    text = e.state ?? last;
+  const mark = MARK[e.tone ?? "info"];
+  const icon =
+    e.key === "flaps" ? (text === "Up" ? PLAIN : 2)
+    : e.key === "gear" ? (text === "Down" ? 1 : PLAIN)
+    : e.key === "speedbrake" ? (text === "Retracted" ? PLAIN : 0)
+    : e.key === "autobrake" ? (({ Low: 3, "1": 3, Armed: 3, Medium: 4, "2": 4, "3": 4, Max: 5, "4": 5, "Max auto": 5, Off: PLAIN, Disarmed: PLAIN } as Record<string, number>)[text] ?? mark)
+    : mark;
+  return { key: e.key, icon, name, text };
 }
+
+/** Parts that go together: one card when they come to the same state. */
+const GROUPS: [RegExp, string][] = [
+  [/^eng[12]$/, "Engines 1 and 2"],
+  [/^ap[12]$/, "Autopilots 1 and 2"],
+  [/^light:landing[LR]$/, "Landing lights"],
+  [/^bat[12]$/, "Batteries 1 and 2"],
+  [/^pack[12]$/, "Packs 1 and 2"],
+  [/^engIce[12]$/, "Engine anti-ice"],
+  [/^door:/, "Doors"],
+];
+const groupOf = (key: string) => GROUPS.find(([re]) => re.test(key)) ?? null;
 
 export interface Shown {
   pop: PopUp;
-  /** The change it is for, so the same one isn't shown again. */
-  id: string;
-  until: number;
+  /** The parts on the card. */
+  keys: string[];
+  /** When it leaves; null while it waits for a place. */
+  until: number | null;
 }
 
+/** The cards on screen, oldest first. */
+export const onScreen = (l: Shown[]) => l.filter((s) => s.until != null);
+
 /**
- * The pop-ups on screen after these events, oldest first. `seen` holds every change met so far; a new
- * change of the same part takes its card's place and starts its 5 s again.
+ * The cards after these events, oldest first, the waiting ones last. `seen` holds every change met so
+ * far; a new change of a part takes its card's place and starts its 5 s again.
  */
-export function nextPops(shown: Shown[], events: DeckEvent[], seen: Set<string>, now: number): Shown[] {
-  let out = shown.filter((s) => s.until > now);
+export function nextPops(list: Shown[], events: (Change & { t: number })[], seen: Set<string>, now: number): Shown[] {
+  let out = list.filter((s) => s.until == null || s.until > now);
   for (const e of events) {
-    const id = `${e.key}@${e.t}`;
+    const id = `${e.key}@${e.t}@${e.text}`;
     if (seen.has(id)) continue;
     seen.add(id);
     const pop = popOf(e);
-    if (!pop) continue;
-    const s = { pop, id, until: now + POP_MS };
-    out = out.some((x) => x.pop.key === pop.key) ? out.map((x) => (x.pop.key === pop.key ? s : x)) : [...out, s];
+    const fresh = (s: Shown): number | null => (s.until == null ? null : now + POP_MS);
+    const group = groupOf(e.key);
+    const mate = group && out.find((s) => groupOf(s.keys[0]) === group && !s.keys.includes(e.key) && s.pop.text === pop.text);
+    const own = out.find((s) => s.keys.includes(e.key));
+    if (mate) {
+      const both: Shown = { pop: { ...pop, key: mate.pop.key, name: group[1] }, keys: [...mate.keys, e.key], until: fresh(mate) };
+      out = out.filter((s) => s !== own).map((s) => (s === mate ? both : s));
+    } else if (own) out = out.map((s) => (s === own ? { pop, keys: [e.key], until: fresh(own) } : s));
+    else out = [...out, { pop, keys: [e.key], until: null }];
   }
-  return out.length === shown.length && out.every((x, i) => x === shown[i]) ? shown : out;
+  let free = POP_MAX - onScreen(out).length;
+  out = out.map((s) => (s.until == null && free-- > 0 ? { ...s, until: now + POP_MS } : s));
+  return out.length === list.length && out.every((x, i) => x === list[i]) ? list : out;
 }

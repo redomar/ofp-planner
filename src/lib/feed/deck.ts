@@ -822,6 +822,9 @@ export interface DeckEvent {
   /** on: switched on / extended; off: the other way; info: a value (squawk, baro). */
   tone: "on" | "off" | "info";
   t: number;
+  /** 1.23.2 (cockpit.ts): the part and its new state apart, "Seat belts" and "On". */
+  name?: string;
+  state?: string;
 }
 
 /** How long a pop-up stays (ms). */
