@@ -1,5 +1,6 @@
 "use client";
 
+import { STREAM_SCENES } from "@/lib/stream/designs";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { isoDate, MIN, nextDep, phases, type PhaseKey } from "@/lib/board/board";
@@ -623,6 +624,7 @@ export function SendToObs({
     return lookUrl(k.slice(5));
   }
   const shows = (s: ScreenRow) => {
+    if (s.view.startsWith("scene:")) return { text: `the ${STREAM_SCENES.find((x) => `scene:${x.k}` === s.view)?.name ?? "stream"} scene, in the stream’s design`, change: "reaches it live" };
     const fixed = s.view !== "auto";
     if (fixed) {
       const ls = layersFrom(s.view);
@@ -683,7 +685,7 @@ export function SendToObs({
                 const r = shows(s);
                 return (
                   <tr key={s.id}>
-                    <th scope="row">{s.as ?? (s.view === "auto" ? "Follows OBS" : s.view.split(/[.~>@|]/)[0])}</th>
+                    <th scope="row">{s.as ?? (s.view === "auto" ? "Follows OBS" : s.view.replace(/^scene:/, "").split(/[.~>@|]/)[0])}</th>
                     <td>
                       {r.text}
                       {s.v && s.v !== version && <small className="dk-old"> · runs {s.v}: refresh this source</small>}

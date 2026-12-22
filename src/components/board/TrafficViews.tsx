@@ -96,7 +96,7 @@ function sampleRows(apIcao: string, base: number, side: "dep" | "arr"): TrafficR
 }
 
 /** The rows for a traffic look, and where they're from. */
-function useBoard(p: TrafficViewProps, max: number, atDest = false) {
+export function useBoard(p: TrafficViewProps, max: number, atDest = false) {
   // 1.17.7: a board that flips shows departures, then arrivals, in turn
   const side = sideAt(p.look, p.now);
   // the ending screen: the flight is over, so its destination whatever the feed says (none at all, OFP Tower closed)

@@ -2371,6 +2371,148 @@ async function run() {
     }
   });
 
+  /* ---------- 1.22.17: the seven stream designs: one source per scene, one design for all ---------- */
+  await section("stream designs", async () => {
+    const pops = await import(join(process.cwd(), "src/lib/stream/pops.ts"));
+    {
+      const ev = (key, text, t) => ({ key, text, t });
+      const seen = new Set();
+      let on = pops.nextPops([], [ev("flaps", "Flaps 2", 1), ev("autobrake", "Autobrake RTO", 1), ev("beacon", "Beacon on", 1)], seen, 1000);
+      const first = on.map((x) => `${x.pop.name} ${x.pop.text}`).join();
+      on = pops.nextPops(on, [ev("flaps", "Flaps 2", 1), ev("flaps", "Flaps 3", 2), ev("gear", "Gear DOWN", 2)], seen, 4000);
+      const second = on.map((x) => `${x.pop.name} ${x.pop.text}`).join();
+      const later = pops.nextPops(on, [], seen, 9001);
+      first === "Flaps 2" && second === "Flaps 3,Landing gear Down" && on[0].until === 9000 && later.length === 0
+        ? pass("stream designs: pop-ups are the cockpit's changes only, 5 s each; the same part again takes its card's place (no RTO, no lights)")
+        : fail(`stream designs: pop-ups ${JSON.stringify({ first, second, on, later })}`);
+    }
+    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
+    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942] };
+    const open = async (k, state, q, { relay = null, change = false } = {}) => {
+      const [al, fn, o, d, ty, nm] = FL[k];
+      const now = Date.now();
+      const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
+      const ofp = {
+        fetch: { status: "Success" }, general: { icao_airline: al, flight_number: fn, initial_altitude: "37000", gc_distance: String(nm) }, atc: { callsign: al + fn },
+        origin: { icao_code: o, pos_lat: String(AP[o][0]), pos_long: String(AP[o][1]), name: o }, destination: { icao_code: d, pos_lat: String(AP[d][0]), pos_long: String(AP[d][1]), name: d },
+        times: { sched_out: out, est_out: out, sched_block: "02:40:00", taxi_out: "00:15:00" }, aircraft: { icaocode: ty, name: ty, reg: "G-ABCD" }, weights: { pax_count: "174" }, params: { time_generated: new Date(now).toISOString() }, navlog: [],
+      };
+      const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
+      await ctx.addInitScript(SEED);
+      await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
+      const said = [];
+      await ctx.routeWebSocket(/localhost:47800/, (ws) => {
+        const send = (m) => ws.send(JSON.stringify(m));
+        ws.onMessage((raw) => said.push(JSON.parse(String(raw)).msg));
+        send({ type: "hello", app: "OFP Tower" });
+        send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1 } });
+        if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
+        if (change) setTimeout(() => send({ type: "probe", v: { "L:S_FC_FLAPS": 2 } }), 2500);
+        if (relay) setTimeout(() => send({ type: "relay", channel: "stream", msg: { kind: "settings", q: relay } }), 1500);
+      });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(`${base}/board?tab=gate&sb=example-pilot&screen=1&feed=link&${q}`, { waitUntil: "load" });
+      await page.waitForSelector(".sd .s", { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      return { ctx, page, errors, said };
+    };
+    // how much of the screen shows the game behind it (alpha 0), from the page's own picture
+    const clear = async (page) => {
+      const b64 = (await page.screenshot({ omitBackground: true })).toString("base64");
+      return page.evaluate(async (src) => {
+        const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob());
+        const c = new OffscreenCanvas(192, 108).getContext("2d");
+        c.drawImage(im, 0, 0, 192, 108);
+        const d = c.getImageData(0, 0, 192, 108).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] === 0) n++;
+        return Math.round((n / (192 * 108)) * 100);
+      }, b64);
+    };
+    // every design and scene: drawn, nothing made up or broken, solid or open to the game as it should be
+    const bad = [];
+    const seenClear = {};
+    for (const d of ["livery", "pass", "poster", "chart", "light", "classic", "swiss"])
+      for (const [scene, state] of [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["cinematic", "cruise"], ["brb", "cruise"], ["ending", "cruise"]]) {
+        const k = d === "swiss" ? "lx" : scene === "preview" || scene === "brb" ? "rio" : "u2";
+        const o = await open(k, state, `scene=${scene}&sd=${d}`);
+        const text = await o.page.locator(".sd").innerText().catch(() => "");
+        const c = await clear(o.page);
+        (seenClear[scene] ??= []).push(c);
+        const ok = text.trim().length > 5 && !/undefined|NaN|null|\[object/.test(text) && !o.errors.length && (scene === "start" || scene === "ending" ? c === 0 : scene === "flying" ? c > 85 : scene === "cinematic" ? c > 60 : c >= 8 && c < 97);
+        if (!ok) bad.push(`${d} ${scene}: clear ${c}% ${o.errors[0] ?? ""} "${text.replace(/\s+/g, " ").slice(0, 60)}"`);
+        await o.ctx.close();
+      }
+    bad.length ? fail(`stream designs: ${bad.join(" | ")}`) : pass(`stream designs: seven designs x six scenes draw without errors; Start and Ending solid, the game shows through the rest (${JSON.stringify(seenClear)})`);
+    // 28 min before push-back is Boarding: the plate's step in navy, Swiss's in its colour, and only that one
+    {
+      const c = await open("u2", "gate", "scene=start&sd=chart");
+      const plate = await c.page.evaluate(() => [...document.querySelectorAll(".stg > span")].filter((e) => getComputedStyle(e).backgroundColor === "rgb(26, 53, 87)").map((e) => e.querySelector("small").textContent));
+      await c.ctx.close();
+      const w = await open("lx", "gate", "scene=start&sd=swiss");
+      const grid = await w.page.evaluate(() => [...document.querySelectorAll(".h-tab p")].filter((e) => getComputedStyle(e).color === "rgb(227, 0, 27)").map((e) => e.querySelector("small").textContent));
+      await w.ctx.close();
+      plate.join() === "Boarding" && grid.join() === "Boarding" ? pass("stream designs: Start marks the step the flight is at (Boarding) on the plate and in Swiss") : fail(`stream designs: Start's step ${JSON.stringify({ plate, grid })}`);
+    }
+    // Screen Share draws nothing; Livery without the airline's version is Classic
+    {
+      const o = await open("u2", "cruise", "scene=share");
+      const c = await clear(o.page);
+      await o.ctx.close();
+      const l = await open("lx", "gate", "scene=start&sd=livery");
+      const cls = await l.page.locator(".sd .s").getAttribute("class");
+      await l.ctx.close();
+      c === 100 && /^s k air-ba$/.test(cls ?? "") ? pass("stream designs: Screen Share stays clear; Livery on an airline without one is Classic") : fail(`stream designs: share ${c}% clear, Swiss in Livery "${cls}"`);
+    }
+    // live: a pop-up for 5 s, and the design changed on the board (dv=1); an older board's message leaves it
+    {
+      const o = await open("u2", "cruise", "scene=flying&sd=pass", { change: true });
+      const shown = await o.page.waitForFunction(() => /Flaps/.test(document.querySelector(".sd")?.textContent ?? ""), null, { timeout: 6000 }).then(() => true).catch(() => false);
+      const t0 = Date.now();
+      const gone = shown && (await o.page.waitForFunction(() => !/Flaps/.test(document.querySelector(".sd")?.textContent ?? ""), null, { timeout: 9000 }).then(() => Date.now() - t0).catch(() => null));
+      const here = o.said.find((m) => m?.kind === "here");
+      await o.ctx.close();
+      shown && gone > 4000 && gone < 6500 && here?.view === "scene:flying" ? pass(`stream designs: a flap change pops up and leaves after ${(gone / 1000).toFixed(1)} s; the source says which scene it is`) : fail(`stream designs: pop-up ${JSON.stringify({ shown, gone, here })}`);
+      const cls = async (relay) => {
+        const r = await open("u2", "cruise", "scene=flying&sd=pass", { relay });
+        await r.page.waitForTimeout(1500);
+        const v = await r.page.locator(".sd .s").getAttribute("class");
+        await r.ctx.close();
+        return v;
+      };
+      const newer = await cls("st=full,full,strip,full&sc=-&sv=2&dv=1&sd=chart");
+      const older = await cls("st=full,full,strip,full&sc=-&sv=2");
+      /^s c /.test(newer ?? "") && /^s t /.test(older ?? "") ? pass("stream designs: the design chosen on the board reaches an open source live; an older board's message leaves it") : fail(`stream designs: relay new "${newer}" old "${older}"`);
+    }
+    // the selector: seven designs, a link per scene with the choice in it; the other links don't change
+    for (const [w, h, theme] of [[1280, 900, "light"], [390, 844, "dark"]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+      await ctx.addInitScript(SEED);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(`${base}/board?tab=gate&f=${encodeURIComponent("RYR:RYR658:EBBR-EIDW:1234567")}&in=30`, { waitUntil: "networkidle" });
+      const card = page.locator("#stream-design");
+      await card.getByRole("button", { name: /Stream design/ }).click();
+      const n = await card.locator("input[name=stream-design]").count();
+      await card.getByLabel(/^Swiss/).check();
+      await card.getByRole("radio", { name: "Strip, top" }).click();
+      await card.getByRole("radio", { name: "Cockpit view" }).click();
+      await card.getByLabel(/Show photo credits/).uncheck();
+      await card.getByRole("button", { name: "Copy the Flying link" }).click();
+      const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+      const drawnAs = await card.locator(".sd .s").getAttribute("class");
+      n === 7 && url.searchParams.get("scene") === "flying" && url.searchParams.get("sd") === "swiss.top.tapes.nocr" && url.searchParams.get("screen") === "1" && /^s h air-lx/.test(drawnAs ?? "")
+        ? pass(`stream designs: the selector at ${w}: seven designs, the preview follows, a scene's link carries the choice (${url.searchParams.get("sd")})`)
+        : fail(`stream designs: selector ${w} ${JSON.stringify({ n, url: String(url), drawnAs })}`);
+      await checkPage(`stream designs ${w} ${theme}`, page, errors);
+      await shot(page, `stream-designs-${w}-${theme}`);
+      await ctx.close();
+    }
+  });
+
   /* ---------- 1.9 D: an arrived flight goes to the Logbook in one click ---------- */
   await section("log arrival", async () => {
     // the recorded KCLT → KJFK replayed to the gate; SimBrief answered here with its ends, type and registration

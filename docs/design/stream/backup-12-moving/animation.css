@@ -1,0 +1,4 @@
+/* set 12 moves as it arrives */
+@media(prefers-reduced-motion:no-preference){.i12 g{transform-box:view-box}.m-sp{transform-origin:60px 70px;animation:sp 1s .35s both}.m-gr{transform-origin:60px 26px;animation:gr 1.3s .3s both}.m-fl{transform-origin:72px 46px;animation:fl 1.3s .35s both}.m-wh{transform-origin:60px 60px;animation:wh 1.8s .1s cubic-bezier(.1,.7,.3,1) both}.m-b1{animation:b1 .5s 1.1s both}.m-b2{animation:b2 .5s 1.1s both}}
+.m-sp{transform-origin:60px 70px;transform:rotate(-42deg)}
+@keyframes sp{from{transform:rotate(0)}to{transform:rotate(-42deg)}}@keyframes gr{from{transform:scaleY(.12);opacity:.2}}@keyframes fl{from{transform:rotate(-36deg) translate(-10px,-2px)}}@keyframes wh{from{transform:rotate(-900deg)}}@keyframes b1{from{transform:translateX(-9px);opacity:0}}@keyframes b2{from{transform:translateX(9px);opacity:0}}

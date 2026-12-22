@@ -1438,7 +1438,7 @@ export function GateViewScreen(p: ViewProps & { back?: number | null; step?: { l
 }
 
 /** The ending a page on this PC kept for this flight (the last 24 h), and again when another page keeps one. */
-function useKeptEnding(f: GateFlight): EndingRecord | null {
+export function useKeptEnding(f: GateFlight): EndingRecord | null {
   const [kept, setKept] = useState<EndingRecord | null>(null);
   const key = `${routeKey(f)}|${f.source === "simbrief" ? f.stdMs : ""}`;
   useEffect(() => {

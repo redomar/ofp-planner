@@ -1,0 +1,164 @@
+/**
+ * 1.22.17: one flight as the stream designs' words and numbers (lib/stream). Everything comes from
+ * the flight, OFP Tower or the page's own readings; what isn't known is left out.
+ */
+import { aircraft } from "@/lib/aircraft";
+import { activeLeg777, type McduPage, type ProbeValues } from "@/lib/feed/deck";
+import { distNm, type FlightPlan, type FlightState, type FlightSummary } from "@/lib/feed/core";
+import { MIN, phaseAt, phases, type PhaseKey } from "@/lib/board/board";
+import { goTarget } from "@/lib/board/countdown";
+import { endStats, finished, landingFeel, type EndingRecord } from "@/lib/board/ending";
+import type { GateFlight, GateState } from "@/lib/board/gate";
+import { cityName } from "@/lib/data/flight";
+import type { StreamScene } from "@/lib/stream/designs";
+import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type StreamFacts } from "@/lib/stream/parts";
+import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
+import { altText, liveFacts, planOf, routeAhead } from "./GateViews";
+
+const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx" };
+const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
+const n = (v: number) => Math.round(v).toLocaleString("en-GB");
+const level = (ft: number) => (ft >= 10_000 ? `FL${String(Math.round(ft / 100)).padStart(3, "0")}` : `${n(ft)} ft`);
+const some = (k: string, v: string | null | undefined, u?: string): Field[] => (v ? [[k, v, u]] : []);
+const STEPS: [PhaseKey, string][] = [["gate", "Gate open"], ["boarding", "Boarding"], ["final", "Final call"], ["closed", "Gate closed"], ["pushback", "Pushback"]];
+
+export interface FactsInput {
+  flight: GateFlight;
+  state: GateState;
+  now: number;
+  wx: GateWx | null;
+  live: FlightState | null;
+  plan: FlightPlan | null;
+  summary: FlightSummary | null;
+  probe: ProbeValues | null;
+  mcdu: McduPage[] | null;
+  kept: EndingRecord | null;
+  lists?: { connections: BoardLine[]; arrivals: BoardLine[] };
+}
+
+/** The line to draw: the OFP's route (it keeps the fixes behind the aircraft), else the FMS's. */
+function wayOf(f: GateFlight, plan: FlightPlan | null): LatLon[] {
+  const legs: LatLon[] = f.route?.length ? f.route.map((r) => [r.lat, r.lon]) : (planOf(f, plan)?.legs ?? []).filter((l) => !l.missed && !l.pseudo).map((l) => [l.lat, l.lon]);
+  const from: LatLon = [f.from.lat, f.from.lon],
+    to: LatLon = [f.to.lat, f.to.lon];
+  const pts = [from, ...legs.filter(([a, o]) => Math.abs(a) > 1e-3 || Math.abs(o) > 1e-3), to];
+  // a long leg follows the globe, as it is flown
+  return pts.flatMap((p, i) => {
+    if (!i) return [p];
+    const nm = distNm({ lat: pts[i - 1][0], lon: pts[i - 1][1] }, { lat: p[0], lon: p[1] });
+    return nm > 250 ? greatCircle(pts[i - 1], p, Math.ceil(nm / 100)).slice(1) : [p];
+  });
+}
+
+export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
+  const { flight: f, state: g, live, plan, now } = i;
+  const s = live?.last ?? null;
+  const over = s ? null : finished(f, i.summary, i.kept);
+  const lf = liveFacts(f, g, live, now, plan, i.mcdu, i.probe, over);
+  const rw = (role: "departure" | "arrival") => plan?.runways.find((r) => r.role === role && r.airport === (role === "departure" ? f.from.icao : f.to.icao))?.runway ?? null;
+  const depRw = rw("departure") ?? f.runway;
+  const x = endStats(f, live, i.summary, i.kept, depRw, rw("arrival"));
+  // the Ending tells of a landing this PC kept; the other scenes only of the one they follow
+  const landed = scene === "ending" ? x.on != null : s ? live!.stamps.on != null : over != null;
+  const air = !!s && live!.stage === "flying" && live!.stamps.on == null && live!.phase !== "landed" && live!.phase !== "taxiIn";
+  const from = cityName(f.from) ?? shortName(f.from.name, null),
+    to = cityName(f.to) ?? shortName(f.to.name, null);
+  const strip = (r: string | null) => r?.replace(/^RWY?\s*/i, "") || null;
+
+  // the departure: the schedule's steps on the screen's clock
+  const t = screenNow(now, f, g);
+  const timed = f.source !== "fms";
+  const etd = f.stdMs + g.delay * MIN;
+  const ps = phases(f.types, f.taxiOut);
+  const at = (k: PhaseKey) => etd + ps.find((p) => p.key === k)!.at * MIN;
+  const byClock = g.pin ? ps.find((p) => p.key === g.pin)! : phaseAt(ps, (etd - t) / MIN);
+  const left = !!live && live.stage !== "ready";
+  let step = -1;
+  STEPS.forEach(([k], j) => {
+    if (byClock.at >= ps.find((p) => p.key === k)!.at) step = j;
+  });
+  if (left || landed) step = 4;
+  else if (live) step = Math.min(3, step);
+  const stepPart = step < 0 || step > 3 || g.pin ? 0 : Math.max(0, Math.min(1, (t - at(STEPS[step][0])) / (at(STEPS[step + 1][0]) - at(STEPS[step][0]))));
+  const status = g.cancelled ? "Cancelled" : s || over || !timed ? lf.status : t > etd ? "Departed" : g.delay >= 5 && byClock.key === "scheduled" ? "Delayed" : byClock.label;
+
+  // the stream's start, as the Countdown look has it
+  const go = goTarget(g.go, g.goFrom, timed ? (g.stdAt ?? f.stdMs) + g.delay * MIN : null, now);
+  const wait = go == null ? null : go - now;
+
+  const nm = f.nm ?? distNm(f.from, f.to);
+  const cruiseFt = plan?.cruiseFt ?? f.cruiseFt;
+  const done = landed ? 1 : air ? Math.round(lf.flown * 1000) / 1000 : 0;
+  let climb = Math.min(0.4, Math.max(0.03, (((cruiseFt ?? 36_000) / 1000) * 3) / nm)),
+    descent = 1 - climb;
+  if (live?.phase === "cruise" && done > 0) {
+    climb = Math.min(climb, done);
+    descent = Math.max(descent, done);
+  }
+
+  const next = air ? (routeAhead(f, plan, s!, 1, activeLeg777(i.mcdu)?.id ?? null)?.next[0]?.id ?? null) : null;
+  const low = air && (live!.phase === "approach" || (live!.phase === "descent" && (s!.indAlt ?? s!.alt) < 10_000));
+  const height = air ? (low ? `${n(Math.max(0, Math.round(((s!.indAlt ?? s!.alt) - (f.to.elevFt ?? 0)) / 50) * 50))}` : altText(s!)) : null;
+  const lvl: Field[] = height == null ? [] : low ? [["Height", height, "ft"]] : / ft$/.test(height) ? [["Altitude", height.replace(/ ft$/, ""), "ft"]] : [["Level", height]];
+  const speed: Field[] = s && (air || s.gs >= 1) ? [["Speed", String(Math.round(s.gs)), "kt"]] : [];
+  const arrRw = strip(x.arrRunway ?? rw("arrival"));
+  const ground: Field[] = landed ? [["Height", "0", "ft"], ...speed, ...some("Runway", arrRw)] : [...(timed ? some("Departs", localClock(etd, f.from.tz)) : some("Status", status)), ...speed, ...some("Runway", strip(depRw))];
+  const flying: Field[] = [...lvl, ...speed, ...(low ? some("Runway", arrRw) : some("Next fix", next))];
+  const eta = landed ? (x.on ?? over?.on ?? null) : air && lf.minLeft != null ? lf.arrives : null;
+  const info = f.types[0] ? aircraft(f.types[0]) : null;
+  const feel = landed ? landingFeel(x.fpm, x.peakG, x.bounces) : null;
+  const op = f.brand?.icao ?? /^[A-Z]{3}/.exec(f.callsign ?? "")?.[0] ?? "";
+
+  return {
+    air: AIR[op] ?? null,
+    airline: f.airline,
+    flight: f.flightNo,
+    callsign: f.callsign,
+    type: info?.model ? [info.maker, info.model].filter(Boolean).join(" ") : (f.typeName ?? f.types[0] ?? null),
+    reg: g.reg || f.reg || null,
+    from,
+    to,
+    a: f.from.iata ?? f.from.icao,
+    b: f.to.iata ?? f.to.icao,
+    p: [f.from.lat, f.from.lon],
+    q: [f.to.lat, f.to.lon],
+    pos: air ? [Math.round(s!.lat * 20) / 20, Math.round(s!.lon * 20) / 20] : null,
+    route: wayOf(f, plan),
+    dep: timed ? localClock(etd, f.from.tz) : null,
+    arr: timed && f.block != null ? localClock(etd + f.block * MIN, f.to.tz) : null,
+    eta: eta != null ? localClock(eta, f.to.tz) : null,
+    landed,
+    stand: landed && x.in != null ? localClock(x.in, f.to.tz) : null,
+    clock: localClock(t, f.from.tz),
+    status,
+    offBlocks: live?.stamps.out != null ? `Off blocks ${localClock(live.stamps.out, f.from.tz)}` : timed ? `Off blocks ${localClock(etd, f.from.tz)}` : null,
+    count: wait == null ? ["Stream", "Starting soon"] : wait >= 1000 ? ["Stream starts in", countText(wait).padStart(5, "0")] : ["Stream", "Starting now"],
+    steps: timed ? STEPS.map(([k, name]) => [name, localClock(at(k), f.from.tz)]) : [],
+    step,
+    stepPart,
+    done,
+    climb,
+    descent,
+    toGo: air ? lf.toGo : null,
+    // left out until the site can say it (the owner's call)
+    over: null,
+    strip: air ? flying : ground,
+    pre: [...some("Distance", n(nm), "nm"), ...some("Flight time", f.block != null ? hm(f.block) : null), ...some("Cruise", cruiseFt ? level(cruiseFt) : null), ...some("On board", f.pax ? n(f.pax) : null)],
+    brb: air ? [...flying, ...some("To go", lf.toGo != null ? n(lf.toGo) : null, "nm")] : landed ? ground.slice(1) : [...ground, ...(timed && f.block != null ? some("Arrives", localClock(etd + f.block * MIN, f.to.tz)) : [])],
+    sum: [...some("Block", x.block != null ? hm(x.block) : null), ...some("In the air", x.air != null ? hm(x.air) : null), ...some("Top level", x.maxAltFt != null ? level(x.maxAltFt) : null), ...some("Fuel used", x.tripKg != null ? n(x.tripKg) : null, "kg")],
+    big: air ? altText(s!) : landed ? to : from,
+    fpm: landed ? x.fpm : null,
+    feel: feel?.word ?? null,
+    g: landed && x.peakG != null ? x.peakG.toFixed(2) : null,
+    bounces: landed ? x.bounces : null,
+    runway: landed ? arrRw : null,
+    early: landed && x.late != null ? -x.late : null,
+    wx: i.wx && (i.wx.temp != null || i.wx.text) ? { temp: i.wx.temp != null ? `${Math.round(i.wx.temp)}°` : null, text: i.wx.text?.toLowerCase() ?? null } : null,
+    ias: s ? (s.ias ?? s.gs) : null,
+    speedIs: s?.ias != null ? "Speed, kt" : "Ground speed, kt",
+    alt: s ? (s.indAlt ?? s.alt) : null,
+    hdg: s ? (s.hdgMag ?? s.hdg) : null,
+    connections: i.lists?.connections ?? [],
+    arrivals: i.lists?.arrivals ?? [],
+  };
+}
