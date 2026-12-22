@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.14 — 2026-12-22
+
+- **Changing the flight keeps your stream settings.** Loading a SimBrief OFP, reloading it or forgetting it put the HUD's switches, the ending's board and a look shown by hand back to their defaults, and with OFP Tower running sent that to OBS too. Picking a flight on the Airport board also cleared the scenes, the stages, the sign-off and the next stream. All of them stay now; only what belongs to the flight before is cleared (its delay, gate, status, names, message and clock).
+
 ## 1.22.13 — 2026-12-19
 
 - **HUD & overlays** on the gate screen: one place for the HUD and its OBS sources, a click away, with a summary of what's on ("top bar 8/8 · ticker 7/8 · signs 9/9 · …").

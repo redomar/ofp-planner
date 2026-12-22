@@ -2165,6 +2165,59 @@ async function run() {
       : fail(`stream panel: rehearse ${JSON.stringify({ blocks, playing, marker, heldView, heldUrl, say })}`);
     await r.ctx.close();
 
+    // 1.22.14: another flight keeps the stream's settings (the HUD's switches, the ending's board, a
+    // look shown by hand, the scenes…), in the link and in what goes to OBS; the flight's own go
+    {
+      const mine = "hud=-wind,%2Bflap&eb=flip&show=conn!0&sc=Livestream:strip;BRB:frame&st=pill,pill,pill,pill&bye=Hi&nx=1&nxr=AAA";
+      const want = [...new URLSearchParams(mine)];
+      const own = "&late=20&gate=12&was=9&msg=Hello";
+      const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+      const ofp = { fetch: { status: "Success" }, general: { icao_airline: "EJU", flight_number: "44H", gc_distance: "430" }, atc: { callsign: "EJU44H" }, origin: { icao_code: "ELLX", pos_lat: "49.6233", pos_long: "6.2044", name: "LUXEMBOURG" }, destination: { icao_code: "LFBO", pos_lat: "43.6291", pos_long: "1.3638", name: "TOULOUSE" }, times: { sched_out: iso(Date.now() + 36e5), est_out: iso(Date.now() + 36e5), sched_block: "01:30:00", taxi_out: "00:10:00" }, aircraft: { icaocode: "A320", reg: "G-ABCD" }, params: { time_generated: iso(Date.now()) }, navlog: [] };
+      const change = async (name, query, act, flightOk) => {
+        const k = await start();
+        const sent = [];
+        await k.ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
+        await k.ctx.routeWebSocket(/localhost:47800/, (ws) => {
+          ws.send(JSON.stringify({ type: "hello", app: "OFP Tower" }));
+          ws.onMessage((raw) => {
+            const m = JSON.parse(String(raw));
+            if (m.msg?.kind === "settings") sent.push(new URLSearchParams(m.msg.q));
+          });
+        });
+        await k.page.goto(`${base}/board?tab=gate&feed=link&${mine}${own}${query}`, { waitUntil: "networkidle" });
+        await k.page.waitForTimeout(1000);
+        const err = await act(k.page).then(() => null, (e) => String(e).slice(0, 160));
+        await k.page.waitForTimeout(1500);
+        const q = new URL(k.page.url()).searchParams;
+        const lost = want.filter(([a, b]) => q.get(a) !== b).map(([a]) => a);
+        const obsLost = sent.flatMap((x) => want.filter(([a, b]) => x.get(a) !== b).map(([a]) => a));
+        const stale = ["late", "gate", "was", "msg"].filter((a) => q.has(a));
+        await k.ctx.close();
+        return { name, ok: !err && !lost.length && !obsLost.length && !stale.length && flightOk(q), err, lost, obsLost, stale, sent: sent.length };
+      };
+      const res = await Promise.all([
+        change("load an OFP", "", async (pg) => {
+          await pg.getByPlaceholder("Your SimBrief username").fill("example-pilot");
+          await pg.getByRole("button", { name: "Use my latest OFP" }).click();
+        }, (q) => q.get("sb") === "example-pilot"),
+        change("forget it", "&sb=example-pilot", async (pg) => {
+          await pg.locator("[aria-controls=dk-flight-src]").click();
+          await pg.getByRole("button", { name: "Forget OFP" }).click();
+        }, (q) => !q.has("sb")),
+        change("pick on the Airport board", "", async (pg) => {
+          await pg.getByRole("tab", { name: /Airport board/i }).click();
+          await pg.getByRole("button", { name: "EGKK", exact: true }).click();
+          const row = pg.locator("[data-mv]").first();
+          await row.waitFor({ timeout: 15_000 });
+          const b = row.locator("button, a").first();
+          await ((await b.count()) ? b : row).click();
+        }, (q) => !!q.get("f")),
+      ]);
+      res.every((r) => r.ok) && res[0].sent > 0
+        ? pass("stream panel: loading an OFP, forgetting it and picking a flight keep the HUD, the ending's board, the shown look, the scenes and the next stream (OBS too); the last flight's delay, gate and message go")
+        : fail(`stream panel: another flight ${JSON.stringify(res)}`);
+    }
+
     // 1.15: who/here through a stand-in OFP Tower. The board asks "who"; a 1.15 screen answers "here"
     // with its scene and look; a page from before only said a bare hello. A screen answers itself.
     {
