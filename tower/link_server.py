@@ -191,6 +191,8 @@ class LinkServer:
 
     def _handler(self, ws, local=True):
         hello = {"type": "hello", "app": "ofp-link", "version": VERSION, "sim": "MSFS2024", **self.hello}
+        if local and self.tablet:
+            hello["tablet"] = True         # the PC page shows its "Pair a tablet" button
         try:
             ws.send(json.dumps(hello))
         except Exception:

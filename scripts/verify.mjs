@@ -2378,10 +2378,11 @@ async function run() {
     let last = null;
     let code = null;
     const sent = [];
+    let port = false;
     const join1 = (ws) => {
       const send = (m) => ws.send(typeof m === "string" ? m : JSON.stringify(m));
       open.add(send);
-      send({ type: "hello", app: "ofp-link" });
+      send({ type: "hello", app: "ofp-link", ...(port ? { tablet: true } : {}) });
       if (last) send(last);
       return (raw) => {
         const m = JSON.parse(raw);
@@ -2406,12 +2407,16 @@ async function run() {
       ws.onMessage((raw) => {
         if (relay(raw)?.type === "tabletPair") {
           code = "135790";
-          ws.send(JSON.stringify({ type: "tabletCode", code, seconds: 300, urls: ["http://192.168.1.20:47801/"] }));
+          ws.send(JSON.stringify({ type: "tabletCode", code, seconds: 300, urls: ["http://100.101.1.2:47801/", "http://192.168.1.20:47801/"] }));
         }
       });
     });
     const pc = await site.newPage();
     await pc.goto(`${base}/board?tab=gate&sb=example-pilot&feed=link`, { waitUntil: "load" });
+    await pc.locator("#stream-design .st-chip.is-on").waitFor();
+    const hidden = (await pc.locator(".pt").count()) === 0;
+    port = true;
+    await pc.reload({ waitUntil: "load" });
     const tctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
     await tctx.route("http://tablet.test/**", (r) => {
       const f = resolve("tower/tablet", `.${new URL(r.request().url()).pathname.replace(/\/$/, "/index.html")}`);
@@ -2443,6 +2448,8 @@ async function run() {
     // pairing: the code only from the PC's button
     await pc.getByRole("button", { name: "Pair a tablet" }).click();
     const shownCode = (await pc.locator(".pt-num").textContent()).trim();
+    const ways = await pc.locator(".pt-urls > div").evaluateAll((l) => l.map((e) => [...e.children].map((c) => c.textContent).join(" ")).join(", "));
+    hidden && ways === "On your home Wi-Fi http://192.168.1.20:47801/, With Tailscale http://100.101.1.2:47801/" ? pass("tablet: no button without the tablet port; each address says which way in it is") : fail(`tablet: button hidden ${hidden}, addresses ${ways}`);
     await t.fill("#code", "000000");
     await t.click("#pair .main");
     await t.waitForFunction(() => /wrong/.test(document.querySelector("#pair-note").textContent));

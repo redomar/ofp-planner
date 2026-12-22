@@ -5719,6 +5719,7 @@ html.screen-mode body > :not(.screen-root) {
 
 /* Pair a tablet: the address and the code, big enough to read from the tablet */
 .pt-code { display: grid; gap: 0.35rem; }
-.pt-code p { margin: 0; }
+.pt-code p, .pt-urls, .pt-urls dd { margin: 0; }
+.pt-urls { display: grid; gap: 0.5rem; }
 .pt-url { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
 .pt-num { font-size: 2.4rem; font-weight: 600; letter-spacing: 0.18em; line-height: 1.1; }
