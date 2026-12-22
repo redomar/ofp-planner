@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.2 — 2026-12-22
+
+- **The stream designs show every cockpit change.** Seat belts, no smoking, exit lights, parking brake, doors, all the lights, engines, APU, bleed, packs, batteries, anti-ice, probe heat, autopilots, autothrust, altimeter, transponder, squawk and radio frequencies now pop up in the Flying scene, next to flaps, gear, spoilers and autobrake. Before, all but those four were dropped.
+- At most four at once, 5 seconds each; the rest wait their turn. Pairs share a card (both engines, both landing lights).
+- Nothing pops up for the Airbus light test at the gate, or in the air when both batteries drop out as the aircraft unloads.
+- The gear's change is no longer missed when it is read on its way up or down.
+
 ## 1.23.1 — 2026-12-22
 
 - **Control the stream from a tablet.** "Pair a tablet" on the gate screen shows an address and a six-digit code: open the address on the tablet and type the code, once per tablet. It works on your home Wi-Fi or with Tailscale. The tablet can change the stream design and its options, the delay, what the HUD shows, "Show on stream" and "Hold a stage", and the PC and OBS follow at once.
