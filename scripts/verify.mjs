@@ -2566,14 +2566,17 @@ async function run() {
       const ck = await import(join(process.cwd(), "src/lib/feed/cockpit.ts")), dk = await import(join(process.cwd(), "src/lib/feed/deck.ts"));
       const L = "L:S_OH_";
       const S0 = { onGround: true, engines: [true, true], parkBrake: true, seatbelts: false, noSmoking: "auto", emerExitLt: "arm", beacon: false, doors: [100, 0, 0, 0], xpdrMode: "STBY", xpdrCode: "1000", radio: { com1: { freq: "121.800" }, com2: null } };
-      const P0 = { [L + "EXT_LT_STROBE"]: 1, [L + "EXT_LT_NAV_LOGO"]: 1, [L + "EXT_LT_NOSE"]: 0, [L + "EXT_LT_RWY_TURNOFF"]: 0, [L + "EXT_LT_WING"]: 0, [L + "EXT_LT_LANDING_L"]: 0, [L + "EXT_LT_LANDING_R"]: 0, [L + "EXT_LT_LANDING_BOTH"]: 0, "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 1, "GEAR TOTAL PCT EXTENDED": 1, "L:A_FC_SPEEDBRAKE": 1, "L:I_MIP_AUTOBRAKE_LO_L": 0, "L:I_MIP_AUTOBRAKE_MED_L": 0, "L:I_MIP_AUTOBRAKE_MAX_L": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "L:I_FCU_ATHR": 0, "L:S_ENG_MASTER_1": 1, "L:S_ENG_MASTER_2": 1, "L:S_ENG_MODE": 1, [L + "ELEC_APU_MASTER"]: 0, [L + "ELEC_APU_START"]: 4, [L + "PNEUMATIC_APU_BLEED"]: 0, [L + "PNEUMATIC_PACK_1"]: 1, [L + "PNEUMATIC_PACK_2"]: 1, [L + "ELEC_BAT1"]: 1, [L + "ELEC_BAT2"]: 1, [L + "ELEC_EXT_PWR"]: 2, [L + "INT_LT_DOME"]: 0, [L + "NAV_IR1_MODE"]: 1, [L + "PNEUMATIC_ENG1_ANTI_ICE"]: 0, [L + "PNEUMATIC_ENG2_ANTI_ICE"]: 0, [L + "PNEUMATIC_WING_ANTI_ICE"]: 0, [L + "PROBE_HEAT"]: 0, "KOHLSMAN SETTING MB:1": 1003 };
+      const P0 = { [L + "EXT_LT_STROBE"]: 1, [L + "EXT_LT_NAV_LOGO"]: 1, [L + "EXT_LT_NOSE"]: 0, [L + "EXT_LT_RWY_TURNOFF"]: 0, [L + "EXT_LT_WING"]: 0, [L + "EXT_LT_LANDING_L"]: 0, [L + "EXT_LT_LANDING_R"]: 0, [L + "EXT_LT_LANDING_BOTH"]: 0, "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 1, "GEAR TOTAL PCT EXTENDED": 1, "L:A_FC_SPEEDBRAKE": 1, "L:I_MIP_AUTOBRAKE_LO_L": 0, "L:I_MIP_AUTOBRAKE_MED_L": 0, "L:I_MIP_AUTOBRAKE_MAX_L": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "L:I_FCU_ATHR": 0, "L:S_ENG_MASTER_1": 1, "L:S_ENG_MASTER_2": 1, "L:S_ENG_MODE": 1, [L + "ELEC_APU_MASTER"]: 0, [L + "ELEC_APU_START"]: 4, [L + "PNEUMATIC_APU_BLEED"]: 0, [L + "PNEUMATIC_PACK_1"]: 1, [L + "PNEUMATIC_PACK_2"]: 1, [L + "ELEC_BAT1"]: 1, [L + "ELEC_BAT2"]: 1, [L + "ELEC_EXT_PWR"]: 2, "L:I_OH_ELEC_EXT_PWR_L": 0, "L:I_OH_ELEC_EXT_PWR_U": 1, [L + "INT_LT_DOME"]: 0, [L + "NAV_IR1_MODE"]: 1, [L + "PNEUMATIC_ENG1_ANTI_ICE"]: 0, [L + "PNEUMATIC_ENG2_ANTI_ICE"]: 0, [L + "PNEUMATIC_WING_ANTI_ICE"]: 0, [L + "PROBE_HEAT"]: 0, "KOHLSMAN SETTING MB:1": 1003 };
       const run = (...steps) => {
         const held = new Map();
         let s = S0, p = P0, add = ck.cockpitChanges(held, ck.cockpitParts(s, dk.aircraftStatus(p), p, true), 0);
         if (add.length) return "found at the start";
-        for (const [ds, dp] of steps) {
+        let t = 0;
+        // a reading a second; [s, p, n]: the step lasts n of them (3 when left out)
+        for (const [ds, dp, n = 3] of steps) {
           s = { ...s, ...ds }; p = { ...p, ...dp };
-          add = ck.cockpitChanges(held, ck.cockpitParts(s, dk.aircraftStatus(p), p, true), 1);
+          add = [];
+          for (let i = 0; i < n; i++) add.push(...ck.cockpitChanges(held, ck.cockpitParts(s, dk.aircraftStatus(p), p, true), (t += 1000)));
         }
         return Object.assign(add.map((e) => e.text).join(), { add, s });
       };
@@ -2584,7 +2587,7 @@ async function run() {
         [{}, { [L + "EXT_LT_STROBE"]: 2 }, "Strobe On"], [{}, { [L + "EXT_LT_NAV_LOGO"]: 0 }, "Nav lights Off"], [{}, { [L + "EXT_LT_NOSE"]: 2 }, "Nose light Take-off"], [{}, { [L + "EXT_LT_RWY_TURNOFF"]: 1 }, "Turn-off lights On"], [{}, { [L + "EXT_LT_WING"]: 1 }, "Wing lights On"],
         [{}, { [L + "EXT_LT_LANDING_L"]: 2, [L + "EXT_LT_LANDING_R"]: 2, [L + "EXT_LT_LANDING_BOTH"]: 2 }, "Left landing light On,Right landing light On"], [{}, { "L:S_FC_FLAPS": 4 }, "Flaps Full"], [{}, { "L:A_FC_SPEEDBRAKE": 0 }, "Spoilers Armed"], [{}, { "L:A_FC_SPEEDBRAKE": 2.4 }, "Spoilers Out"], [{}, { "L:I_MIP_AUTOBRAKE_MAX_L": 1 }, "Autobrake Max"],
         [{}, { "L:I_FCU_AP1": 1 }, "Autopilot 1 On"], [{}, { "L:I_FCU_ATHR": 1 }, "Autothrust On"], [{}, { "L:S_ENG_MASTER_2": 0 }, "Engine 2 Off"], [{}, { "L:S_ENG_MODE": 2 }, "Engine mode Ignition"], [{}, { [L + "ELEC_APU_MASTER"]: 1 }, "APU master On"], [{}, { [L + "ELEC_APU_START"]: 6 }, "APU Start"], [{}, { [L + "ELEC_APU_START"]: 0 }, ""],
-        [{}, { [L + "PNEUMATIC_APU_BLEED"]: 1 }, "APU bleed On"], [{}, { [L + "PNEUMATIC_PACK_1"]: 0 }, "Pack 1 Off"], [{}, { [L + "ELEC_BAT2"]: 0 }, "Battery 2 Off"], [{}, { [L + "ELEC_EXT_PWR"]: 4 }, ""], [{}, { [L + "INT_LT_DOME"]: 2 }, "Dome light On"], [{}, { [L + "NAV_IR1_MODE"]: 0 }, "IR 1 Off"],
+        [{}, { [L + "PNEUMATIC_APU_BLEED"]: 1 }, "APU bleed On"], [{}, { [L + "PNEUMATIC_PACK_1"]: 0 }, "Pack 1 Off"], [{}, { [L + "ELEC_BAT2"]: 0 }, "Battery 2 Off"], [{}, { [L + "ELEC_EXT_PWR"]: 4 }, ""], [{}, { "L:I_OH_ELEC_EXT_PWR_L": 1, "L:I_OH_ELEC_EXT_PWR_U": 0 }, "External power On"], [{}, { "L:I_OH_ELEC_EXT_PWR_L": 1 }, ""], [{}, { [L + "INT_LT_DOME"]: 2 }, "Dome light On"], [{}, { [L + "NAV_IR1_MODE"]: 0 }, "IR 1 Off"],
         [{}, { [L + "PNEUMATIC_ENG1_ANTI_ICE"]: 1 }, "Engine 1 anti-ice On"], [{}, { [L + "PNEUMATIC_ENG2_ANTI_ICE"]: 1 }, "Engine 2 anti-ice On"], [{}, { [L + "PNEUMATIC_WING_ANTI_ICE"]: 1 }, "Wing anti-ice On"], [{}, { [L + "PROBE_HEAT"]: 1 }, "Probe heat On"], [{}, { "KOHLSMAN SETTING MB:1": 1013.25 }, "Altimeter Standard"],
       ];
       const off = want.map(([s, p, w]) => [w, say([s, p])]).filter(([w, g]) => w !== g);
@@ -2596,6 +2599,28 @@ async function run() {
       off.length || gear !== "Landing gear Up" || lampTest !== "" || !ck.loading(gone.add, false) || ck.loading(both.add, true) || say([{}, { [L + "PROBE_HEAT"]: undefined }]) !== ""
         ? fail(`stream designs: cockpit changes ${JSON.stringify({ off, gear, lampTest, gone: String(gone), both: String(both) })}`)
         : pass(`stream designs: ${want.length} changes on the Fenix each say what moved; the gear once it is up; not the light test, a press counter, or the aircraft unloading`);
+    }
+    {
+      // 1.23.4: a light that flickers and a lever on its way (the owner's flight, 22 Dec 2026) are no change until they hold
+      const ck = await import(join(process.cwd(), "src/lib/feed/cockpit.ts")), dk = await import(join(process.cwd(), "src/lib/feed/deck.ts"));
+      const base = { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:I_MIP_AUTOBRAKE_LO_L": 0, "L:I_MIP_AUTOBRAKE_MED_L": 0, "L:I_MIP_AUTOBRAKE_MAX_L": 0, "L:I_OH_ELEC_EXT_PWR_L": 0, "L:I_OH_ELEC_EXT_PWR_U": 1 };
+      const says = (key, vals, every = 1000, more = {}) => {
+        const held = new Map(), out = [];
+        vals.forEach((v, i) => {
+          const p = { ...base, ...more, [key]: v };
+          for (const e of ck.cockpitChanges(held, ck.cockpitParts({ onGround: false, engines: [true, true] }, dk.aircraftStatus(p), p, true), i * every)) out.push(`${e.text}@${(i * every) / 1000}`);
+        });
+        return out.join();
+      };
+      const sb = "L:A_FC_SPEEDBRAKE", med = "L:I_MIP_AUTOBRAKE_MED_L", ext = "L:I_OH_ELEC_EXT_PWR_L";
+      const got = [
+        says(med, [1, 1, 0, 1, 1, 1, 1]), says(med, [1, 0, 1, 0, 1, 0, 1, 1], 500), says(med, [0, 1, 1, 1]), says(med, [1, 0, 0, 0]),
+        says(sb, [1, 1.3, 1.4, 1.3, 1.4, 2.1, 2.4, 2.7, 3, 3]), says(sb, [3, 2.6, 2, 1.7, 1, 1, 1]), says(sb, [0, 0.4, 1, 1.8, 3, 3, 3]),
+        says(ext, [0, 0, 1, 1, 1], 1000, { "L:I_OH_ELEC_EXT_PWR_U": 0 }), says(ext, [0, 1, 1, 1, 1, 0, 0, 0]),
+      ].join("|");
+      got === "||Autobrake Medium@3|Autobrake Off@3|Spoilers Out@3|Spoilers Retracted@6|Spoilers Out@5|External power On@4|"
+        ? pass("stream designs: a flickering autobrake light, a lever passing through and the light test say nothing; a real change shows once it has held")
+        : fail(`stream designs: settling ${got}`);
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900] };

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23.4 — 2026-12-22
+
+- **External power has its pop-up** in the stream designs: On and Off, on the Fenix. The light test at the gate doesn't set it off.
+- **No more false autobrake pop-up.** When the autobrake light went dark for a second, the card said "Off" and then "Medium" though nobody had touched it. Autobrake and spoilers now show once the new state has held, about 2 seconds after the change, so the lever passing "Retracted" on its way from armed to out isn't shown either.
+
 ## 1.23.3 — 2026-12-22
 
 - **The stream designs' Ending can show the game in a window,** for passengers getting off while the numbers are up. Turn on "Show the game in a window on the Ending" under Stream design. It is a quarter of the screen (960 × 540, 16:9), in the same place in all seven designs, so OBS is set up once: the game at 900, 60, below this source.
