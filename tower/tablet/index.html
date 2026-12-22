@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Stream controls: OFP Tower</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Stream controls</h1>
+    <p id="flight"></p>
+    <p id="state" class="chip" role="status">Connecting</p>
+  </div>
+  <div id="tabs" role="tablist" aria-label="Controls" hidden>
+    <button role="tab" id="t-design" aria-controls="p-design" aria-selected="true">Design</button>
+    <button role="tab" id="t-live" aria-controls="p-live" aria-selected="false" tabindex="-1">Live</button>
+    <button role="tab" id="t-hud" aria-controls="p-hud" aria-selected="false" tabindex="-1">HUD</button>
+  </div>
+</header>
+<main>
+  <form id="pair" class="card" hidden>
+    <h2>Pair this tablet</h2>
+    <p>On the PC, open the gate screen and press <b>Pair a tablet</b>. Type the six numbers it shows. You only do this once.</p>
+    <label for="code">Code from the PC</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="pair-note">
+    <p id="pair-note" class="bad" role="alert"></p>
+    <button class="main">Pair</button>
+  </form>
+  <p id="wait" class="card" hidden></p>
+  <fieldset id="controls" hidden>
+    <legend class="vh">Stream settings</legend>
+    <section role="tabpanel" id="p-design" aria-labelledby="t-design"></section>
+    <section role="tabpanel" id="p-live" aria-labelledby="t-live" hidden></section>
+    <section role="tabpanel" id="p-hud" aria-labelledby="t-hud" hidden></section>
+  </fieldset>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

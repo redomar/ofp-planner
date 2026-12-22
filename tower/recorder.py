@@ -1,4 +1,4 @@
-"""OFP link flight recorder for MSFS 2024 (format v2).
+﻿"""OFP link flight recorder for MSFS 2024 (format v2).
 
 Connects to the running sim via SimConnect and appends one JSON object per
 second to recordings/<UTC yyyymmdd-hhmmss>.jsonl. Ctrl+C stops it cleanly.
@@ -266,6 +266,7 @@ def main():
     ap.add_argument("--dll", help="path to SimConnect.dll to use")
     ap.add_argument("--serve", action="store_true", help="also stream readings to OFP Planner (OFP Tower live link)")
     ap.add_argument("--port", type=int, default=47800, help="OFP Link port (default 47800)")
+    ap.add_argument("--tablet", action="store_true", help="also open the tablet port (47801) to paired tablets")
     ap.add_argument("--no-probe", action="store_true", help="don't write probe/mcdu lines")
     ap.add_argument("--no-traffic", action="store_true", help="don't send traffic/stands for the departures board")
     args = ap.parse_args()
@@ -329,6 +330,9 @@ def main():
                                       "profile": profile["name"] if profile else None,
                                       "recording": os.path.basename(path)})
         link.start()
+        if args.tablet:
+            from tablet_server import TabletServer     # home network + Tailscale, paired tablets only
+            TabletServer(link).start()
         if profile and profile.get("name") == "Fenix":
             start_fenix_plan_thread(link, plan_q=plan_q)
         if not args.no_traffic:

@@ -159,6 +159,7 @@ class LinkServer:
         self._mcdu = {}                # unit -> message text
         self._stands_msg = None        # chosen airport's parking places (traffic.py)
         self._traffic_msg = None       # last aircraft list around it
+        self.tablet = None             # TabletServer, when the tablet port is on (tablet_server.py)
         try:   # the last Stream-panel settings survive a restart
             with open(self._settings_file, encoding="utf-8") as f:
                 txt = f.read()
@@ -188,7 +189,7 @@ class LinkServer:
             raise SystemExit("OFP Link: no listener could be started")
         threading.Thread(target=self._sender, daemon=True).start()
 
-    def _handler(self, ws):
+    def _handler(self, ws, local=True):
         hello = {"type": "hello", "app": "ofp-link", "version": VERSION, "sim": "MSFS2024", **self.hello}
         try:
             ws.send(json.dumps(hello))
@@ -223,6 +224,12 @@ class LinkServer:
                         msg = obj.get("msg")
                         if isinstance(msg, dict) and msg.get("kind") == "settings":
                             self._remember_settings(raw)
+                    elif local and self.tablet and isinstance(obj, dict):
+                        # pairing is only offered to pages on this PC, and only the asking page gets the code
+                        if obj.get("type") == "tabletPair":
+                            ws.send(json.dumps(self.tablet.new_code()))
+                        elif obj.get("type") == "tabletForget":
+                            ws.send(json.dumps(self.tablet.forget()))
         except Exception:
             pass
         finally:

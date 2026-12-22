@@ -11,3 +11,6 @@ public/flags/
 data/raw/
 data/cache/
 .env*
+
+# paired tablets (OFP Tower writes it)
+tower/tablet-devices.json*

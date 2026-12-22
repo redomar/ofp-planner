@@ -41,6 +41,7 @@ import { HudOverlays } from "@/components/board/HudOverlays";
 import { StreamDesignCard } from "@/components/board/StreamDesignCard";
 import { StreamScreen } from "@/components/board/StreamScreen";
 import { isScene, type StreamScene } from "@/lib/stream/designs";
+import { PairTablet } from "./board/PairTablet";
 import { sendRelay, useRelay } from "@/lib/feed/relay";
 import { CLOCK_FEED, feedFromParams, useFlightFeed, type FeedConfig } from "@/lib/feed/useFlightFeed";
 import { GateViewScreen, shownNow } from "./board/GateViews";
@@ -880,6 +881,7 @@ export function BoardApp() {
                   />
                   {flight && <WrittenOn gate={gate} flight={flight} dataFlight={baseFlight ?? planFlight} now={now} left={!!live.state && (live.state.stage !== "ready" || live.state.stamps.out != null)} autoReg={autoReg} airlineCode={airlineCode} namesApply={namesApply} onPatch={patch} />}
                   {flight && <StreamDesignCard gate={gate} shown={shownGate} flight={flight} now={now} wx={gateWx} relayOpen={relayOpen} sceneUrl={sceneUrl} onPatch={patch} />}
+                  <PairTablet relayOpen={relayOpen} />
                   {flight && <HudOverlays gate={gate} relayOpen={relayOpen} hasFlight={!!flight} lookUrl={lookUrl} onPatch={patch} />}
                   <SendToObs
                     gate={gate}
