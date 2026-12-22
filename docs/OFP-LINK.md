@@ -277,6 +277,15 @@ The page side is built (1.10, `src/lib/feed/relay.ts`). The Stream panel on Boar
 
 Without OFP Tower, nothing is sent. The panel then says "copy the stream URL again" after a change.
 
+## The tablet port (in OFP Tower since 2026-12-22)
+
+With `--tablet`, OFP Tower also listens on port 47801 on the home network (`tower/tablet_server.py`). `http://<PC>:47801/` serves the files in `tower/tablet/`; `ws://<PC>:47801/ws` carries the same messages as the normal link, after pairing.
+
+- Page on the PC, on the normal link: `{"type":"tabletPair"}` gets `{"type":"tabletCode","code","seconds","urls"}`, only to that page. `{"type":"tabletForget"}` gets `{"type":"tabletForgotten"}` and unpairs every tablet. With the port on, the normal link's hello has `"tablet":true`; the page shows its button only then. On the site: `PairTablet.tsx` (gate screen only, never a stream page).
+- Tablet's first message: `{"type":"pair","code","name"}` gets `{"type":"paired","token"}`; later `{"type":"auth","token"}` gets `{"type":"authed"}`. Anything else gets `{"type":"denied","reason"}` and is closed.
+- The tablet's page changes only its own part of the settings query and sends the rest back as it came. Its names and short forms are copies of the site's: change both together; `VERIFY_ONLY=tablet node scripts/verify.mjs` compares them.
+- Never commit `tower/tablet-devices.json` (the paired tablets).
+
 ## The program
 
 As sheet 07, FL4, sketched it:

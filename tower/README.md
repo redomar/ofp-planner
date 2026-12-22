@@ -19,6 +19,7 @@ Start the sim and load into a flight, then run `OFP Tower.bat`. It opens the boa
 
 - `recorder.py`: the SimConnect recorder and touchdown capture; `--serve` starts the link server.
 - `link_server.py`: the WebSocket server (localhost only, origin-checked), relay and stored settings.
+- `tablet_server.py`, `tablet/`: the tablet port (47801, off unless `--tablet`), pairing and the page it serves. Test: `tools/tablet_test.py`.
 - `fenix_fms.py`: the Fenix MCDU route, constraints, active leg and V-speeds.
 - `profiles.json`: per-aircraft L:var overrides (Fenix).
 - `tools/`: tests (`*_test.py`, `link_selftest.py`), `analyse_flight.py`, and probes for L:vars and OBS.

@@ -2371,6 +2371,160 @@ async function run() {
     }
   });
 
+  /* ---------- the tablet's page (tower/tablet, served by OFP Tower) against the gate screen: same names, same settings ---------- */
+  await section("tablet", async () => {
+    // OFP Tower's part: relay to the other pages, the last settings to a new one, and the pairing (tower/tools/tablet_test.py tests the real one)
+    const open = new Set();
+    let last = null;
+    let code = null;
+    const sent = [];
+    let port = false;
+    const join1 = (ws) => {
+      const send = (m) => ws.send(typeof m === "string" ? m : JSON.stringify(m));
+      open.add(send);
+      send({ type: "hello", app: "ofp-link", ...(port ? { tablet: true } : {}) });
+      if (last) send(last);
+      return (raw) => {
+        const m = JSON.parse(raw);
+        if (m.type !== "relay") return m;
+        if (m.msg.kind === "settings") last = raw;
+        for (const f of open) if (f !== send) f(raw);
+      };
+    };
+    const now = Date.now();
+    const at = (m) => new Date(now + m * 60_000).toISOString();
+    const ofp = {
+      fetch: { status: "Success" }, general: { icao_airline: "EZY", flight_number: "8601", initial_altitude: "37000", gc_distance: "900" }, atc: { callsign: "EZY8601" },
+      origin: { icao_code: "EGKK", pos_lat: "51.1481", pos_long: "-0.1903", name: "GATWICK" }, destination: { icao_code: "LEMG", pos_lat: "36.6749", pos_long: "-4.4991", name: "MALAGA" },
+      times: { sched_out: at(28), est_out: at(28), sched_block: "02:40:00", taxi_out: "00:15:00" }, aircraft: { icaocode: "A20N", name: "A320neo", reg: "G-ABCD" }, weights: { pax_count: "174" }, params: { time_generated: at(-60) }, navlog: [],
+    };
+    const site = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await site.addInitScript(SEED);
+    await site.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
+    await site.route(/open-meteo|vatsim|ivao/, (r) => r.abort());
+    await site.routeWebSocket(/localhost:47800/, (ws) => {
+      const relay = join1(ws);
+      ws.onMessage((raw) => {
+        if (relay(raw)?.type === "tabletPair") {
+          code = "135790";
+          ws.send(JSON.stringify({ type: "tabletCode", code, seconds: 300, urls: ["http://100.101.1.2:47801/", "http://192.168.1.20:47801/"] }));
+        }
+      });
+    });
+    const pc = await site.newPage();
+    await pc.goto(`${base}/board?tab=gate&sb=example-pilot&feed=link`, { waitUntil: "load" });
+    await pc.locator("#stream-design .st-chip.is-on").waitFor();
+    const hidden = (await pc.locator(".pt").count()) === 0;
+    port = true;
+    await pc.reload({ waitUntil: "load" });
+    const tctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+    await tctx.route("http://tablet.test/**", (r) => {
+      const f = resolve("tower/tablet", `.${new URL(r.request().url()).pathname.replace(/\/$/, "/index.html")}`);
+      return existsSync(f) ? r.fulfill({ status: 200, contentType: TYPES[extname(f)] ?? "application/octet-stream", body: readFileSync(f) }) : r.fulfill({ status: 404, body: "" });
+    });
+    await tctx.routeWebSocket(/tablet\.test\/ws/, (ws) => {
+      let relay = null;
+      ws.onMessage((raw) => {
+        if (relay) {
+          sent.push(raw);
+          return void relay(raw);
+        }
+        const m = JSON.parse(raw);
+        if (m.type === "pair" ? m.code === code : m.token === "t1") {
+          ws.send(JSON.stringify(m.type === "pair" ? { type: "paired", token: "t1" } : { type: "authed" }));
+          relay = join1(ws);
+        } else {
+          ws.send(JSON.stringify({ type: "denied", reason: m.type === "pair" ? "wrong code" : "not paired" }));
+          ws.close();
+        }
+      });
+    });
+    const t = await tctx.newPage();
+    const errors = [];
+    t.on("pageerror", (e) => errors.push(e.message));
+    t.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+    await t.goto("http://tablet.test/", { waitUntil: "load" });
+
+    // pairing: the code only from the PC's button
+    await pc.getByRole("button", { name: "Pair a tablet" }).click();
+    const shownCode = (await pc.locator(".pt-num").textContent()).trim();
+    const ways = await pc.locator(".pt-urls > div").evaluateAll((l) => l.map((e) => [...e.children].map((c) => c.textContent).join(" ")).join(", "));
+    hidden && ways === "On your home Wi-Fi http://192.168.1.20:47801/, With Tailscale http://100.101.1.2:47801/" ? pass("tablet: no button without the tablet port; each address says which way in it is") : fail(`tablet: button hidden ${hidden}, addresses ${ways}`);
+    await t.fill("#code", "000000");
+    await t.click("#pair .main");
+    await t.waitForFunction(() => /wrong/.test(document.querySelector("#pair-note").textContent));
+    await t.fill("#code", shownCode);
+    await t.click("#pair .main");
+    await t.locator("#state.on").waitFor();
+    pass("tablet: a wrong code is refused with a reason, the PC's code pairs");
+
+    // designs and options, both ways
+    await pc.locator("#stream-design .dk-send").click();
+    const card = pc.locator("#stream-design");
+    await card.getByRole("radio", { name: /Approach chart/ }).check();
+    const on = (n) => t.waitForFunction((x) => document.querySelector(".designs [aria-checked=true]")?.textContent === x, n, { timeout: 4000 }).then(() => true, () => false);
+    const bad = [];
+    if (!(await on("Approach chart"))) bad.push("a change on the PC doesn't arrive");
+    const pcNames = await card.locator(".sdc-item").evaluateAll((l) => l.map((e) => e.querySelector("span").firstChild.textContent));
+    const tNames = await t.locator(".designs button").evaluateAll((l) => l.map((e) => e.textContent));
+    if (pcNames.join() !== tNames.join()) bad.push(`designs ${pcNames} / ${tNames}`);
+    for (const n of [...pcNames].reverse()) {
+      await t.locator(".designs button").nth(tNames.indexOf(n)).click();
+      const ok = await pc.waitForFunction((x) => document.querySelector("#stream-design .sdc-item input:checked")?.closest("label").querySelector("span").firstChild.textContent === x, n, { timeout: 4000 }).then(() => true, () => false);
+      if (!ok) bad.push(`${n} doesn't reach the PC`);
+    }
+    for (const group of ["Flying", "Cinematic", "Ending"]) {
+      const mine = t.getByRole("radiogroup", { name: group, exact: true }).getByRole("radio");
+      const theirs = card.getByRole("radiogroup", { name: group, exact: true }).getByRole("radio");
+      const [a, b] = [await mine.allTextContents(), await theirs.allTextContents()];
+      if (a.join() !== b.join()) bad.push(`${group}: ${a} / ${b}`);
+      for (let i = a.length - 1; i >= 0; i--) {
+        await mine.nth(i).click();
+        await theirs.nth(i).and(pc.locator("[aria-checked=true]")).waitFor({ timeout: 4000 }).catch(() => bad.push(`${group} ${a[i]} doesn't reach the PC`));
+      }
+    }
+    bad.length ? fail(`tablet: ${bad.join(" | ")}`) : pass("tablet: the seven designs and every option have the site's names and reach the gate screen");
+
+    // the HUD's switches: the same list, each one reaches the gate screen
+    await t.getByRole("tab", { name: "HUD" }).click();
+    await pc.locator("#hud-overlays .dk-send").click();
+    const list = (p, s) => p.locator(s).evaluateAll((l) => l.map((e) => `${e.querySelector("span").firstChild.textContent.trim()}=${e.querySelector("input").checked}`).join("|"));
+    const same = async () => {
+      for (let i = 0; i < 40; i++) {
+        if ((await list(t, "#p-hud .sw")) === (await list(pc, "#ho-b .ho-sw"))) return true;
+        await t.waitForTimeout(50);
+      }
+      return false;
+    };
+    const before = await same();
+    const boxes = t.locator("#p-hud .sw input");
+    for (let i = (await boxes.count()) - 1; i >= 0; i--) if (await boxes.nth(i).isEnabled()) await boxes.nth(i).click();
+    before && (await same()) ? pass("tablet: the HUD's switches are the site's, and each reaches the gate screen") : fail(`tablet: HUD ${await list(t, "#p-hud .sw")} / ${await list(pc, "#ho-b .ho-sw")}`);
+
+    // parts it doesn't know go back as they came; a reload needs no code
+    for (const f of open) f(last.replace('"q":"', '"q":"zz=keep%2Bme&'));
+    sent.length = 0;
+    await t.getByRole("tab", { name: "Live" }).click();
+    await t.getByRole("button", { name: "+5 min" }).click();
+    await t.waitForTimeout(200);
+    const kept = sent.some((x) => x.includes("zz=keep%2Bme") && x.includes("late=5"));
+    await t.reload({ waitUntil: "load" });
+    await t.locator("#controls").waitFor({ timeout: 5000 });
+    kept ? pass("tablet: settings it doesn't know are kept; a reload comes back without a code") : fail(`tablet: unknown settings lost ${sent[0]}`);
+
+    const wide = [];
+    for (const w of [390, 820, 1180])
+      for (const name of ["Design", "Live", "HUD"]) {
+        await t.setViewportSize({ width: w, height: 900 });
+        await t.getByRole("tab", { name }).click();
+        const r = await t.evaluate(() => [document.documentElement.scrollWidth - window.innerWidth, [...document.querySelectorAll("button,.sw")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 48).length]);
+        if (r[0] > 0 || r[1]) wide.push(`${name} ${w}: ${r}`);
+      }
+    wide.length || errors.length ? fail(`tablet: ${[...wide, ...errors].join(" | ")}`) : pass("tablet: no sideways scroll at 390, 820 and 1180, every control at least 48 px, no errors");
+    await tctx.close();
+    await site.close();
+  });
+
   /* ---------- 1.22.17: the seven stream designs: one source per scene, one design for all ---------- */
   await section("stream designs", async () => {
     const pops = await import(join(process.cwd(), "src/lib/stream/pops.ts"));
