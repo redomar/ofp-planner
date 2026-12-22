@@ -277,7 +277,7 @@ The page side is built (1.10, `src/lib/feed/relay.ts`). The Stream panel on Boar
 
 Without OFP Tower, nothing is sent. The panel then says "copy the stream URL again" after a change.
 
-## The tablet port (not released yet)
+## The tablet port (in OFP Tower since 2026-12-22)
 
 With `--tablet`, OFP Tower also listens on port 47801 on the home network (`tower/tablet_server.py`). `http://<PC>:47801/` serves the files in `tower/tablet/`; `ws://<PC>:47801/ws` carries the same messages as the normal link, after pairing.
 

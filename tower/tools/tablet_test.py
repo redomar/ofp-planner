@@ -12,6 +12,8 @@ link_server.SETTINGS_FILE = tmp + "/settings.json"
 dev = tmp + "/devices.json"
 L = link_server.LinkServer(57800, {"title": "Test"})
 L.start()
+with connect("ws://127.0.0.1:57800", origin="https://plans.massorbit.co.uk") as w0:
+    no_port = "tablet" not in json.loads(w0.recv(timeout=2))
 T = TabletServer(L, 57801, "127.0.0.1", devices_file=dev)
 assert T.start()
 bad = 0
@@ -73,7 +75,9 @@ def refused(f):
 
 # the old way
 a = pc()
-ok("PC page still gets hello first", rx(a)["type"] == "hello")
+h = rx(a)
+ok("PC page still gets hello first", h["type"] == "hello")
+ok("hello says there is a tablet port", h.get("tablet") is True)
 b = pc()
 rx(b)
 for w in (a, b):                      # the flight summary every new page gets
@@ -85,6 +89,8 @@ a.send(json.dumps(R))
 ok("PC page to PC page relay unchanged", rx(b) == R)
 ok("sender gets no echo", quiet(a))
 ok("strange website refused on the PC link", refused(lambda: connect("ws://127.0.0.1:57800", origin="http://evil.example")))
+
+ok("hello is unchanged without a tablet port", no_port)
 
 # files
 with urllib.request.urlopen("http://127.0.0.1:57801/", timeout=3) as r:
