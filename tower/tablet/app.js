@@ -133,7 +133,7 @@ function build() {
       { className: "opts" },
       card("Flying", null, choice("Flying", [["", "Strip, bottom"], ["top", "Strip, top"], ["icon", "Iconic"]], () => opt(["top", "icon"]), (v) => setDesign(["top", "icon"], v))),
       card("Cinematic", null, choice("Cinematic", [["", "Plain"], ["tapes", "Cockpit view"]], () => opt(["tapes"]), (v) => setDesign(["tapes"], v))),
-      card("Ending", null, choice("Ending", [["", "No list"], ["conn", "Connections"], ["arr", "Arrivals"]], () => opt(["conn", "arr"]), (v) => setDesign(["conn", "arr"], v))),
+      card("Ending", null, choice("Ending", [["", "Both, in turn"], ["conn", "Connections"], ["arr", "Arrivals"], ["nolist", "No list"]], () => opt(["conn", "arr", "nolist"]), (v) => setDesign(["conn", "arr", "nolist"], v)), toggle("Show the game in a window on the Ending", "A quarter of the screen. The PC's gate screen says where the game goes in OBS.", () => !!opt(["win"]), (on) => setDesign(["win"], on ? "win" : ""))),
       card("Photos", null, toggle("Show photo credits", "The photos' licences ask for the credit. If you hide it, credit them in your stream's description.", () => !opt(["nocr"]), (on) => setDesign(["nocr"], on ? "" : "nocr"))),
     ),
   );
@@ -327,11 +327,17 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("online", () => token && !ready && again());
 
+/** What the PC calls this device. An iPad's Safari says it is a Mac; only the iPad has a touch screen. */
+function deviceName({ userAgent: ua, maxTouchPoints }) {
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1)) return "iPad";
+  return /iPhone/.test(ua) ? "iPhone" : /Macintosh/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows PC" : "Tablet";
+}
+
 $("pair").onsubmit = (e) => {
   e.preventDefault();
   $("pair-note").textContent = "";
   $("state").textContent = "Pairing";
-  connect({ type: "pair", code: $("code").value.trim(), name: /iPad|Macintosh/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android tablet" : "Tablet" });
+  connect({ type: "pair", code: $("code").value.trim(), name: deviceName(navigator) });
 };
 
 build();

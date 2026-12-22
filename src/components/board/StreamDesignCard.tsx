@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { GateFlight, GateState } from "@/lib/board/gate";
 import { designFor, designFrom, DESIGNS, designTo, STREAM_SCENES, type StreamDesign, type StreamScene } from "@/lib/stream/designs";
-import type { PopUp } from "@/lib/stream/parts";
+import { END_WINDOW, type PopUp } from "@/lib/stream/parts";
 import type { GateWx } from "./GateScreen";
 import { sampleLive } from "./GateViews";
 import { StreamScreen } from "./StreamScreen";
@@ -112,7 +112,16 @@ export function StreamDesignCard({ gate, shown, flight, now, wx, relayOpen, scen
         )}
         <Pick id="sdc-fly" label="Flying" value={sd.flying} options={[["bottom", "Strip, bottom"], ["top", "Strip, top"], ["iconic", "Iconic"]] as const} onChange={(flying) => set({ flying })} />
         <Pick id="sdc-cin" label="Cinematic" value={sd.tapes ? "tapes" : "plain"} options={[["plain", "Plain"], ["tapes", "Cockpit view"]] as const} onChange={(v) => set({ tapes: v === "tapes" })} />
-        <Pick id="sdc-end" label="Ending" value={sd.list} options={[["none", "No list"], ["connections", "Connections"], ["arrivals", "Arrivals"]] as const} onChange={(list) => set({ list })} />
+        <Pick id="sdc-end" label="Ending" value={sd.list} options={[["both", "Both, in turn"], ["connections", "Connections"], ["arrivals", "Arrivals"], ["none", "No list"]] as const} onChange={(list) => set({ list })} note="Both, in turn: the connections, then the arrivals, 20 seconds each." />
+        <label className="st-check">
+          <input type="checkbox" checked={sd.window} onChange={(e) => set({ window: e.target.checked })} />
+          <span>
+            Show the game in a window on the Ending
+            <small>
+              A quarter of the screen, 16:9, in the same place in every design. In OBS’s Ending scene, set the game to {END_WINDOW.w} × {END_WINDOW.h} at {END_WINDOW.x}, {END_WINDOW.y} (Edit Transform), below this source, so the whole picture shows.
+            </small>
+          </span>
+        </label>
         <label className="st-check">
           <input type="checkbox" checked={sd.credits} onChange={(e) => set({ credits: e.target.checked })} />
           <span>
