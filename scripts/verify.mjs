@@ -2622,8 +2622,8 @@ async function run() {
         ? pass("stream designs: a flickering autobrake light, a lever passing through and the light test say nothing; a real change shows once it has held")
         : fail(`stream designs: settling ${got}`);
     }
-    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359] };
-    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900] };
+    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], RJTT: [35.5523, 139.7797] };
+    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
     const open = async (k, state, q, { relay = null, change = false, traffic = "" } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
       const now = Date.now();
@@ -2749,7 +2749,7 @@ async function run() {
     // no countdown set: "Starting soon" on one line inside its place, in every design; Livery's clear of the aircraft
     {
       const bad = [];
-      for (const [air, sd] of [["ba", "livery"], ["u2", "livery"], ["lh", "livery"], ["sk", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]]) {
+      for (const [air, sd] of [["ba", "livery"], ["u2", "livery"], ["lh", "livery"], ["sk", "livery"], ["ay", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]]) {
         const s = await open(air, "gate", `scene=start&sd=${sd}`);
         await s.page.waitForTimeout(400);
         const r = await s.page.evaluate(() => {
@@ -2764,6 +2764,50 @@ async function run() {
         await s.ctx.close();
       }
       bad.length ? fail(`stream designs: "Starting soon" ${bad.join(", ")}`) : pass('stream designs: "Starting soon" is one line inside its place in every design');
+    }
+    // 1.24.0: Livery's own pages for easyJet, SAS and Finnair: every scene draws, says nothing broken, and keeps its text inside its place
+    {
+      const bad = [];
+      const jobs = ["u2", "sk", "ay", "tyo"].flatMap((k) => [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["flying", "cruise", ".icon"], ["cinematic", "cruise", ".tapes"], ["brb", "cruise"], ["ending", "cruise"], ["ending", "cruise", ".win"], ["ending", "cruise", ".nolist"]].map((j) => [k, ...j]));
+      const css = { u2: "a-u2", sk: "a-sk", ay: "a-ay", tyo: "a-ay" };
+      await Promise.all([0, 1, 2].map(async () => {
+        for (let j; (j = jobs.shift()); ) {
+          const [k, scene, state, opt = ""] = j;
+          const o = await open(k, state, `scene=${scene}&sd=livery${opt}`, { traffic: "dep,arr" });
+          const r = await o.page.evaluate((c) => ({
+            own: !!document.querySelector(`.sd .v-air.${c}`),
+            text: document.querySelector(".sd")?.innerText ?? "",
+            comic: [...document.querySelectorAll(".sd *")].some((e) => /comic/i.test(getComputedStyle(e).fontFamily)),
+            over: [...document.querySelectorAll(".sd .fit")].filter((e) => e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent.slice(0, 30)),
+            off: [...document.querySelectorAll(".sd .kv, .sd .s-v, .sd h4, .sd .bd p")].filter((e) => { const q = e.getBoundingClientRect(); return q.right > 1921 || q.bottom > 1081 || q.left < -1; }).map((e) => e.textContent.slice(0, 30)),
+          }), css[k]);
+          const c = await clear(o.page);
+          const open_ = scene === "flying" ? c > 70 : scene === "cinematic" ? c > 60 : scene === "start" || (scene === "ending" && opt !== ".win") ? c === 0 : c >= 8;
+          if (!r.own || r.comic || r.over.length || r.off.length || o.errors.length || !open_ || /undefined|NaN|null|\[object/.test(r.text) || r.text.trim().length < 5) bad.push(`${k} ${scene}${opt} ${JSON.stringify({ ...r, text: r.text.replace(/\s+/g, " ").slice(0, 60), clear: c, errors: o.errors.slice(0, 1) })}`);
+          await o.ctx.close();
+        }
+      }));
+      bad.length ? fail(`stream designs: own pages ${bad.join(" | ")}`) : pass("stream designs: easyJet, SAS and Finnair have pages of their own in Livery, 36 of them, with every text inside its place and no Comic Sans");
+    }
+    // Finnair's chart: land is land seen from above the Pole (Antarctica, on the far side, once turned it about)
+    {
+      const o = await open("tyo", "gate", "scene=start&sd=livery");
+      await o.page.waitForFunction(() => (document.querySelector("#sd-geo path")?.getAttribute("d") ?? "").length > 1000, null, { timeout: 8000 }).catch(() => {});
+      const r = await o.page.evaluate(() => {
+        const p = document.querySelector("#sd-geo path");
+        const hit = (la, lo) => { const c = 2000 * Math.sin(((90 - la) / 2) * (Math.PI / 180)), l = (lo * Math.PI) / 180; const q = p.ownerSVGElement.createSVGPoint(); q.x = 2000 + c * Math.sin(l); q.y = 2000 + c * Math.cos(l); return p.isPointInFill(q); };
+        return [hit(62, 100), hit(55, 60), hit(45, -100), hit(89, 0), hit(40, -40), hit(45, -170)].join();
+      });
+      await o.ctx.close();
+      r === "true,true,true,false,false,false" ? pass("stream designs: Finnair's chart from above the Pole has Siberia, the Urals and America as land, and the Arctic, Atlantic and Pacific as sea") : fail(`stream designs: Finnair's chart land ${r}`);
+    }
+    // a long name shrinks on the Boarding pass instead of running into the countdown
+    {
+      const o = await open("ay", "gate", "scene=start&sd=pass");
+      await o.page.waitForTimeout(400);
+      const r = await o.page.evaluate(() => { const b = document.querySelector(".sd .t-big"), q = b.getBoundingClientRect(); return Math.max(...[...b.querySelectorAll("b")].map((e) => e.getBoundingClientRect().right)) - q.right; });
+      await o.ctx.close();
+      r <= 4 ? pass("stream designs: long place names shrink to fit the Boarding pass") : fail(`stream designs: Boarding pass names run ${Math.round(r)} px over`);
     }
     // the designs' IBM Plex Sans has its own name: a 700 under the site's name changes the older sources' bold text
     {

@@ -6,7 +6,7 @@
 
 /** Label, value, unit. A list never holds a missing value: the field is left out. */
 export type Field = [string, string, string?];
-export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx";
+export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay";
 export type LatLon = [number, number];
 
 export interface BoardLine {
@@ -40,6 +40,8 @@ export interface StreamFacts {
   eta: string | null;
   landed: boolean;
   stand: string | null;
+  /** Now, to five minutes (Finnair's chart draws the night). */
+  utc: number | null;
   /** The clock at the departure airport. */
   clock: string;
   status: string;
@@ -240,7 +242,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const gameWindow = (c = "", edge = 0) => win(END_WINDOW.x - edge, END_WINDOW.y - edge, END_WINDOW.w + 2 * edge, END_WINDOW.h + 2 * edge, "wing.jpg", c);
   const live = (n: string, h: string) => (o.sample ? photo(n) : "") + h;
   /** The airline's aircraft, cut out; null when there's no picture of this airline's. */
-  const plane = x.air ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
+  const plane = x.air && x.air !== "ay" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
   /** It faces right: it comes in from the left, with the words on the right. */
   const facesRight = x.air === "ba" || x.air === "u2" || x.air === "sv";
 
@@ -260,6 +262,8 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const gText = x.g ? `${x.g} G` : null;
   const join = (...l: (string | null)[]) => l.filter(Boolean).join(", ");
   const feel = x.feel ?? "Landed";
+  /** Where the schedule's steps would be, when there is no schedule. */
+  const about: Field[] = [["Flight", x.flight], ...(x.type ? [["Aircraft", x.type] as Field] : []), ...x.pre];
 
   /* ---- the flight from the side: climb, cruise, descent ---- */
   const prof = (w: number, h: number, t: number, q: { top?: number; ticks?: number; j?: number } = {}) => {
@@ -492,7 +496,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   };
 
   return {
-    x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, weather, wxField, wxShort, fpm, bounce, gText, join, feel,
+    x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, weather, wxField, wxShort, fpm, bounce, gText, join, feel, about,
     prof, flown, map, scale, rwy, code, slim, down, shown, hasList, list, cock,
   };
 }

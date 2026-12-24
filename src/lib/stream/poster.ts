@@ -1,5 +1,5 @@
 /** Designs 6, 7, 8 and 4 (docs/design/stream): Approach chart, Livery, Jet-age poster, Swiss. */
-import { b, ic, JET, kv, kvs, range, svg, type AirKey, type Field, type Kit, type Screens } from "./parts";
+import { b, ic, JET, kv, kvs, range, svg, type Field, type Kit, type Screens } from "./parts";
 
 /* ---------- 6 Approach chart ---------- */
 
@@ -98,9 +98,7 @@ const ribbon = (id: string) =>
 const wave = (id: string, ink: string, d: string, fold = "") => `<path d="${d}" fill="url(#${id}${ink})"/><path d="${d}" fill="url(#${id}w)"/>${fold ? `<path d="${fold}" fill="#000" opacity=".16"/>` : ""}`;
 const full = (h: number, y: number, s: string) => svg(1920, h, s, `overflow:visible;position:absolute;left:0;top:${y}px`);
 const grad = (id: string, a: string[]) => `<linearGradient id="${id}" x2="1" y2=".3">${a.map((c, i) => `<stop offset="${i / (a.length - 1)}" stop-color="${c}"/>`).join("")}</linearGradient>`;
-const orange = (id: string) => grad(id, ["#e34f00", "#ff6a00", "#ff7d1a", "#f25c00"]);
 const navy = (id: string) => grad(id, ["#020b2c", "#05164d", "#0a2a7a", "#05164d"]);
-const blue = (id: string) => grad(id, ["#0a0a78", "#1414b4", "#2a2ae0", "#0f0f96"]);
 const green = (id: string) =>
   grad(id, ["#033d24", "#06603a", "#0b7a4b", "#04492c"]) +
   `<pattern id="${id}p" width="84" height="84" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e9d3a0" stroke-width="1.600" opacity=".3"><path d="M42 8l10 14 17-3-3 17 14 10-14 10 3 17-17-3-10 14-10-14-17 3 3-17L4 46l14-10-3-17 17 3z"/><path d="M0 0l15 19M84 0L69 19M0 84l15-11M84 84L69 73"/></g></pattern>`;
@@ -117,7 +115,9 @@ interface Shapes {
   chip: (i: string) => string;
   card: () => string;
 }
-const SHAPES: Record<Exclude<AirKey, "lx">, Shapes> = {
+/** The airlines of the shared layout; easyJet, SAS and Finnair have their own (designs.ts). */
+type Shared = "ba" | "lh" | "sv";
+const SHAPES: Record<Shared, Shapes> = {
   ba: {
     S: [-440, 212, 1380, -7],
     P: [60, 712, 760, -5],
@@ -129,15 +129,6 @@ const SHAPES: Record<Exclude<AirKey, "lx">, Shapes> = {
     chip: (i) => `<defs>${ribbon(`rt${i}`)}</defs>${wave(`rt${i}`, "n", "M0 0H70C96 30 74 62 100 92H0z")}`,
     card: () => `<defs>${ribbon("rk")}</defs>${wave("rk", "r", "M0 252C200 214 330 236 470 270S650 300 730 284V314C640 334 560 326 460 302S200 256 0 292z")}${wave("rk", "n", "M0 304C190 270 320 284 460 316S640 346 730 330V400H0z")}`,
   },
-  u2: {
-    S: [-390, 300, 1330, 0],
-    P: [40, 690, 800, 0],
-    E: [-540, 360, 1400, 0],
-    big: () => full(1080, 0, `<defs>${orange("ua")}</defs><path d="M0 910H1920V1080H0z" fill="url(#ua)"/><path d="M0 889H1920" stroke="#ffa45c" stroke-width="22"/><path d="M0 905H1920" stroke="#fff" stroke-width="10"/>`),
-    low: () => full(330, 750, `<defs>${orange("ub")}</defs><path d="M0 180H1920V330H0z" fill="url(#ub)"/><path d="M0 159H1920" stroke="#ffa45c" stroke-width="22"/><path d="M0 175H1920" stroke="#fff" stroke-width="10"/>`),
-    chip: (i) => `<defs>${orange(`ut${i}`)}</defs><path d="M0 0H98V92H0z" fill="url(#ut${i})"/>`,
-    card: () => `<defs>${orange("uk")}</defs><path d="M0 296H730V400H0z" fill="url(#uk)"/><path d="M0 275H730" stroke="#ffa45c" stroke-width="22"/><path d="M0 291H730" stroke="#fff" stroke-width="10"/>`,
-  },
   lh: {
     S: [700, 240, 1290, 0],
     P: [1090, 690, 790, 0],
@@ -148,16 +139,6 @@ const SHAPES: Record<Exclude<AirKey, "lx">, Shapes> = {
       full(330, 750, `<defs>${navy("lb")}<clipPath id="lbc"><path d="M0 116H1150C1300 116 1380 190 1500 330H0z"/></clipPath></defs><path d="M0 116H1150C1300 116 1380 190 1500 330H0z" fill="url(#lb)"/><g clip-path="url(#lbc)" fill="none" stroke="#fff" opacity=".16">${range(6, (i) => `<circle cx="1330" cy="330" r="${50 + i * 62}" stroke-width="${i ? 2 : 9}"/>`)}</g><path d="M0 100H1156C1320 100 1408 190 1526 330" fill="none" stroke="#ffad00" stroke-width="7"/>`),
     chip: (i) => `<defs>${navy(`lt${i}`)}</defs><path d="M0 0H62L100 92H0z" fill="url(#lt${i})"/><path d="M68 0L106 92" stroke="#ffad00" stroke-width="5"/>`,
     card: () => `<defs>${navy("lk")}</defs><path d="M0 300H730V400H0z" fill="url(#lk)"/><path d="M0 288H730" fill="none" stroke="#ffad00" stroke-width="6"/>`,
-  },
-  sk: {
-    S: [700, 240, 1290, 0],
-    P: [1090, 690, 790, 0],
-    E: [960, 330, 1350, 0],
-    big: () =>
-      full(1080, 0, `<defs>${blue("sa")}</defs><path d="M0 850C700 850 1240 800 1540 540C1650 444 1720 320 1760 180H1920V1080H0z" fill="#d3d0c8"/><path d="M0 900C740 900 1320 850 1620 570C1720 476 1780 340 1810 180H1920V1080H0z" fill="url(#sa)"/><path d="M1150 1080C1500 960 1800 760 1920 480V1080z" fill="#fff" opacity=".07"/>`),
-    low: () => full(330, 750, `<defs>${blue("sb")}</defs><path d="M0 92H980C1240 92 1430 190 1560 330H0z" fill="#d3d0c8"/><path d="M0 118H940C1180 118 1360 200 1480 330H0z" fill="url(#sb)"/><path d="M700 330C900 300 1090 230 1180 160 1330 210 1410 262 1480 330z" fill="#fff" opacity=".07"/>`),
-    chip: (i) => `<defs>${blue(`st${i}`)}</defs><path d="M0 0H100C100 50 84 76 62 92H0z" fill="#d3d0c8"/><path d="M0 0H88C88 46 72 74 50 92H0z" fill="url(#st${i})"/>`,
-    card: () => `<defs>${blue("sc")}</defs><path d="M0 276C300 276 600 272 730 216V400H0z" fill="#d3d0c8"/><path d="M0 300C320 300 620 296 730 246V400H0z" fill="url(#sc)"/>`,
   },
   sv: {
     S: [-360, 330, 1290, 0],
@@ -175,11 +156,11 @@ const SHAPES: Record<Exclude<AirKey, "lx">, Shapes> = {
 };
 
 /** Where the aircraft stands on the Ending with a window for the game: x, y, width. */
-const END_PLANE: Record<Exclude<AirKey, "lx">, [number, number, number]> = { ba: [40, 570, 820], u2: [30, 570, 820], lh: [40, 570, 800], sk: [40, 570, 800], sv: [30, 580, 820] };
+const END_PLANE: Record<Shared, [number, number, number]> = { ba: [40, 570, 820], lh: [40, 570, 800], sv: [30, 580, 820] };
 
 export function livery(p: Kit): Screens {
   const { x } = p;
-  const key = x.air && x.air !== "lx" ? x.air : "ba";
+  const key: Shared = x.air === "lh" || x.air === "sv" ? x.air : "ba";
   const th = SHAPES[key];
   const m = p.facesRight;
   const V = (h: string) => `<div class="v-air a-${key}">${h}</div>`;
@@ -193,7 +174,7 @@ export function livery(p: Kit): Screens {
   const by = (st: string) => p.credit(`${st};--dark:1`);
   const foot = () => th.low() + b(56, 954, 1240, 0, "v-ft", `<b>${x.flight}</b>${kvs(x.strip)}${kv(p.lands, x.eta)}`);
   const live = (n: string, h: string) => p.live(n, V(h));
-  // a name with a letter below the line sits higher, so it stays clear of the line under it (easyJet's letters reach lowest)
+  // a name with a letter below the line sits higher, so it stays clear of the line under it
   const low = /[gjpqyç,]/.test(x.to);
   return {
     S: () => {
@@ -202,7 +183,7 @@ export function livery(p: Kit): Screens {
         page() +
           (key === "sv" ? flip(th.big()) : th.big()) +
           plane("S") +
-          b(px - 12, low ? 16 : 34, 880, 0, "v-h1 fit", x.to, `font-size:${low && key === "u2" ? 210 : 236}px`) +
+          b(px - 12, low ? 16 : 34, 880, 0, "v-h1 fit", x.to, "font-size:236px") +
           b(px, 290, 800, 0, "v-sub fit", `from ${x.from}${x.dep ? ` at ${x.dep}` : ""}`) +
           b(px, 362, 700, 0, "v-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:${m ? 700 : 590}px">${x.count[1]}</b>`) +
           b(px, 966, m ? 800 : 1728, 0, "v-steps", x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><b>${s[1]}</b><small>${s[0]}</small></span>`).join("")) +
@@ -215,7 +196,7 @@ export function livery(p: Kit): Screens {
         page() +
           b(m ? 0 : 740, 0, 1180, 800, `v-map${m ? "" : " r"}`, p.map(1180, 800, x.done, { fs: 32, grid: 1, free: [0, 0.05, 1, 0.72] })) +
           (m ? th.low() : flip(th.low())) +
-          b(px - 4, low ? 48 : 60, 660, 0, "v-h1 fit", x.to, `font-size:${low && key === "u2" ? 134 : 154}px`) +
+          b(px - 4, low ? 48 : 60, 660, 0, "v-h1 fit", x.to, "font-size:154px") +
           b(px + 4, 236, 620, 0, "v-sub fit", p.join(x.status, x.offBlocks ? x.offBlocks.toLowerCase() : null)) +
           p.win(px, 316, 620, 372, "rock.jpg", "v-win") +
           b(px, 716, 620, 0, "v-kv", kvs(x.pre)) +
@@ -254,7 +235,7 @@ export function livery(p: Kit): Screens {
         const [ax, ay, aw] = END_PLANE[key];
         return V(
           page() +
-            `<div style="position:absolute;inset:0;transform:translateY(${key === "u2" ? 20 : 60}px)">${th.low()}</div>` +
+            `<div style="position:absolute;inset:0;transform:translateY(60px)">${th.low()}</div>` +
             (p.plane ? b(ax, ay, aw, 0, "v-pl", `<img src="${p.plane}" alt="" style="width:100%;display:block">`, "filter:drop-shadow(0 26px 18px #0a1c4a4d)") : "") +
             b(56, 50, 800, 0, "v-h1 fit", "Thanks<br>for watching", "font-size:128px;line-height:.96") +
             b(62, 318, 790, 0, "v-fx", `${p.fpm ? `<p class="v-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`) +
