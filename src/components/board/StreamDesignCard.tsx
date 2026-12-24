@@ -52,7 +52,7 @@ export function StreamDesignCard({ gate, shown, flight, now, wx, relayOpen, scen
     });
   };
   const stale = relayOpen ? [] : STREAM_SCENES.filter((s) => copiedAt[s.k] && copiedAt[s.k] !== sceneUrl(s.k));
-  const own = flight.brand && designFor("livery", ({ BAW: "ba", EZY: "u2", DLH: "lh", SAS: "sk", SVA: "sv", FIN: "ay" } as const)[flight.brand.icao] ?? null).k === "livery";
+  const own = flight.brand && designFor("livery", ({ BAW: "ba", EZY: "u2", DLH: "lh", SAS: "sk", SVA: "sv", FIN: "ay", RJA: "rj" } as const)[flight.brand.icao] ?? null).k === "livery";
 
   return (
     <section className="ho" id="stream-design" aria-labelledby="sdc-h">
@@ -84,7 +84,7 @@ export function StreamDesignCard({ gate, shown, flight, now, wx, relayOpen, scen
               </label>
             ))}
           </div>
-          {sd.design === "livery" && !own && <p className="muted small">Livery is drawn for British Airways, easyJet, Finnair, Lufthansa, SAS and Saudia. This flight shows Classic instead.</p>}
+          {sd.design === "livery" && !own && <p className="muted small">Livery is drawn for British Airways, easyJet, Finnair, Lufthansa, Royal Jordanian, SAS and Saudia. This flight shows Classic instead.</p>}
         </fieldset>
         {open && (
           <>

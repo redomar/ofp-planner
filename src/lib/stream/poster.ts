@@ -115,7 +115,7 @@ interface Shapes {
   chip: (i: string) => string;
   card: () => string;
 }
-/** The airlines of the shared layout; easyJet, SAS and Finnair have their own (designs.ts). */
+/** The airlines of the shared layout; easyJet, SAS, Finnair and Royal Jordanian have their own (designs.ts). */
 type Shared = "ba" | "lh" | "sv";
 const SHAPES: Record<Shared, Shapes> = {
   ba: {

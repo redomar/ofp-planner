@@ -162,11 +162,11 @@
 .k.air-u2 .k-cd{--kr:#ea5800}
 .hi{flex:none;display:block}
 /* the moved part of the aircraft, per design and airline */
-.k{--hi:#ef2b2d}.k.air-u2{--hi:#3b3f44}.k.air-lh{--hi:#e08a00}.k.air-sk{--hi:#8585ea}.k.air-sv{--hi:#4cb851}.k.air-ay{--hi:#3772de}
-.l{--hi:#ff9aa1}.l.air-u2{--hi:#33373c}.l.air-lh{--hi:#ffad00}.l.air-sk{--hi:#aab2ff}.l.air-sv{--hi:#8be68f}.l.air-ay{--hi:#8fb6ff}
+.k{--hi:#ef2b2d}.k.air-u2{--hi:#3b3f44}.k.air-lh{--hi:#e08a00}.k.air-sk{--hi:#8585ea}.k.air-sv{--hi:#4cb851}.k.air-ay{--hi:#3772de}.k.air-rj{--hi:#c8202f}
+.l{--hi:#ff9aa1}.l.air-u2{--hi:#33373c}.l.air-lh{--hi:#ffad00}.l.air-sk{--hi:#aab2ff}.l.air-sv{--hi:#8be68f}.l.air-ay{--hi:#8fb6ff}.l.air-rj{--hi:#e3c48c}
 .t{--hi:#d0202c}.c{--hi:#a3157a}
 .v{--hi:#ff8a93}.v.air-lh{--hi:#ffad00}.v.air-sv{--hi:#8be68f}
-.h{--hi:var(--hr);--h2:#0b0b0b}.h.air-ba{--h2:#ff9aa1}.h.air-lh{--h2:#ffad00}.h.air-sk{--h2:#aab2ff}.h.air-sv{--h2:#8be68f}.h.air-ay{--h2:#8fb6ff}.h-sq .r{--hi:var(--h2)}
+.h{--hi:var(--hr);--h2:#0b0b0b}.h.air-ba{--h2:#ff9aa1}.h.air-lh{--h2:#ffad00}.h.air-sk{--h2:#aab2ff}.h.air-sv{--h2:#8be68f}.h.air-ay{--h2:#8fb6ff}.h.air-rj{--h2:#e3c48c}.h-sq .r{--hi:var(--h2)}
 .k.air-sk{--hd:#1414b4}.k.air-sv{--hd:#05593a}.l.air-ba,.l.air-sk,.l.air-sv,.v.air-ba,.v.air-sv{--hd:#fff}.h.air-ba .r,.h.air-sk .r,.h.air-sv .r{--hd:#fff}.k-to>div>span{overflow:hidden}.l-to>div{padding:6px 30px 6px 20px}.h-sq>div{height:158px!important}
 .j.every .wm,.l.every .wm{left:auto!important;right:24px}
 .k{--k1:#0b66bd;--k2:#06529c;--k3:#075aaa;--kr:#ef2b2d;--kr2:#ff5a5c;--k4:#06386e;--k5:#1c66ab;--k6:#4f8dc6;--k7:#cfe3f7;--ke:#111}
@@ -174,9 +174,10 @@
 .k.air-lh{--k1:#0f2f86;--k2:#05164d;--k3:#081f63;--kr:#ffad00;--kr2:#ffad00;--k4:#04123f;--k5:#1b3f97;--k6:#5a76bd;--k7:#d5def5;--ke:#ffad00}
 .k.air-sk{--k1:#2323d6;--k2:#0f0f9a;--k3:#1414b4;--kr:#d3d0c8;--kr2:#e6e4de;--k4:#0a0a70;--k5:#3131d2;--k6:#7a7aea;--k7:#e2e2fb;--ke:#a9a69c}
 .k.air-ay{--k1:#241a78;--k2:#0c0243;--k3:#130757;--kr:#fff;--kr2:#fff;--k4:#0c0243;--k5:#2b2284;--k6:#6b63b8;--k7:#e1eafa;--ke:#3772de}
+.k.air-rj{--k1:#3d3a38;--k2:#232120;--k3:#2e2b2a;--kr:#c9a66b;--kr2:#c9a66b;--k4:#232120;--k5:#4a4643;--k6:#a49c92;--k7:#efe6d6;--ke:#c8202f}
 .k.air-sv{--k1:#0b7a4b;--k2:#05593a;--k3:#06603a;--kr:#55c15a;--kr2:#8be68f;--k4:#033d24;--k5:#12855a;--k6:#5fae8a;--k7:#d8f2e4;--ke:#1c6fd0}
 .k .k-st,.k .k-strip .k-st,.k .slim .s-end{border-left-color:var(--ke)}.l .slim .s-end{border:0}
-.h{--hr:#e3001b}.h.air-ba{--hr:#1d3f94}.h.air-u2{--hr:#f25c00}.h.air-lh{--hr:#0a2a7a}.h.air-sk{--hr:#1414b4}.h.air-sv{--hr:#0a6b41}.h.air-ay{--hr:#0c0243}
+.h{--hr:#e3001b}.h.air-ba{--hr:#1d3f94}.h.air-u2{--hr:#f25c00}.h.air-lh{--hr:#0a2a7a}.h.air-sk{--hr:#1414b4}.h.air-sv{--hr:#0a6b41}.h.air-ay{--hr:#0c0243}.h.air-rj{--hr:#2b2928}
 .s h4{margin:0;font-size:31px;font-weight:700;white-space:nowrap;letter-spacing:-.01em}
 /* a long place name ends in … before the flight number */
 .bd p>span{min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:14px}

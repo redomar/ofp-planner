@@ -6,7 +6,7 @@
 
 /** Label, value, unit. A list never holds a missing value: the field is left out. */
 export type Field = [string, string, string?];
-export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay";
+export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj";
 export type LatLon = [number, number];
 
 export interface BoardLine {
@@ -242,7 +242,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const gameWindow = (c = "", edge = 0) => win(END_WINDOW.x - edge, END_WINDOW.y - edge, END_WINDOW.w + 2 * edge, END_WINDOW.h + 2 * edge, "wing.jpg", c);
   const live = (n: string, h: string) => (o.sample ? photo(n) : "") + h;
   /** The airline's aircraft, cut out; null when there's no picture of this airline's. */
-  const plane = x.air && x.air !== "ay" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
+  const plane = x.air && x.air !== "ay" && x.air !== "rj" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
   /** It faces right: it comes in from the left, with the words on the right. */
   const facesRight = x.air === "ba" || x.air === "u2" || x.air === "sv";
 
