@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.0 — 2026-12-24
+
+Three airlines have stream pages of their own in the Livery design, each drawn from the airline's own history. No logo or airline lettering is copied. British Airways, Lufthansa and Saudia look as before.
+
+- **easyJet, redrawn: "Painted on the side".** Comic Sans is gone. The airline's first aircraft in 1995 wore a phone number along the side in huge orange figures; now the countdown, the flight and the landing rate are painted there. The cabin window blinds go up as boarding and the flight go on, and the sim shows through a big cabin window.
+- **SAS, new: "Timetable".** After the airline's timetable poster of the late 1990s: the times are the picture, stacked edge to edge on cream. The stripes of the 1983 aircraft are on the Ending.
+- **Finnair, new: "Over the top".** A chart of the world from above the North Pole, which Finnair flew over to Tokyo in 1983 and again in 2022. It shows where it is night right now, and on Start it is a 24-hour clock. The Ending is a flight certificate.
+- Finnair also has its own colours in Classic, Classic light touch and Swiss.
+- **Fixed:** long place names ran into the countdown on the Boarding pass; they now shrink to fit.
+
 ## 1.23.4 — 2026-12-22
 
 - **External power has its pop-up** in the stream designs: On and Off, on the Fenix. The light test at the gate doesn't set it off.
