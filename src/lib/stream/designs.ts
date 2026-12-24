@@ -6,20 +6,21 @@ import { chart, livery, poster, swiss } from "./poster";
 import { classic, light, pass } from "./classic";
 import { easyjet } from "./easyjet";
 import { finnair } from "./finnair";
+import { jordan } from "./jordan";
 import { sas } from "./sas";
 import { kit, type AirKey, type DrawOptions, type Kit, type Screens, type StreamFacts } from "./parts";
 
 /** Livery has pages of their own for these; the others share one layout (poster.ts). */
-const OWN: Partial<Record<AirKey, (p: Kit) => Screens>> = { u2: easyjet, sk: sas, ay: finnair };
+const OWN: Partial<Record<AirKey, (p: Kit) => Screens>> = { u2: easyjet, sk: sas, ay: finnair, rj: jordan };
 
 export const DESIGNS = [
-  { k: "livery", name: "Livery", css: "v", airs: ["ba", "u2", "lh", "sk", "sv", "ay"], note: "A look of its own for each airline.", draw: (p) => ((p.x.air && OWN[p.x.air]) || livery)(p) },
+  { k: "livery", name: "Livery", css: "v", airs: ["ba", "u2", "lh", "sk", "sv", "ay", "rj"], note: "A look of its own for each airline.", draw: (p) => ((p.x.air && OWN[p.x.air]) || livery)(p) },
   { k: "pass", name: "Boarding pass", css: "t", airs: null, note: "Real ticket stock; your landing is stamped on it.", draw: pass },
   { k: "poster", name: "Jet-age poster", css: "j", airs: null, note: "A six-ink travel poster.", draw: poster },
   { k: "chart", name: "Approach chart", css: "c", airs: null, note: "The plate from your flight bag, on folded paper.", draw: chart },
-  { k: "light", name: "Classic, light touch", css: "k l", airs: ["ba", "u2", "lh", "sk", "sv", "ay"], note: "The sim fills the screen, with one thin strip.", draw: light },
-  { k: "classic", name: "Classic", css: "k", airs: ["ba", "u2", "lh", "sk", "sv", "ay"], note: "Your look from before 1.22, redrawn.", draw: classic },
-  { k: "swiss", name: "Swiss", css: "h", airs: ["lx", "ba", "u2", "lh", "sk", "sv", "ay"], note: "A strict grid: black, white and one colour.", draw: swiss },
+  { k: "light", name: "Classic, light touch", css: "k l", airs: ["ba", "u2", "lh", "sk", "sv", "ay", "rj"], note: "The sim fills the screen, with one thin strip.", draw: light },
+  { k: "classic", name: "Classic", css: "k", airs: ["ba", "u2", "lh", "sk", "sv", "ay", "rj"], note: "Your look from before 1.22, redrawn.", draw: classic },
+  { k: "swiss", name: "Swiss", css: "h", airs: ["lx", "ba", "u2", "lh", "sk", "sv", "ay", "rj"], note: "A strict grid: black, white and one colour.", draw: swiss },
 ] as const satisfies readonly { k: string; name: string; css: string; airs: readonly AirKey[] | null; note: string; draw: (p: Kit) => Screens }[];
 export type DesignKey = (typeof DESIGNS)[number]["k"];
 export const isDesign = (v: string | null | undefined): v is DesignKey => DESIGNS.some((d) => d.k === v);

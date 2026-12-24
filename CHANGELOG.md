@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.2 — 2026-12-24
+
+- **Royal Jordanian has stream pages of its own in Livery: "Laid in stone".** The oldest map of the Holy Land is a floor mosaic of the sixth century in Madaba, Jordan. Here your route map is laid in stones the same way, in the aircraft's charcoal, gold and red. The piece grows as boarding goes on, and the route turns red stone by stone as you fly it. On BRB, the fish from that map turns back from the Dead Sea. The greetings are in Arabic too. No crown, logo or airline lettering is copied.
+- Royal Jordanian also has its own colours in Classic, Classic light touch and Swiss.
+
 ## 1.24.1 — 2026-12-24
 
 - **SAS, Flight Preview:** a city in the north (London, Copenhagen) could sit behind the sim's window. The map now has its own place below it.

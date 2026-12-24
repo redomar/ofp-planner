@@ -30,8 +30,8 @@ export function classic(p: Kit): Screens {
     b(38, 936, 1844, 108, "k-strip", `<div class="k-id"><b>${x.flight}</b><small>${x.airline}</small></div><div class="k-pr"><b>${x.a}</b>${p.prof(560, 76, x.done, { top: 26 })}<b>${x.b}</b></div>${kvs(x.strip)}${x.eta ? `<div class="k-st"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`);
   const pops = () => b(1464, 40 + p.down, 418, 0, "k-to", p.shown((q) => `<div><span>${ic(q.icon, 82)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`));
   // the airline's own picture, and where it is best cut; any other airline gets one with no name on it
-  const still = x.air === "ba" ? "nose.jpg" : x.air && x.air !== "lx" && x.air !== "ay" ? `ph_${x.air}.webp` : "sky.webp";
-  const at = { ba: "30%", u2: "100%", lh: "0%", sk: "10%", sv: "98%", lx: "50%", ay: "50%" }[x.air ?? "lx"];
+  const still = x.air === "ba" ? "nose.jpg" : x.air && x.air !== "lx" && x.air !== "ay" && x.air !== "rj" ? `ph_${x.air}.webp` : "sky.webp";
+  const at = { ba: "30%", u2: "100%", lh: "0%", sk: "10%", sv: "98%", lx: "50%", ay: "50%", rj: "50%" }[x.air ?? "lx"];
   const arrived: Field[] = [...(x.stand ? ([["On stand", x.stand]] as Field[]) : []), ...(p.early ? ([["Against the plan", p.early]] as Field[]) : []), ...p.wxShort];
   return {
     S: () =>

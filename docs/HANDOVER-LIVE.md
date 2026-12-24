@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.1**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.2**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -90,7 +90,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.1
 | 1.23.3 | **Ending (stream designs)**: `sd=` tokens `nolist` and `win`; no list token = both in turn (`listNow`, `sideAt`, 20 s; before, no token meant no list). `END_WINDOW` (parts.ts) = 900, 60, 960 × 540 in every design: never move it per design, the owner's OBS game source sits there. Window layouts are the `o.window` branch of each `E`. Tablet page has both; the PC's copy needs `tower/tablet/app.js`. | done |
 | 1.23.4 | Pop-ups: `SETTLES` in `feed/cockpit.ts` (autobrake, speedbrake, external power) change only after `SETTLE_MS` (1.5 s, so 2 s at a reading a second); external power from `L:I_OH_ELEC_EXT_PWR_L` (ON), ignored while `_U` (AVAIL) is lit too (light test). Meanings and the flicker come from the PC's recording of 2026-12-22. | done |
 | 1.24.0 | **Livery's own pages**: `stream/easyjet.ts` (`windows()`: blinds as progress), `sas.ts` (`row()`: a timetable line), `finnair.ts` (`chart()` on the fixed polar projection `POLE`, `nightPath()` from `facts.utc`), picked by `OWN` in `designs.ts`; styles in `app/stream-air.css`. `poster.ts` `livery()` now serves only ba, lh and sv. Finnair (`ay`, FIN) has no photo, so `kit().plane` is null. `world.ts` drops shapes wholly past the edge (Antarctica turned land and sea about from the Pole). Fonts: Caprasimo, Jost, Commissioner, Sora; Comic Relief and Outfit removed. | done |
-| 1.24.1 | SAS: the preview map sits under the window; its classes are `ss-` (the site's loading placeholders own `.sk-row`). `verify` checks both. | this release |
+| 1.24.1 | SAS: the preview map sits under the window; its classes are `ss-` (the site's loading placeholders own `.sk-row`). `verify` checks both. | done |
+| 1.24.2 | **Royal Jordanian** (`rj`, RJA) in Livery: `stream/jordan.ts`, `mosaic()` = `kit().map` made into 16 px squares by the SVG filter `#rj-px` under `public/stream/stones.webp` (`scripts/mosaic-tiles.py`), cut by `broken()`. Keep its panels under about 2:1: `map()` can't show a tall route in a wide strip. Reem Kufi (Arabic and Latin). No photo of the aircraft. | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 
