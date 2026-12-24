@@ -118,7 +118,7 @@ function build() {
   $("p-design").append(
     card(
       "Stream design",
-      "One design for every scene. The airline's own shapes in Livery are for British Airways, easyJet, Lufthansa, SAS and Saudia; other airlines show Classic there.",
+      "One design for every scene. The airline's own shapes in Livery are for British Airways, easyJet, Finnair, Lufthansa, SAS and Saudia; other airlines show Classic there.",
       choice("Stream design", DESIGNS, () => design()[0], (v) => setDesign("design", v), {
         className: "designs",
         face: (v, name) => {

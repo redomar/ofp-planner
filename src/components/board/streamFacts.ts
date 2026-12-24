@@ -15,7 +15,7 @@ import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type
 import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
 import { altText, liveFacts, planOf, routeAhead } from "./GateViews";
 
-const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx" };
+const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay" };
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
 const n = (v: number) => Math.round(v).toLocaleString("en-GB");
 const level = (ft: number) => (ft >= 10_000 ? `FL${String(Math.round(ft / 100)).padStart(3, "0")}` : `${n(ft)} ft`);
@@ -129,6 +129,7 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
     eta: eta != null ? localClock(eta, f.to.tz) : null,
     landed,
     stand: landed && x.in != null ? localClock(x.in, f.to.tz) : null,
+    utc: Math.floor(now / (5 * MIN)) * 5 * MIN,
     clock: localClock(t, f.from.tz),
     status,
     offBlocks: live?.stamps.out != null ? `Off blocks ${localClock(live.stamps.out, f.from.tz)}` : timed ? `Off blocks ${localClock(etd, f.from.tz)}` : null,

@@ -29,11 +29,16 @@ export function projectionFor(way: LatLon[], roomy = false): Projection {
 /** The outline's paths in a projection. */
 export function worldPaths(o: Outlines, m: Projection): { land: string; borders: string } {
   const p = m.la * D;
+  // a shape wholly past the edge would be drawn round it, and turn the land and the sea about (Antarctica from the north)
+  let seen = false;
   const at = (lo: number, la: number): [number, number] => {
     const a = la * D,
       l = (lo - m.lo) * D,
       c = Math.sin(p) * Math.sin(a) + Math.cos(p) * Math.cos(a) * Math.cos(l);
-    if (c > Math.cos(FAR)) return xy([la, lo], m);
+    if (c > Math.cos(FAR)) {
+      seen = true;
+      return xy([la, lo], m);
+    }
     const x = Math.cos(a) * Math.sin(l),
       y = Math.cos(p) * Math.sin(a) - Math.sin(p) * Math.cos(a) * Math.cos(l),
       n = Math.hypot(x, y) || 1,
@@ -50,6 +55,7 @@ export function worldPaths(o: Outlines, m: Projection): { land: string; borders:
           near = false,
           px = NaN,
           py = NaN;
+        seen = false;
         for (let i = 0; i < l.length; i += 2) {
           const [x, y] = at(l[i], l[i + 1]);
           if (Math.abs(x - m.ox) < R && Math.abs(y - m.oy) < R) near = true;
@@ -58,7 +64,7 @@ export function worldPaths(o: Outlines, m: Projection): { land: string; borders:
           px = x;
           py = y;
         }
-        return near ? d + (close ? "z" : "") : "";
+        return near && seen ? d + (close ? "z" : "") : "";
       })
       .join("");
   return { land: path(o.coast, true), borders: path(o.borders, false) };

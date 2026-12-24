@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.23.4**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.0**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -88,7 +88,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.23.4
 | 1.23.1 | **Tablet**: `PairTablet.tsx` on the gate screen (shown when Tower's hello has `tablet:true`, `useTabletPort` in `relay.ts`), Tower's port 47801 (`tower/tablet_server.py`) and the page it serves (`tower/tablet/`). Messages: `docs/OFP-LINK.md`, "The tablet port". `VERIFY_ONLY=tablet` compares the page's names with the site's. The PC runs copies of these files: after a change here, send them. | done |
 | 1.23.2 | **Every cockpit change pops up in the stream designs**: `feed/cockpit.ts` (`cockpitParts`: each part's state from the sample and the probe; `SWITCHES`: the Fenix L:vars and their checked values; `cockpitChanges`; `loading()`) → `live.changes` → `stream/pops.ts` (`popOf` drops nothing, `POP_MAX` 4 and a queue, `GROUPS` share a card). Older views keep `live.events` (`statusEvents`), where the gear can still be missed in transit. No icon yet = a plain mark (`ICON.on/off/info`): the owner picks icons themself. | done |
 | 1.23.3 | **Ending (stream designs)**: `sd=` tokens `nolist` and `win`; no list token = both in turn (`listNow`, `sideAt`, 20 s; before, no token meant no list). `END_WINDOW` (parts.ts) = 900, 60, 960 × 540 in every design: never move it per design, the owner's OBS game source sits there. Window layouts are the `o.window` branch of each `E`. Tablet page has both; the PC's copy needs `tower/tablet/app.js`. | done |
-| 1.23.4 | Pop-ups: `SETTLES` in `feed/cockpit.ts` (autobrake, speedbrake, external power) change only after `SETTLE_MS` (1.5 s, so 2 s at a reading a second); external power from `L:I_OH_ELEC_EXT_PWR_L` (ON), ignored while `_U` (AVAIL) is lit too (light test). Meanings and the flicker come from the PC's recording of 2026-12-22. | this release |
+| 1.23.4 | Pop-ups: `SETTLES` in `feed/cockpit.ts` (autobrake, speedbrake, external power) change only after `SETTLE_MS` (1.5 s, so 2 s at a reading a second); external power from `L:I_OH_ELEC_EXT_PWR_L` (ON), ignored while `_U` (AVAIL) is lit too (light test). Meanings and the flicker come from the PC's recording of 2026-12-22. | done |
+| 1.24.0 | **Livery's own pages**: `stream/easyjet.ts` (`windows()`: blinds as progress), `sas.ts` (`row()`: a timetable line), `finnair.ts` (`chart()` on the fixed polar projection `POLE`, `nightPath()` from `facts.utc`), picked by `OWN` in `designs.ts`; styles in `app/stream-air.css`. `poster.ts` `livery()` now serves only ba, lh and sv. Finnair (`ay`, FIN) has no photo, so `kit().plane` is null. `world.ts` drops shapes wholly past the edge (Antarctica turned land and sea about from the Pole). Fonts: Caprasimo, Jost, Commissioner, Sora; Comic Relief and Outfit removed. | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

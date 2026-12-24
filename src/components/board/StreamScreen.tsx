@@ -8,11 +8,13 @@
  */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@/app/stream.css";
+import "@/app/stream-air.css";
 import type { DeckEvent } from "@/lib/feed/deck";
 import type { TrafficRow } from "@/lib/feed/traffic";
 import { FLIP_DEFAULT_S, look, sideAt } from "@/lib/board/looks";
 import { cityName } from "@/lib/data/flight";
 import { designFrom, drawScreen, type StreamScene } from "@/lib/stream/designs";
+import { POLE } from "@/lib/stream/finnair";
 import { EUROPE, type BoardLine, type PopUp } from "@/lib/stream/parts";
 import { nextPops, onScreen, type Shown } from "@/lib/stream/pops";
 import { projectionOf, worldPaths } from "@/lib/stream/world";
@@ -164,7 +166,7 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   const x = streamFacts(p.scene, { flight: p.flight, state: p.state, now: p.now, wx: p.wx, live: p.live, plan: p.plan ?? null, summary: p.summary ?? null, probe: p.probe ?? null, mcdu: p.mcdu ?? null, kept, lists });
   const landing = p.scene === "flying" && x.landed && (p.live?.phase === "landed" || p.live?.phase === "taxiIn");
 
-  const proj = projectionOf(JSON.stringify(x.route), p.scene === "brb" || (p.scene === "preview" && (sd.design === "chart" || sd.design === "poster" || sd.design === "classic")));
+  const proj = sd.design === "livery" && x.air === "ay" ? POLE : projectionOf(JSON.stringify(x.route), p.scene === "brb" || (p.scene === "preview" && (sd.design === "chart" || sd.design === "poster" || sd.design === "classic")));
   const mapped = p.scene === "start" || p.scene === "preview" || p.scene === "brb" || p.scene === "ending";
   const europe = useEurope(mapped && proj === EUROPE);
   return (
