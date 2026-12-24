@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.1 — 2026-12-24
+
+- **SAS, Flight Preview:** a city in the north (London, Copenhagen) could sit behind the sim's window. The map now has its own place below it.
+- **SAS:** faint lines between the big times are gone.
+
 ## 1.24.0 — 2026-12-24
 
 Three airlines have stream pages of their own in the Livery design, each drawn from the airline's own history. No logo or airline lettering is copied. British Airways, Lufthansa and Saudia look as before.

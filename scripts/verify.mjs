@@ -2789,6 +2789,24 @@ async function run() {
       }));
       bad.length ? fail(`stream designs: own pages ${bad.join(" | ")}`) : pass("stream designs: easyJet, SAS and Finnair have pages of their own in Livery, 36 of them, with every text inside its place and no Comic Sans");
     }
+    // Flight Preview: both cities are on the map, not behind the sim's window; and no class name is one the site styles too
+    {
+      const bad = [];
+      for (const k of ["u2", "sk", "ay"]) {
+        const o = await open(k, "gate", "scene=preview&sd=livery");
+        const r = await o.page.evaluate(() => {
+          const w = document.querySelector(".sd .win").getBoundingClientRect();
+          const ends = [...document.querySelectorAll(".sd .mp > circle, .sd .mp text.ml, .sd .ay-pt, .sd .ay-nm")].map((e) => e.getBoundingClientRect());
+          return { ends: ends.length, hid: ends.filter((q) => q.top < 0 || q.bottom > 1080 || q.right > 1920 || (q.right > w.left && q.left < w.right && q.bottom > w.top && q.top < w.bottom)).length };
+        });
+        await o.ctx.close();
+        if (r.ends !== 4 || r.hid) bad.push(`${k} ${JSON.stringify(r)}`);
+      }
+      const own = readFileSync("src/app/stream-air.css", "utf8"), site = readdirSync("src/app").filter((n) => n.endsWith(".css") && n !== "stream-air.css").map((n) => readFileSync(join("src/app", n), "utf8")).join("\n");
+      const mine = [...new Set(own.match(/\.(?:ez|ss|ay)-[a-z]+/g))], both = mine.filter((c) => new RegExp(`\\${c}(?![\\w-])`).test(site));
+      if (both.length || mine.length < 40) bad.push(`classes ${mine.length}, shared with the site: ${both}`);
+      bad.length ? fail(`stream designs: Flight Preview ${bad.join(" | ")}`) : pass("stream designs: both cities show on the easyJet, SAS and Finnair preview maps, clear of the sim's window; their styles are their own");
+    }
     // Finnair's chart: land is land seen from above the Pole (Antarctica, on the far side, once turned it about)
     {
       const o = await open("tyo", "gate", "scene=start&sd=livery");
