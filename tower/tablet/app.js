@@ -131,7 +131,8 @@ function build() {
     el(
       "div",
       { className: "opts" },
-      card("Flying", null, choice("Flying", [["", "Strip, bottom"], ["top", "Strip, top"], ["icon", "Iconic"]], () => opt(["top", "icon"]), (v) => setDesign(["top", "icon"], v))),
+      card("Flying", null, choice("Flying", [["", "Strip, bottom"], ["top", "Strip, top"], ["icon", "Iconic"]], () => opt(["top", "icon"]), (v) => setDesign(["top", "icon"], v)), choice("Flying, size", [["", "Smaller"], ["big", "Full size"]], () => opt(["big"]), (v) => setDesign(["big"], v)), toggle("Show each step of the flight", "Taken off, top of descent, on approach and the rest, as they happen.", () => !opt(["nosign"]), (on) => setDesign(["nosign"], on ? "" : "nosign"))),
+      card("Radio", "The frequency you talk on, who is there, and TX or RX lit. Top right goes to the bottom when the strip is at the top.", choice("Radio", [["", "In the strip"], ["rown", "Its own line"], ["rtr", "Top right"], ["norad", "Off"]], () => opt(["rown", "rtr", "norad"]), (v) => setDesign(["rown", "rtr", "norad"], v))),
       card("Cinematic", null, choice("Cinematic", [["", "Plain"], ["tapes", "Cockpit view"]], () => opt(["tapes"]), (v) => setDesign(["tapes"], v))),
       card("Ending", null, choice("Ending", [["", "Both, in turn"], ["conn", "Connections"], ["arr", "Arrivals"], ["nolist", "No list"]], () => opt(["conn", "arr", "nolist"]), (v) => setDesign(["conn", "arr", "nolist"], v)), toggle("Show the game in a window on the Ending", "A quarter of the screen. The PC's gate screen says where the game goes in OBS.", () => !!opt(["win"]), (on) => setDesign(["win"], on ? "win" : ""))),
       card("Photos", null, toggle("Show photo credits", "The photos' licences ask for the credit. If you hide it, credit them in your stream's description.", () => !opt(["nocr"]), (on) => setDesign(["nocr"], on ? "" : "nocr"))),

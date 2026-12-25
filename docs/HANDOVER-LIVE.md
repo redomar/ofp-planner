@@ -4,7 +4,7 @@ Written on 2026-11-11 by the two Claude sessions that built it: the Mac session 
 
 ## 1. Where things stand
 
-The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.4**. All releases are signed tags with GitHub releases, made from `main` through PRs.
+The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.5**. All releases are signed tags with GitHub releases, made from `main` through PRs.
 
 | Version | What | PR |
 |---|---|---|
@@ -93,7 +93,8 @@ The live site is <https://plans.massorbit.co.uk>. The latest release is **1.24.4
 | 1.24.1 | SAS: the preview map sits under the window; its classes are `ss-` (the site's loading placeholders own `.sk-row`). `verify` checks both. | done |
 | 1.24.2 | **Royal Jordanian** (`rj`, RJA) in Livery: `stream/jordan.ts`, `mosaic()` = `kit().map` made into 16 px squares by the SVG filter `#rj-px` under `public/stream/stones.webp` (`scripts/mosaic-tiles.py`), cut by `broken()`. Keep its panels under about 2:1: `map()` can't show a tall route in a wide strip. Reem Kufi (Arabic and Latin). No photo of the aircraft. | done |
 | 1.24.3 | **Gate, strip by phase, craft art.** `streamFacts.ts`: `strip`, `pre` and `brb` depend on the phase; a `Field`'s 4th value is the wind's way (degrees from the nose, `val()` draws the arrow); `gate` = typed, else `snapStand()` in `BoardApp` (`gateOut`, `gateIn` only in phase `gate`), kept in the ending record. Livery art, all drawn by `scripts/craft-textures.py`: easyJet `hat()`/`plait()` (hat.webp, plait.webp), SAS `print()` (coast in five pieces) and the mask grain.webp, Finnair `rug()`/`woven()` (rug.webp) and `chart()` in 12 px knots under wool.webp. The owner loves the Jordanian: one real local craft per airline, no aurora-and-pines clichés | done |
-| 1.24.4 | **British Airways, "The Flag Loft".** `lib/stream/british.ts` (`PIECES`: the flag's 31 polygons in sewing order, clipped out of `flag.webp`; `cut()`: figures as stitched cloth; `way()`: the progress band), `.a-ba` in `stream-air.css`, cloth from `scripts/craft-textures.py` (`flag`, `hoist`, `bunting`, `canvas`), fonts Ysabeau Office and Stardos Stencil. The map outline takes `--cw` and `--stitch`. Page seams use thread of the cloth's colour: white made it look like denim. | this release |
+| 1.24.4 | **British Airways, "The Flag Loft".** `lib/stream/british.ts` (`PIECES`: the flag's 31 polygons in sewing order, clipped out of `flag.webp`; `cut()`: figures as stitched cloth; `way()`: the progress band), `.a-ba` in `stream-air.css`, cloth from `scripts/craft-textures.py` (`flag`, `hoist`, `bunting`, `canvas`), fonts Ysabeau Office and Stardos Stencil. The map outline takes `--cw` and `--stitch`. Page seams use thread of the cloth's colour: white made it look like denim. | done |
+| 1.24.5 | **Radio, steps of the flight, smaller Flying.** `sd=` tokens `rown`/`rtr` (top right corner; the pop-ups go under it with `p.under`)/`norad` (none = in the strip), `nosign`, `big` (none = nine tenths). `parts.ts`: `rad()` in the strip, `own()` its own line, `signs()`, `low()` + `W` for what stands along the bottom; `drawScreen` puts the radio on its own line when the drawing has no strip. `components/board/moments.ts` (`momentOf`, moved out of HudView) feeds the HUD and `signOf` in StreamScreen; `lib/feed/useStations.ts` names the station (SI, else VATSIM). An older tablet page on the PC keeps these tokens but has no controls for them | this release |
 
 **Naming:** "OFP Tower" is the user-facing name, the owner's choice on 2026-11-11. In code and protocol the old name stays: `feed=link`, `linkSource`, `"app":"ofp-link"`, port 47800, `docs/OFP-LINK.md`, and the PC folder `ofp-link-recorder`. Rename both sides together or not at all.
 

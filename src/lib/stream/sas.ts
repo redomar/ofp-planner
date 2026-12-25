@@ -104,7 +104,7 @@ export function sas(p: Kit): Screens {
     );
   };
   const strip = () =>
-    `<div class="slim ss-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b>${flags(x.strip.length > 3 ? "370px" : "520px", 34, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${tt(val(v))}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${tt(x.eta)}</b></span>` : ""}</div>`;
+    `<div class="slim ss-slim ${p.slimIs}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b>${flags(`${p.len(x.strip.length > 3 ? 370 : 520)}px`, 34, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${tt(val(v))}</b></span>`).join("")}${p.rad()}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${tt(x.eta)}</b></span>` : ""}</div>`;
   const figures: Field[] = [...x.strip.map((v): Field => (/^FL\d/.test(v[1]) ? ["Flight level", v[1].slice(2)] : v)), ...(x.eta ? [[p.lands, x.eta] as Field] : [])];
 
   return {
@@ -137,12 +137,12 @@ export function sas(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 950, 1920, 130, "ss-pg") +
-          b(0, 932, 1920, 0, "", flags("1920px", 18, x.done)) +
-          b(56, 962, 1808, 0, "ss-ic", figures.map((v, i) => `<span class="i${(i % 3) + 1}"><small>${v[0]}${v[2] ? `, ${v[2]}` : ""}</small><b>${tt(val([v[0], v[1], "", v[3]]))}</b></span>`).join("")) +
-          b(52, 880, 700, 52, "ss-tab", `<b>${x.flight}</b><span class="fit">${p.overOr}</span>`),
+        p.low(b(0, 950, p.W, 130, "ss-pg") +
+          b(0, 932, p.W, 0, "", flags(`${p.W}px`, 18, x.done)) +
+          b(56, 962, p.W - 112, 0, "ss-ic", figures.map((v, i) => `<span class="i${(i % 3) + 1}"><small>${v[0]}${v[2] ? `, ${v[2]}` : ""}</small><b>${tt(val([v[0], v[1], "", v[3]]))}</b></span>`).join("")) +
+          b(52, 880, 700, 52, "ss-tab", `<b>${x.flight}</b><span class="fit">${p.overOr}</span>`)),
       ),
-    O: () => V(b(1450, 46 + p.down, 430, 0, "ss-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1450, 46 + p.under, 430, 0, "ss-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1392, p.down ? 816 : 716, 490, 244, "ss-ld", `<small>${p.join(p.feel, p.gText)}<em>fpm</em></small><b class="fit">${p.fpm}</b>`) : "")),
     C: () => live("sunset.jpg", b(60, 40, 1800, 0, "ss-big fit", tt(x.big), "font-size:330px") + b(78, 356, 1700, 0, "ss-su ss-on", p.join(p.overOr, p.landing || null))),
     B: () =>

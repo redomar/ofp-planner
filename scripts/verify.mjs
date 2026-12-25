@@ -2473,7 +2473,7 @@ async function run() {
       const ok = await pc.waitForFunction((x) => document.querySelector("#stream-design .sdc-item input:checked")?.closest("label").querySelector("span").firstChild.textContent === x, n, { timeout: 4000 }).then(() => true, () => false);
       if (!ok) bad.push(`${n} doesn't reach the PC`);
     }
-    for (const group of ["Flying", "Cinematic", "Ending"]) {
+    for (const group of ["Flying", "Flying, size", "Radio", "Cinematic", "Ending"]) {
       const mine = t.getByRole("radiogroup", { name: group, exact: true }).getByRole("radio");
       const theirs = card.getByRole("radiogroup", { name: group, exact: true }).getByRole("radio");
       const [a, b] = [await mine.allTextContents(), await theirs.allTextContents()];
@@ -2483,13 +2483,12 @@ async function run() {
         await theirs.nth(i).and(pc.locator("[aria-checked=true]")).waitFor({ timeout: 4000 }).catch(() => bad.push(`${group} ${a[i]} doesn't reach the PC`));
       }
     }
-    {
-      const name = "Show the game in a window on the Ending";
+    for (const [name, first] of [["Show the game in a window on the Ending", false], ["Show each step of the flight", true]]) {
       const pcBox = card.getByRole("checkbox", { name });
       const was = await pcBox.isChecked();
       await t.getByRole("switch", { name }).click();
       const ok = await pc.waitForFunction(([n, w]) => [...document.querySelectorAll("#stream-design input[type=checkbox]")].find((e) => e.closest("label").textContent.includes(n))?.checked === !w, [name, was], { timeout: 4000 }).then(() => true, () => false);
-      if (was || !ok) bad.push(`the Ending's window doesn't reach the PC (${was})`);
+      if (was !== first || !ok) bad.push(`"${name}" doesn't reach the PC (${was})`);
     }
     bad.length ? fail(`tablet: ${bad.join(" | ")}`) : pass("tablet: the seven designs and every option have the site's names and reach the gate screen");
 
@@ -2624,7 +2623,7 @@ async function run() {
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], rj: ["RJA", "111", "OJAI", "EGLL", "B789", 2000], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
-    const open = async (k, state, q, { relay = null, change = false, traffic = "" } = {}) => {
+    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
       const now = Date.now();
       const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
@@ -2643,7 +2642,15 @@ async function run() {
         ws.onMessage((raw) => said.push(JSON.parse(String(raw)).msg));
         send({ type: "hello", app: "OFP Tower" });
         send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1, "L:S_OH_EXT_LT_LANDING_L": 0, "L:S_OH_EXT_LT_LANDING_R": 0, "L:S_OH_EXT_LT_NOSE": 0, "L:S_OH_EXT_LT_RWY_TURNOFF": 0, "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "KOHLSMAN SETTING MB:1": 1013.25 } });
-        if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
+        if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, ...radio, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
+        // 1.24.5: just off the ground, and just out of the cruise
+        if (state === "liftoff" || state === "descent") {
+          const G = { onGround: true, engines: [true, true], beacon: true, parkBrake: false, hdg: 200, alt: 200, indAlt: 200, vs: 0 }, A = { ...G, onGround: false };
+          const l = state === "liftoff"
+            ? [...Array(40).fill([0, { ...G, gs: 0 }]), ...Array(8).fill([0.001, { ...G, gs: 140 }]), ...Array(4).fill([0.003, { ...A, gs: 160, alt: 900, indAlt: 900, vs: 2200 }])]
+            : [...Array(5).fill([0, { ...G, gs: 0 }]), ...Array(5).fill([0.001, { ...G, gs: 140 }]), ...Array.from({ length: 200 }, (_, i) => [0.05 + i * 1e-4, { ...A, gs: 400, alt: 5000 + i * 160, indAlt: 5000 + i * 160, vs: 2200 }]), ...Array(200).fill([0.6, { ...A, gs: 451, alt: 37_000, indAlt: 37_000 }]), ...Array.from({ length: 60 }, (_, i) => [0.75, { ...A, gs: 440, alt: 37_000 - i * 40, indAlt: 37_000 - i * 40, vs: -2200 }])];
+          l.forEach(([k, v], i) => send({ type: "sample", ...v, lat: AP[o][0] + (AP[d][0] - AP[o][0]) * k, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * k, zulu: ((Date.now() - (l.length - i) * 1000) % 864e5) / 1000 }));
+        }
         // 1.24.3: the stands of the airport the aircraft is at, and a flight up to the approach, the taxi in or the gate
         const here = state === "gate" ? o : d;
         send({ type: "stands", airport: here, stands: [{ name: state === "gate" ? "24" : "B42", lat: AP[here][0], lon: AP[here][1], radius: 20 }] });
@@ -2887,6 +2894,75 @@ async function run() {
       await l.ctx.close();
       c === 100 && /^s k air-ba$/.test(cls ?? "") ? pass("stream designs: Screen Share stays clear; Livery on an airline without one is Classic") : fail(`stream designs: share ${c}% clear, Swiss in Livery "${cls}"`);
     }
+    // 1.24.5: the radio, in the strip or on its own line, and the steps of the flight
+    {
+      const RADIO = { radio: { com1: { freq: "118.950", txSel: true, rxSel: true }, com2: { freq: "121.500", txSel: false, rxSel: true }, ptt: true, rx: { si: false } }, si: { com1Station: "Gatwick Director East and West" } };
+      const bad = [];
+      const look = (page) => page.evaluate(() => {
+        const q = (s) => document.querySelector(`.sd ${s}`), strip = q(".slim:not(.own,.mo)"), own = q(".slim.own"), rd = q(".s-rd") ?? own;
+        const r = (e) => e?.getBoundingClientRect(), S = r(strip), O = r(own);
+        const spill = [strip, own].filter(Boolean).flatMap((box) => [...box.querySelectorAll("b,small,i,.s-stn")].filter((e) => { const a = r(e), c = r(box); return a.width && (a.left < c.left - 1 || a.right > c.right + 1 || a.top < c.top - 3 || a.bottom > c.bottom + 3); }).map((e) => e.textContent));
+        // neighbours in the strip never touch
+        const kids = strip ? [...strip.children].map(r) : [];
+        const tight = kids.some((k, i) => i && k.left < kids[i - 1].right + 6);
+        return { corner: O ? O.top < 120 && O.right > 1850 && O.right <= 1920 : false, inStrip: !!q(".s-rd"), own: O ? (O.top < 540 ? "top" : "bottom") : null, stripAt: S ? (S.top < 540 ? "top" : "bottom") : null, h: S ? Math.round(S.height) : 0, text: rd?.innerText.replace(/\s+/g, " ") ?? "", tx: rd?.querySelector(".tx") != null, rx: rd?.querySelector(".rx") != null, spill, tight };
+      });
+      const jobs = [["ba", "livery"], ["u2", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["lh", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]].flatMap(([k, d]) =>
+        [["", [true, null, "bottom"]], [".big", [true, null, "bottom"]], [".rown", [false, "top", "bottom"]], [".top.rown", [false, "bottom", "top"]], [".rtr", [false, "top", "bottom"]], [".top.rtr", [false, "bottom", "top"]], [".icon.rtr", [false, "top", null]], [".icon", [false, "top", null]], [".norad", [false, null, "bottom"]]].map(([opt, want]) => [k, d, opt, want]));
+      await Promise.all([0, 1, 2, 3].map(async () => {
+        for (let j; (j = jobs.shift()); ) {
+          const [k, d, opt, want] = j;
+          const o = await open(k, "cruise", `scene=flying&sd=${d}${opt}`, { radio: RADIO });
+          const v = await look(o.page);
+          const ok = v.inStrip === want[0] && v.own === want[1] && v.stripAt === want[2] && !v.spill.length && !v.tight && !o.errors.length && (opt === ".norad" ? !v.text : /118\.950/.test(v.text) && /Gatwick/.test(v.text) && v.tx && !v.rx) && (opt === ".rtr" || opt === ".icon.rtr" ? v.corner : d === "light" || !v.corner) && (/own|rtr/.test(opt) ? /121\.500/.test(v.text) : true) && (!v.h || Math.abs(v.h - (opt === ".big" ? 64 : 58)) <= 6);
+          if (!ok) bad.push(`${k} ${d}${opt} ${JSON.stringify(v)} ${o.errors}`);
+          await o.ctx.close();
+        }
+      }));
+      // under the radio in the corner: the pop-ups never touch it
+      const hit = await Promise.all([["u2", "livery", "ez-to"], ["ba", "classic", "k-to"], ["ba", "chart", "c-to"], ["lx", "swiss", "h-sq"]].map(async ([k, d, c]) => {
+        const o = await open(k, "cruise", `scene=flying&sd=${d}.rtr`, { radio: RADIO, change: true });
+        await o.page.waitForSelector(`.sd .${c}`, { timeout: 8000 }).catch(() => {});
+        const g = await o.page.evaluate((c) => { const a = document.querySelector(".sd .own")?.getBoundingClientRect(), b = document.querySelector(`.sd .${c}`)?.getBoundingClientRect(); return a && b ? Math.round(b.top - a.bottom) : null; }, c);
+        await o.ctx.close();
+        return g != null && g >= 4 ? "" : `${d}: pop-ups ${g} px under the corner radio`;
+      }));
+      bad.push(...hit.filter(Boolean));
+      const none = await open("u2", "cruise", "scene=flying&sd=livery");
+      const v = await look(none.page);
+      await none.ctx.close();
+      if (v.text || v.own) bad.push(`without a radio: ${JSON.stringify(v)}`);
+      bad.length ? fail(`stream designs: the radio ${bad.join(" | ")}`) : pass("stream designs: the radio is in the strip, on its own line at the other edge, in the top right corner, or off, in every design; TX lit while the push-to-talk is held; nothing without OFP Tower's radio; the strip a tenth smaller, or full size");
+      // the link gone quiet: nobody is talking any more. A pop-up coming in doesn't start the step's sign again
+      const quiet = async () => {
+        const o = await open("u2", "cruise", "scene=flying&sd=livery", { radio: RADIO });
+        const lit = await o.page.locator(".sd .s-rd .tx").count();
+        await o.page.waitForTimeout(9000);
+        const r = [lit, await o.page.locator(".sd .s-rd .tx").count(), /118\.950/.test(await o.page.locator(".sd .s-rd").innerText())];
+        await o.ctx.close();
+        return r.join();
+      };
+      const steady = async () => {
+        const o = await open("u2", "liftoff", "scene=flying&sd=livery", { change: true });
+        await o.page.evaluate(() => (document.querySelector(".sd .slim.mo").mark = 1));
+        await o.page.waitForSelector(".sd .ez-to", { timeout: 6000 });
+        const r = await o.page.evaluate(() => document.querySelector(".sd .slim.mo")?.mark === 1);
+        await o.ctx.close();
+        return r;
+      };
+      const [q, st] = await Promise.all([quiet(), steady()]);
+      q === "1,0,true" && st ? pass("stream designs: TX goes out when the link goes quiet, the frequency stays; a pop-up leaves the step's sign alone") : fail(`stream designs: quiet ${q}, sign kept ${st}`);
+      const said = {};
+      for (const [state, q] of [["liftoff", ""], ["liftoff", ".nosign"], ["descent", ""], ["cruise", ""]]) {
+        const o = await open("u2", state, `scene=flying&sd=livery${q}`);
+        const at = () => o.page.evaluate(() => document.querySelector(".sd .slim.mo")?.innerText.replace(/\s+/g, " ") ?? "");
+        said[state + q] = await at();
+        await o.ctx.close();
+      }
+      /^Taken off from /.test(said.liftoff) && !said["liftoff.nosign"] && /^Top of descent now down to /.test(said.descent) && !said.cruise
+        ? pass(`stream designs: the steps of the flight show as they happen ("${said.liftoff}", "${said.descent}"), not when turned off or joining in the cruise`)
+        : fail(`stream designs: steps ${JSON.stringify(said)}`);
+    }
     // live: a pop-up for 5 s, and the design changed on the board (dv=1); an older board's message leaves it
     {
       const o = await open("u2", "cruise", "scene=flying&sd=pass", { change: true });
@@ -2937,6 +3013,15 @@ async function run() {
       await card.getByRole("radio", { name: "Strip, top" }).click();
       await card.getByRole("radio", { name: "Cockpit view" }).click();
       await card.getByLabel(/Show photo credits/).uncheck();
+      // each new choice goes into the link, and out of it at its default
+      for (const [g, n, back, tok] of [["Radio", "Its own line", "In the strip", "rown"], ["Radio", "Top right", "In the strip", "rtr"], ["Flying, size", "Full size", "Smaller", "big"]]) {
+        const pick = (x) => card.getByRole("radiogroup", { name: g, exact: true }).getByRole("radio", { name: x }).click();
+        await pick(n);
+        await card.getByRole("button", { name: "Copy the Flying link" }).click();
+        const sd = new URL(await page.evaluate(() => navigator.clipboard.readText())).searchParams.get("sd");
+        if (!sd?.split(".").includes(tok)) fail(`stream designs: ${g} isn't in the link (${sd})`);
+        await pick(back);
+      }
       await card.getByRole("button", { name: "Copy the Flying link" }).click();
       const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
       const drawnAs = await card.locator(".sd .s").getAttribute("class");

@@ -4,14 +4,14 @@
  */
 import { aircraft } from "@/lib/aircraft";
 import { type McduPage, type ProbeValues } from "@/lib/feed/deck";
-import { distNm, type FlightPlan, type FlightState, type FlightSummary } from "@/lib/feed/core";
+import { distNm, type FlightPlan, type FlightState, type FlightSummary, type Radio } from "@/lib/feed/core";
 import { MIN, phaseAt, phases, type PhaseKey } from "@/lib/board/board";
 import { goTarget } from "@/lib/board/countdown";
 import { endStats, finished, landingFeel, type EndingRecord } from "@/lib/board/ending";
 import type { GateFlight, GateState } from "@/lib/board/gate";
 import { cityName } from "@/lib/data/flight";
 import type { StreamScene } from "@/lib/stream/designs";
-import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type StreamFacts } from "@/lib/stream/parts";
+import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type RadioNow, type StreamFacts } from "@/lib/stream/parts";
 import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
 import { altText, liveFacts, planOf } from "./GateViews";
 
@@ -33,6 +33,7 @@ export interface FactsInput {
   probe: ProbeValues | null;
   mcdu: McduPage[] | null;
   kept: EndingRecord | null;
+  radio?: RadioNow | null;
   lists?: { connections: BoardLine[]; arrivals: BoardLine[] };
 }
 
@@ -48,6 +49,16 @@ function wayOf(f: GateFlight, plan: FlightPlan | null): LatLon[] {
     const nm = distNm({ lat: pts[i - 1][0], lon: pts[i - 1][1] }, { lat: p[0], lon: p[1] });
     return nm > 250 ? greatCircle(pts[i - 1], p, Math.ceil(nm / 100)).slice(1) : [p];
   });
+}
+
+/** The radio being talked on: the one selected to transmit, else the first there is (it is named, COM 1). The other only while it is listened to. */
+export function radioNow(r: Radio | null | undefined): RadioNow | null {
+  const k = r?.com1?.tx ? "com1" : r?.com2?.tx ? "com2" : r?.com1 ? "com1" : "com2";
+  const c = r?.[k];
+  if (!r || !c) return null;
+  const o = r[k === "com1" ? "com2" : "com1"],
+    name = { com1: "COM 1", com2: "COM 2" };
+  return { com: name[k], freq: c.freq, station: c.station, tx: r.ptt, rx: r.rx, also: o?.rx && o.freq !== c.freq ? { com: name[k === "com1" ? "com2" : "com1"], freq: o.freq } : null };
 }
 
 export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
@@ -191,5 +202,6 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
     hdg: s ? (s.hdgMag ?? s.hdg) : null,
     connections: i.lists?.connections ?? [],
     arrivals: i.lists?.arrivals ?? [],
+    radio: i.radio ?? null,
   };
 }

@@ -94,6 +94,29 @@
  b{font-weight:700}small{font-size:23px;opacity:.78;margin-right:11px}.s-v{display:flex;align-items:baseline}.s-v i{font-size:.7em;margin-left:5px;opacity:.85}
  .s-pr{display:flex;align-items:center;gap:24px}.s-ln{position:relative;width:270px;height:4px;background:color-mix(in srgb,currentColor 32%,transparent);display:block;border-radius:2px}.s-ln u{position:absolute;left:0;top:0;height:4px;background:var(--sa,currentColor);border-radius:2px}.s-ln em{position:absolute;top:2px;transform:translate(-50%,-50%);display:grid}
  .s-end{align-self:stretch;align-items:center;margin-right:-26px;padding:0 30px 0 24px}.s-end b{font-size:1.25em}}
+/* 1.24.5: Flying a tenth smaller. The strip keeps its margins, and the whole width once the radio is in it */
+.sz .slim{zoom:.9}.sz:not(.h) .slim{&:not(.rd,.own,.mo){left:144px;right:144px}&:not(.up){bottom:33px}}
+.s .low{position:absolute;left:0;top:0;height:1080px;transform:scale(.9);transform-origin:0 100%}
+.sz :is(.k-to,.t-to,.v-to,.j-to,.h-sq,.c-to){scale:.9;transform-origin:100% 0}.sz :is(.l-to,.l-pill){scale:.9;transform-origin:0 0}
+.sz :is(.k-sm,.c-box,.v-ld,.j-st,.h-ld){scale:.9;transform-origin:100% 100%}.sz .l-sm{transform-origin:0 100%}
+/* the radio: TX and RX over each other, the frequency over who is there */
+.s .s-rd{display:flex;align-items:center;gap:12px;>span:last-child{display:flex;flex-direction:column;line-height:1}b{font-size:30px;line-height:31px}small{display:block;margin:0;font-size:21px;line-height:23px;max-width:180px;overflow:hidden;text-overflow:ellipsis;opacity:1}}.sz .s-rd small{max-width:225px}
+.s .s-lp{display:grid;gap:4px;i{display:block;width:44px;border-radius:4px;text-align:center;font:700 18px/23px var(--s-plex),sans-serif;letter-spacing:.02em;box-shadow:inset 0 0 0 1.500px color-mix(in srgb,currentColor 55%,transparent)}.tx{background:#b3261e;color:#fff;box-shadow:0 0 0 1.500px #fff}.rx{background:#14713a;color:#fff;box-shadow:0 0 0 1.500px #fff}}
+.s .slim.own.own,.s .slim.mo.mo{left:50%;right:auto;top:30px;bottom:auto;width:max-content;max-width:1000px;transform:translateX(-50%);padding-right:30px;gap:22px;&.dn{top:auto;bottom:33px}}
+.s .own .s-lp{display:flex;gap:6px;i{width:50px;font-size:21px;line-height:32px}}.s .slim .s-fq{font-size:34px}.s .s-stn{max-width:420px;overflow:hidden;text-overflow:ellipsis}.s .own:has(.s-v) .s-stn{max-width:180px}.sz .own:has(.s-v) .s-stn{max-width:300px}
+/* the landing card stands over the end of the narrower strip */
+.sz:not(.h):has(.slim:not(.rd,.own,.mo,.up)){:is(.k-sm,.j-st,.v-ld){translate:-92px 0}.l-sm{translate:92px 0}}
+/* easyJet's orange is too light for white words this size, and the poster's coral for cream ones */
+.k.air-u2 .slim{color:#111;small{opacity:1}}.l.air-u2 .slim .s-end.s-end{color:#111}.j .slim .s-end.s-end{color:#0b2e3a;small{color:#0b2e3a}}
+/* the radio in the top right corner */
+.s .slim.own.tr.tr{left:auto;right:34px;transform:none}
+/* light touch: its pill and pop-ups are at the top left */
+.l .slim:is(.own,.mo).slim:not(.dn){left:auto;right:38px;transform:none}
+/* the poster's and the chart's strips have a frame inside, Swiss a line on top */
+:is(.j,.c) .slim .s-rd{b{font-size:25px;line-height:25px}small{font-size:19px;line-height:20px}}:is(.j,.c,.h) .slim:not(.own) .s-lp{gap:3px;i{width:40px;font-size:16px;line-height:19px}}.h .slim .s-rd{b{font-size:27px;line-height:27px}small{font-size:20px;line-height:22px}}
+.s .slim.mo.mo{height:72px;b{font-size:36px}.s-id{display:grid;place-items:center}.s-stn{max-width:460px;font-size:30px}animation:sd-mo .45s ease-out}
+@keyframes sd-mo{from{opacity:0;translate:0 -30px}}
+@media (prefers-reduced-motion:reduce){.s .slim.mo.mo{animation:none}}
 /* cockpit view */
 .cock{position:absolute;inset:0;--cb:#0d1c2ecc;--ci:#fff;--ca:#fff;--ct:#0d1c2e;color:var(--ci);z-index:3;small{font-size:23px;display:block;margin-bottom:10px;white-space:nowrap;text-shadow:0 1px 8px #000a}svg{font-family:inherit}
  .ck-top{background:var(--cb);display:flex;justify-content:space-between;align-items:center;gap:30px;padding:14px 28px;font-size:29px;white-space:nowrap;b{font-weight:700}}}
