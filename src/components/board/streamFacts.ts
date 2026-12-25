@@ -3,7 +3,7 @@
  * the flight, OFP Tower or the page's own readings; what isn't known is left out.
  */
 import { aircraft } from "@/lib/aircraft";
-import { activeLeg777, type McduPage, type ProbeValues } from "@/lib/feed/deck";
+import { type McduPage, type ProbeValues } from "@/lib/feed/deck";
 import { distNm, type FlightPlan, type FlightState, type FlightSummary } from "@/lib/feed/core";
 import { MIN, phaseAt, phases, type PhaseKey } from "@/lib/board/board";
 import { goTarget } from "@/lib/board/countdown";
@@ -13,7 +13,7 @@ import { cityName } from "@/lib/data/flight";
 import type { StreamScene } from "@/lib/stream/designs";
 import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type StreamFacts } from "@/lib/stream/parts";
 import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
-import { altText, liveFacts, planOf, routeAhead } from "./GateViews";
+import { altText, liveFacts, planOf } from "./GateViews";
 
 const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay", RJA: "rj" };
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
@@ -96,14 +96,37 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
     descent = Math.max(descent, done);
   }
 
-  const next = air ? (routeAhead(f, plan, s!, 1, activeLeg777(i.mcdu)?.id ?? null)?.next[0]?.id ?? null) : null;
   const low = air && (live!.phase === "approach" || (live!.phase === "descent" && (s!.indAlt ?? s!.alt) < 10_000));
   const height = air ? (low ? `${n(Math.max(0, Math.round(((s!.indAlt ?? s!.alt) - (f.to.elevFt ?? 0)) / 50) * 50))}` : altText(s!)) : null;
   const lvl: Field[] = height == null ? [] : low ? [["Height", height, "ft"]] : / ft$/.test(height) ? [["Altitude", height.replace(/ ft$/, ""), "ft"]] : [["Level", height]];
   const speed: Field[] = s && (air || s.gs >= 1) ? [["Speed", String(Math.round(s.gs)), "kt"]] : [];
   const arrRw = strip(x.arrRunway ?? rw("arrival"));
-  const ground: Field[] = landed ? [["Height", "0", "ft"], ...speed, ...some("Runway", arrRw)] : [...(timed ? some("Departs", localClock(etd, f.from.tz)) : some("Status", status)), ...speed, ...some("Runway", strip(depRw))];
-  const flying: Field[] = [...lvl, ...speed, ...(low ? some("Runway", arrRw) : some("Next fix", next))];
+  // 1.24.3: what matters now. The wind as it meets the aircraft: from ahead, behind or a side, and its arrow
+  const wind = ((): Field[] => {
+    if (!s?.wind || s.hdg == null) return [];
+    const kt = Math.round(s.wind[1]);
+    if (kt < 1) return [["Wind", "Calm"]];
+    const off = (((s.wind[0] - s.hdg) % 360) + 360) % 360;
+    const from = off <= 45 || off >= 315 ? "Headwind" : off >= 135 && off <= 225 ? "Tailwind" : off < 180 ? "Wind from right" : "Wind from left";
+    return [[from, String(kt), "kt", (Math.round((off + 180) / 5) * 5) % 360]];
+  })();
+  const vs = air && live!.vsAvg != null ? Math.round(live!.vsAvg / 100) * 100 : 0;
+  const rate: Field[] = Math.abs(vs) >= 300 ? [[vs > 0 ? "Climbing" : "Descending", n(Math.abs(vs)), "fpm"]] : [];
+  const togo: Field[] = some("To go", air && lf.toGo != null ? n(lf.toGo) : null, "nm");
+  const phase = live?.phase ?? null;
+  const parked = landed && (phase == null || phase === "gate");
+  const gate = (landed ? (parked ? (g.gateIn ?? (scene === "ending" || !s ? i.kept?.gate : null)) : null) : left ? null : g.gate)?.replace(/^gate\s*/i, "") || null;
+  const touch: Field[] = landed && x.fpm != null ? [["Touchdown", `−${Math.abs(Math.round(x.fpm))}`, "fpm"]] : [];
+  const depRwy = some("Runway", strip(depRw)),
+    arrRwy = some("Runway", arrRw);
+  const flying: Field[] = low ? [...lvl, ...speed, ...wind, ...arrRwy] : phase === "takeoff" ? [...speed, ...lvl, ...wind, ...depRwy] : [...lvl, ...speed, ...(phase === "cruise" || !rate.length ? wind : rate), ...togo];
+  const ground: Field[] = landed
+    ? parked
+      ? [...some("Gate", gate), ...arrRwy, ...touch]
+      : [...speed, ...arrRwy, ...touch]
+    : left
+      ? [...(speed.length || live!.stamps.out == null ? speed : some("Off blocks", localClock(live!.stamps.out, f.from.tz))), ...depRwy, ...wind]
+      : [...some("Gate", gate), ...(timed ? some("Departs", localClock(etd, f.from.tz)) : some("Status", status)), ...depRwy];
   const eta = landed ? (x.on ?? over?.on ?? null) : air && lf.minLeft != null ? lf.arrives : null;
   const info = f.types[0] ? aircraft(f.types[0]) : null;
   const feel = landed ? landingFeel(x.fpm, x.peakG, x.bounces) : null;
@@ -132,7 +155,8 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
     utc: Math.floor(now / (5 * MIN)) * 5 * MIN,
     clock: localClock(t, f.from.tz),
     status,
-    offBlocks: live?.stamps.out != null ? `Off blocks ${localClock(live.stamps.out, f.from.tz)}` : timed ? `Off blocks ${localClock(etd, f.from.tz)}` : null,
+    gate,
+    offBlocks: landed && x.on != null ? `Touchdown ${localClock(x.on, f.to.tz)}` : air && eta != null ? `Landing ${localClock(eta, f.to.tz)}` : live?.stamps.out != null ? `Off blocks ${localClock(live.stamps.out, f.from.tz)}` : timed ? `Off blocks ${localClock(etd, f.from.tz)}` : null,
     count: wait == null ? ["Stream", "Starting soon"] : wait >= 1000 ? ["Stream starts in", countText(wait).padStart(5, "0")] : ["Stream", "Starting now"],
     steps: timed ? STEPS.map(([k, name]) => [name, localClock(at(k), f.from.tz)]) : [],
     step,
@@ -144,8 +168,14 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
     // left out until the site can say it (the owner's call)
     over: null,
     strip: air ? flying : ground,
-    pre: [...some("Distance", n(nm), "nm"), ...some("Flight time", f.block != null ? hm(f.block) : null), ...some("Cruise", cruiseFt ? level(cruiseFt) : null), ...some("On board", f.pax ? n(f.pax) : null)],
-    brb: air ? [...flying, ...some("To go", lf.toGo != null ? n(lf.toGo) : null, "nm")] : landed ? ground.slice(1) : [...ground, ...(timed && f.block != null ? some("Arrives", localClock(etd + f.block * MIN, f.to.tz)) : [])],
+    // the flight's status in four numbers: the plan at the gate, the flying in the air, the result after it
+    pre: (air
+      ? flying
+      : landed
+        ? [...ground, ...some("Block", x.block != null ? hm(x.block) : null), ...some("Fuel used", x.tripKg != null ? n(x.tripKg) : null, "kg")]
+        : [...(left ? ground : some("Gate", gate)), ...some("Distance", n(nm), "nm"), ...some("Flight time", f.block != null ? hm(f.block) : null), ...(gate || left ? [] : some("Cruise", cruiseFt ? level(cruiseFt) : null)), ...some("On board", f.pax ? n(f.pax) : null)]
+    ).slice(0, 4),
+    brb: air ? [...flying.filter((v) => v[0] !== "To go" && !(low && v[0] === "Runway")), ...togo].slice(0, 4) : landed ? ground : [...ground, ...(timed && f.block != null ? some("Arrives", localClock(etd + f.block * MIN, f.to.tz)) : [])],
     sum: [...some("Block", x.block != null ? hm(x.block) : null), ...some("In the air", x.air != null ? hm(x.air) : null), ...some("Top level", x.maxAltFt != null ? level(x.maxAltFt) : null), ...some("Fuel used", x.tripKg != null ? n(x.tripKg) : null, "kg")],
     big: air ? altText(s!) : landed ? to : from,
     fpm: landed ? x.fpm : null,

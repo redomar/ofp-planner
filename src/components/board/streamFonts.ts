@@ -1,6 +1,6 @@
 /** 1.22.17: the stream designs' own faces, served by this site and fetched only when a design uses them. IBM Plex Sans is in
  *  stream.css: the site uses it too, and here it would change the site's own. */
-import { Archivo, Bowlby_One, Caprasimo, Commissioner, El_Messiri, Figtree, Hanken_Grotesk, Josefin_Sans, Jost, Marcellus, Overpass, Red_Hat_Mono, Reem_Kufi, Sora } from "next/font/google";
+import { Archivo, Bowlby_One, Commissioner, El_Messiri, Figtree, Hanken_Grotesk, Josefin_Sans, Jost, Marcellus, Overpass, Red_Hat_Mono, Reem_Kufi, Sora } from "next/font/google";
 
 // the designs' own weights: with others on offer the browser picks a thinner or thicker one than was drawn
 // latin-ext: Malmö, Kraków, İzmir
@@ -11,7 +11,6 @@ const overpass = Overpass({ variable: "--s-overpass", subsets: ["latin", "latin-
 const figtree = Figtree({ variable: "--s-figtree", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], preload: false });
 const marcellus = Marcellus({ variable: "--s-marcellus", subsets: ["latin", "latin-ext"], weight: "400", preload: false });
 const messiri = El_Messiri({ variable: "--s-messiri", subsets: ["latin"], weight: ["500", "600", "700"], preload: false });
-const caprasimo = Caprasimo({ variable: "--s-caprasimo", subsets: ["latin", "latin-ext"], weight: "400", preload: false });
 const jost = Jost({ variable: "--s-jost", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], preload: false });
 const commissioner = Commissioner({ variable: "--s-commissioner", subsets: ["latin", "latin-ext"], weight: ["500", "700", "800"], preload: false });
 const sora = Sora({ variable: "--s-sora", subsets: ["latin", "latin-ext"], weight: ["300", "400"], preload: false });
@@ -19,4 +18,4 @@ const reem = Reem_Kufi({ variable: "--s-reem", subsets: ["arabic", "latin", "lat
 const bowlby = Bowlby_One({ variable: "--s-bowlby", subsets: ["latin"], weight: "400", preload: false });
 const josefin = Josefin_Sans({ variable: "--s-josefin", subsets: ["latin", "latin-ext"], weight: ["400", "600", "700"], preload: false });
 
-export const streamFonts = [archivo, redhat, hanken, overpass, figtree, marcellus, messiri, caprasimo, jost, commissioner, sora, reem, bowlby, josefin].map((f) => f.variable).join(" ");
+export const streamFonts = [archivo, redhat, hanken, overpass, figtree, marcellus, messiri, jost, commissioner, sora, reem, bowlby, josefin].map((f) => f.variable).join(" ");

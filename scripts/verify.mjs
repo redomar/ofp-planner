@@ -2644,6 +2644,16 @@ async function run() {
         send({ type: "hello", app: "OFP Tower" });
         send({ type: "probe", full: true, v: { "L:S_FC_FLAPS": 0, "L:S_MIP_GEAR": 0, "L:A_FC_SPEEDBRAKE": 1, "L:S_OH_EXT_LT_BEACON": 1, "L:S_OH_EXT_LT_LANDING_L": 0, "L:S_OH_EXT_LT_LANDING_R": 0, "L:S_OH_EXT_LT_NOSE": 0, "L:S_OH_EXT_LT_RWY_TURNOFF": 0, "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE": 0, "L:I_FCU_AP1": 0, "L:I_FCU_AP2": 0, "KOHLSMAN SETTING MB:1": 1013.25 } });
         if (state === "cruise") for (let i = 60; i >= 0; i--) send({ type: "sample", lat: AP[o][0] + (AP[d][0] - AP[o][0]) * 0.6, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * 0.6, alt: 37_000, pressAlt: 37_000, indAlt: 37_000, gs: 451, ias: 268, hdg: 200, vs: 0, onGround: false, engines: [true, true], beacon: true, zulu: ((Date.now() - i * 1000) % 86_400_000) / 1000 });
+        // 1.24.3: the stands of the airport the aircraft is at, and a flight up to the approach, the taxi in or the gate
+        const here = state === "gate" ? o : d;
+        send({ type: "stands", airport: here, stands: [{ name: state === "gate" ? "24" : "B42", lat: AP[here][0], lon: AP[here][1], radius: 20 }] });
+        if (state === "gate") send({ type: "sample", lat: AP[o][0], lon: AP[o][1], alt: 200, gs: 0, hdg: 248, vs: 0, onGround: true, engines: [false, false], beacon: false, parkBrake: true, zulu: (now % 864e5) / 1000 });
+        if (["approach", "taxiIn", "parked"].includes(state)) {
+          const air = { onGround: false, engines: [true, true], beacon: true, parkBrake: false, hdg: 200 }, down = { ...air, onGround: true, alt: 100, indAlt: 100, vs: 0 };
+          const legs = [[0.6, { ...air, gs: 451, alt: 37_000, indAlt: 37_000, vs: 0, wind: [110, 60] }], [0.985, { ...air, gs: 148, alt: 2100, indAlt: 2100, vs: -750, wind: [240, 17] }], [1, { ...down, gs: 120, landingRate: -142 }], [1, { ...down, gs: 14 }], [1, { ...down, gs: 0, parkBrake: true, engines: [false, false], beacon: false }]].slice(0, state === "approach" ? 2 : state === "taxiIn" ? 4 : 5);
+          let t = now - legs.length * 60_000;
+          for (const [k, v] of legs) for (let i = 0; i < 50; i++) send({ type: "sample", ...v, lat: AP[o][0] + (AP[d][0] - AP[o][0]) * k, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * k, zulu: ((t += 1100) % 864e5) / 1000 });
+        }
         // flights at the destination: leaving ("dep"), coming in ("arr")
         const row = (i, x) => ({ callsign: `BAW${100 + i}`, parking: `Gate A${i}`, state: "sleep", ...x });
         if (traffic) send({ type: "traffic", airport: d, aircraft: [
@@ -2789,6 +2799,23 @@ async function run() {
       }));
       bad.length ? fail(`stream designs: own pages ${bad.join(" | ")}`) : pass("stream designs: easyJet, SAS, Finnair and Royal Jordanian have pages of their own in Livery, 45 of them, with every text inside its place and no Comic Sans");
     }
+    // 1.24.3: the strip, the preview and the Ending say what matters now: the gate at the gate, the wind on the approach
+    {
+      const bad = [];
+      const jobs = [["gate", "flying"], ["gate", "start"], ["gate", "preview"], ["approach", "flying"], ["approach", "preview"], ["taxiIn", "flying"], ["parked", "flying"], ["parked", "preview"], ["parked", "ending"], ...["pass", "poster", "chart", "light", "classic", "swiss", "livery"].flatMap((d) => [["approach", "flying", d + ".icon"], ["gate", "start", d]])];
+      await Promise.all([0, 1, 2].map(async () => {
+        for (let j; (j = jobs.shift()); ) {
+          const [state, scene, d = "livery"] = j;
+          const o = await open(d.startsWith("swiss") ? "lx" : d === "livery" ? "ay" : "u2", state, `scene=${scene}&sd=${d}`);
+          const r = await o.page.evaluate(() => ({ t: document.querySelector(".sd").innerText.replace(/\s+/g, " "), a: [...document.querySelectorAll(".sd .wd")].map((e) => e.style.transform).join(), k: JSON.parse(localStorage.getItem("ofp-planner:ending") ?? "{}").gate ?? null }));
+          await o.ctx.close();
+          const gate = /gate\W*24/i.test(r.t), stand = /gate[^a-z]*B42/i.test(r.t);
+          const ok = state === "gate" ? gate && !stand && !r.a : state === "approach" ? /148/.test(r.t) && /Headwind/i.test(r.t) && /17/.test(r.t) && r.a === "rotate(220deg)" && !stand && !gate && !/Distance|On board/.test(r.t) : state === "taxiIn" ? !stand && !gate && /14 ?kt/.test(r.t) : stand && !gate && (scene !== "ending" || r.k === "B42");
+          if (!ok || o.errors.length) bad.push(`${state} ${scene} ${d}: ${r.t.slice(0, 200)} [${r.a}] ${r.k}`);
+        }
+      }));
+      bad.length ? fail(`stream designs: by phase ${bad.join(" | ")}`) : pass("stream designs: the gate shows before departure and once parked (not on the taxi in), the wind with its arrow on the approach, in every design");
+    }
     // Flight Preview: both cities are on the map, not behind the sim's window; and no class name is one the site styles too
     {
       const bad = [];
@@ -2809,7 +2836,7 @@ async function run() {
     }
     // Finnair's chart: land is land seen from above the Pole (Antarctica, on the far side, once turned it about)
     {
-      const o = await open("tyo", "gate", "scene=start&sd=livery");
+      const o = await open("tyo", "gate", "scene=preview&sd=livery");
       await o.page.waitForFunction(() => (document.querySelector("#sd-geo path")?.getAttribute("d") ?? "").length > 1000, null, { timeout: 8000 }).catch(() => {});
       const r = await o.page.evaluate(() => {
         const p = document.querySelector("#sd-geo path");

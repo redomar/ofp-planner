@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.3 — 2026-12-25
+
+- **Your gate shows on the stream.** Before departure it is the gate you typed on the board, or the stand OFP Tower sees you parked on. After landing it is the gate you parked at, once you have stopped there. Without OFP Tower the arrival gate isn't known, so it is left out.
+- **The strip shows what matters now, in every design.** At the gate: gate, departure time, runway. Climbing and descending: level, speed, climb or descent rate, distance to go. Cruise: level, speed, wind, distance to go. Approach: height, speed and the wind, with an arrow for the way it meets the aircraft. After landing: speed and the touchdown, then the gate.
+- **Flight Preview and BRB follow the flight too.** The plan's distance, time and passengers show before departure, the live numbers in the air, and the gate, touchdown, block time and fuel after landing.
+- **New artwork for easyJet, SAS and Finnair in Livery.** Each is now made from one real craft, and grows with the flight:
+  - **easyJet, "Luton straw".** Luton made straw hats for two hundred years. The hat is sewn ring by ring as boarding goes on, and the map is laid in plait. The sim's window is a plain one, no longer a pretend cabin window.
+  - **SAS, "Cut in wood".** Edvard Munch sawed his woodblocks into pieces and inked each one separately. The coast is printed that way, a piece at a time while you board, and the big times are wood type. The way flown fills the band of Norwegian, Swedish and Danish flags the aircraft wear.
+  - **Finnair, "Knotted".** A ryijy is Finland's knotted rug. A birch grove at night goes up the loom while you board, and the map from above the Pole is knotted too, with the night where it is night now.
+
 ## 1.24.2 — 2026-12-24
 
 - **Royal Jordanian has stream pages of its own in Livery: "Laid in stone".** The oldest map of the Holy Land is a floor mosaic of the sixth century in Madaba, Jordan. Here your route map is laid in stones the same way, in the aircraft's charcoal, gold and red. The piece grows as boarding goes on, and the route turns red stone by stone as you fly it. On BRB, the fish from that map turns back from the Dead Sea. The greetings are in Arabic too. No crown, logo or airline lettering is copied.

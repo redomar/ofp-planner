@@ -88,6 +88,7 @@
 .wm{position:absolute;z-index:4;font:500 21px var(--s-plex),sans-serif;letter-spacing:.02em;white-space:nowrap;color:#fff;opacity:.9;text-shadow:0 0 3px #000c,0 0 9px #0009}
 .wm[style*="--dark"]{color:#000;opacity:.75;text-shadow:none}
 /* the slim strip: 64 px, one line; every design dresses it */
+.s .wd{width:.95em;height:.95em;fill:currentColor;vertical-align:-.12em;margin-right:.28em}
 .s .slim{position:absolute;left:38px;right:38px;bottom:30px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:26px;padding:0 26px;white-space:nowrap;font-size:29px;z-index:3;
  &.up{bottom:auto;top:30px}
  b{font-weight:700}small{font-size:23px;opacity:.78;margin-right:11px}.s-v{display:flex;align-items:baseline}.s-v i{font-size:.7em;margin-left:5px;opacity:.85}

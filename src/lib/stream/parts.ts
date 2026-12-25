@@ -4,8 +4,8 @@
  * were approved, and only the values come from the flight. Every value is escaped once, in kit().
  */
 
-/** Label, value, unit. A list never holds a missing value: the field is left out. */
-export type Field = [string, string, string?];
+/** Label, value, unit, and for a wind the way it blows (degrees from the nose). A list never holds a missing value: the field is left out. */
+export type Field = [string, string, string?, number?];
 export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj";
 export type LatLon = [number, number];
 
@@ -40,6 +40,8 @@ export interface StreamFacts {
   eta: string | null;
   landed: boolean;
   stand: string | null;
+  /** The gate: the departure's until the aircraft leaves it, the arrival's once it is parked there. */
+  gate: string | null;
   /** Now, to five minutes (Finnair's chart draws the night). */
   utc: number | null;
   /** The clock at the departure airport. */
@@ -122,7 +124,11 @@ export const b = (x: number, y: number, w: number, h: number, c: string, html = 
   `<div class="${c}" style="left:${x}px;top:${y}px;width:${w}px;${h ? `height:${h}px;` : ""}${st}">${html}</div>`;
 export const svg = (w: number, h: number, inner: string, st = "", c = "") => `<svg class="${c}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="${st}">${inner}</svg>`;
 export const range = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join("");
-export const kv = (k: string, v: string | null, u = "") => (v == null || v === "" ? "" : `<span class="kv"><small>${k}</small><b>${v}${u ? `<i>${u}</i>` : ""}</b></span>`);
+/** The wind's arrow: up = from behind, along the aircraft; it points where the wind blows to. */
+const arrow = (deg: number) => `<svg class="wd" viewBox="0 0 24 24" style="transform:rotate(${Math.round(deg)}deg)" aria-hidden="true"><path d="M12 2l7 9h-4.500v11h-5V11H5z"/></svg>`;
+/** A field's value as it is drawn: the arrow, the number, the unit. */
+export const val = ([, v, u, deg]: Field) => `${deg == null ? "" : arrow(deg)}${v}${u ? `<i>${u}</i>` : ""}`;
+export const kv = (k: string, v: string | null, u = "", deg?: number) => (v == null || v === "" ? "" : `<span class="kv"><small>${k}</small><b>${val([k, v, u, deg])}</b></span>`);
 export const kvs = (l: Field[]) => l.map((v) => kv(...v)).join("");
 
 /** An airliner from above, nose to the right. */
@@ -253,7 +259,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const landing = x.eta ? (x.landed ? `landed at ${x.eta}` : `landing at ${x.eta}`) : "";
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const early = x.early == null ? null : x.early === 0 ? "on time" : `${Math.abs(x.early)} min ${x.early > 0 ? "early" : "late"}`;
-  const onStand = x.stand ? `On stand ${x.stand}${x.early == null ? "" : x.early === 0 ? ", on time" : `, ${Math.abs(x.early)} ${Math.abs(x.early) === 1 ? "minute" : "minutes"} ${x.early > 0 ? "early" : "late"}`}` : null;
+  const onStand = x.stand || (x.landed && x.gate) ? `${x.gate ? `Gate ${x.gate}${x.stand ? ` at ${x.stand}` : ""}` : `On stand ${x.stand}`}${x.early == null ? "" : x.early === 0 ? ", on time" : `, ${Math.abs(x.early)} ${Math.abs(x.early) === 1 ? "minute" : "minutes"} ${x.early > 0 ? "early" : "late"}`}` : null;
   const weather = x.wx && (x.wx.temp || x.wx.text) ? `${[x.wx.temp, x.wx.text].filter(Boolean).join(" and ")} in ${x.to}` : null;
   const wxField: Field[] = x.wx?.temp ? [[x.to, x.wx.temp, x.wx.text ?? ""]] : [];
   const wxShort: Field[] = x.wx?.temp ? [[x.to, `${x.wx.temp} ${x.wx.text ?? ""}`.trim()]] : [];
@@ -263,6 +269,10 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const join = (...l: (string | null)[]) => l.filter(Boolean).join(", ");
   const feel = x.feel ?? "Landed";
   /** Where the schedule's steps would be, when there is no schedule. */
+  /** Where it parked: the gate, with the time; else the time alone. */
+  const parked: Field[] = x.landed && x.gate ? [[x.stand ? `Gate, ${x.stand}` : "Gate", x.gate]] : x.stand ? [["On stand", x.stand]] : [];
+  /** "from Helsinki at 15:10, gate 24" */
+  const fromAt = `from ${x.from}${x.dep ? ` at ${x.dep}` : ""}${x.gate && !x.landed ? `, gate ${x.gate}` : ""}`;
   const about: Field[] = [["Flight", x.flight], ...(x.type ? [["Aircraft", x.type] as Field] : []), ...x.pre];
 
   /* ---- the flight from the side: climb, cruise, descent ---- */
@@ -431,7 +441,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
 
   /* ---- the slim strip: one line, dressed by each design ---- */
   const slim = () =>
-    `<div class="slim ${o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b><i class="s-ln"><u style="width:${(x.done * 100).toFixed(1)}%"></u><em style="left:${(x.done * 100).toFixed(1)}%">${jet(30)}</em></i><b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${v[1]}${v[2] ? `<i>${v[2]}</i>` : ""}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim ${o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b><i class="s-ln"><u style="width:${(x.done * 100).toFixed(1)}%"></u><em style="left:${(x.done * 100).toFixed(1)}%">${jet(30)}</em></i><b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   /** What sits at the top moves down when the strip is there. */
   const down = o.strip === "top" ? 84 : 0;
   const shown = (f: (p: PopUp) => string) => pops.map(f).join("");
@@ -496,7 +506,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   };
 
   return {
-    x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, weather, wxField, wxShort, fpm, bounce, gText, join, feel, about,
+    x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, parked, fromAt, weather, wxField, wxShort, fpm, bounce, gText, join, feel, about,
     prof, flown, map, scale, rwy, code, slim, down, shown, hasList, list, cock,
   };
 }

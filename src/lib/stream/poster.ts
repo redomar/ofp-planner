@@ -1,5 +1,5 @@
 /** Designs 6, 7, 8 and 4 (docs/design/stream): Approach chart, Livery, Jet-age poster, Swiss. */
-import { b, ic, JET, kv, kvs, range, svg, type Field, type Kit, type Screens } from "./parts";
+import { b, ic, JET, kv, kvs, range, svg, val, type Field, type Kit, type Screens } from "./parts";
 
 /* ---------- 6 Approach chart ---------- */
 
@@ -32,7 +32,7 @@ export function chart(p: Kit): Screens {
       "display:block",
     );
   };
-  const tb = (a: Field[], c = "") => (a.length ? `<div class="c-tb ${c}">${a.map((v) => `<span><small>${v[0]}</small><b>${v[1]}${v[2] ? `<i>${v[2]}</i>` : ""}</b></span>`).join("")}</div>` : "");
+  const tb = (a: Field[], c = "") => (a.length ? `<div class="c-tb ${c}">${a.map((v) => `<span><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}</div>` : "");
   const hd = (l: string, r: string) => `<div class="c-hd"><b class="fit" style="max-width:1300px">${l}</b><span>${r}</span></div>`;
   // paper with thickness, another sheet under it, and the print set in from the edge
   const sheet = (px: number, y: number, w: number, h: number, c: string, html: string, st = "", under = "rotate(.35deg) translate(5px,6px)") =>
@@ -40,9 +40,9 @@ export function chart(p: Kit): Screens {
   const crease = (v: string, h: string) => `<div class="c-cr" style="position:absolute;inset:0;--v:${v};--h:${h}"></div>`;
   const near = x.landed || (x.toGo != null && x.toGo <= 9.8 && x.done > 0.5);
   const plate = () =>
-    sheet(38, 930, 1844, 118, "c-one", `<div class="c-side">${x.eta ? `<b>${x.eta}</b>` : ""}<p>${x.eta ? `<small>${p.lands}</small>` : ""}<small>${x.flight}</small></p></div><div class="c-pf">${near ? final(900, 92, x.landed ? 1 : 1 - (x.toGo ?? 0) / 9.8, 10) : `<em>${x.from}</em>${p.prof(660, 72, x.done, { top: 30, j: 24 })}<em>${x.to}</em>`}</div>${tb(x.strip, "inl")}`, "", "rotate(-.18deg) translate(4px,-6px)");
+    sheet(38, 930, 1844, 118, "c-one", `<div class="c-side">${x.eta ? `<b>${x.eta}</b>` : ""}<p>${x.eta ? `<small>${p.lands}</small>` : ""}<small>${x.flight}</small></p></div><div class="c-pf">${near ? final(900, 92, x.landed ? 1 : 1 - (x.toGo ?? 0) / 9.8, 10) : `<em>${x.from}</em>${p.prof(x.strip.length > 3 ? 540 : 660, 72, x.done, { top: 30, j: 24 })}<em>${x.to}</em>`}</div>${tb(x.strip, "inl")}`, "", "rotate(-.18deg) translate(4px,-6px)");
   const some = (k: string, v: string | null, u?: string): Field[] => (v ? [[k, v, u]] : []);
-  const top: Field[] = [...some("Flight", x.flight), ...some("Callsign", x.callsign), ...some("Aircraft", [x.type, x.reg].filter(Boolean).join(" ") || null), ...some("Departs", x.dep), ...some("Arrives", x.arr), ...p.wxField];
+  const top: Field[] = [...some("Flight", x.flight), ...some("Callsign", x.callsign), ...some("Aircraft", [x.type, x.reg].filter(Boolean).join(" ") || null), ...some("Gate", x.gate), ...some("Departs", x.dep), ...some("Arrives", x.arr), ...p.wxField];
   return {
     S: () =>
       b(0, 0, 1920, 1080, "c-pg") +
@@ -65,7 +65,7 @@ export function chart(p: Kit): Screens {
       sheet(44, 862, 1832, 176, "c-fr", `<div class="c-pf" style="padding:18px 50px;height:100%"><em>${x.from}</em>${p.prof(1300, 116, x.done, { top: 40, j: 32 })}<em>${x.to}</em></div>`),
     E: () => {
       const land: Field[] = [...some("G force", x.g), ...(x.bounces != null ? ([["Bounces", String(x.bounces)]] as Field[]) : []), ...some("Runway", x.runway)];
-      const after: Field[] = [...some("On stand", x.stand), ...some("Against plan", p.early), ...p.wxField];
+      const after: Field[] = [...p.parked, ...some("Against plan", p.early), ...p.wxField];
       if (p.o.window)
         return (
           b(0, 0, 1920, 1080, "c-pg") +
@@ -184,7 +184,7 @@ export function livery(p: Kit): Screens {
           (key === "sv" ? flip(th.big()) : th.big()) +
           plane("S") +
           b(px - 12, low ? 16 : 34, 880, 0, "v-h1 fit", x.to, "font-size:236px") +
-          b(px, 290, 800, 0, "v-sub fit", `from ${x.from}${x.dep ? ` at ${x.dep}` : ""}`) +
+          b(px, 290, 800, 0, "v-sub fit", p.fromAt) +
           b(px, 362, 700, 0, "v-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:${m ? 700 : 590}px">${x.count[1]}</b>`) +
           b(px, 966, m ? 800 : 1728, 0, "v-steps", x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><b>${s[1]}</b><small>${s[0]}</small></span>`).join("")) +
           by(m ? "left:30px;top:30px" : "right:30px;top:30px"),
@@ -296,7 +296,7 @@ export function poster(p: Kit): Screens {
       : "";
   // the sticker on the end of a pennant
   const pennant = () =>
-    b(150, 904, 1600, 132, "j-pn", `<div class="j-p1"><span>${x.landed ? `Down in ${x.to}` : p.overOr}</span></div><div class="j-p2">${x.strip.map((v) => `<span><small>${v[0]}</small><b>${v[1]}${v[2] ? `<i>${v[2]}</i>` : ""}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`) + badge(34, 826, 232);
+    b(150, 904, 1600, 132, "j-pn", `<div class="j-p1"><span>${x.landed ? `Down in ${x.to}` : p.overOr}</span></div><div class="j-p2">${x.strip.map((v) => `<span><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`) + badge(34, 826, 232);
   const dark = "background:#0b2e3a";
   const INKS = [
     ["#e8643c", "#0b2e3a", "#fbe2ae"],
@@ -304,7 +304,7 @@ export function poster(p: Kit): Screens {
     ["#f5a83d", "#b02f14", "#0b2e3a"],
   ];
   const board = x.steps[1]?.[1];
-  const end: Field[] = [...x.sum, ...(x.stand ? ([["On stand", x.stand]] as Field[]) : []), ...p.wxField];
+  const end: Field[] = [...x.sum, ...p.parked, ...p.wxField];
   return {
     S: () =>
       b(0, 0, 1920, 1080, "j-bg") +
@@ -314,7 +314,7 @@ export function poster(p: Kit): Screens {
       // the picture has British Airways written on it
       (x.air === "ba" ? b(810, 30, 1090, 0, "j-pl", `<img src="/stream/p_plane.webp" alt="" style="width:100%">`, "transform:rotate(-9deg)") : "") +
       nm(64, 690, 232, x.to, 1180) +
-      b(80, 960, 1160, 0, "j-tx fit", `from ${x.from}${x.dep ? ` at ${x.dep}` : ""} by ${x.airline}`) +
+      b(80, 960, 1160, 0, "j-tx fit", `${p.fromAt}, with ${x.airline}`) +
       b(1240, 700, 600, 0, "j-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:600px">${x.count[1]}</b>`) +
       (board ? b(1300, 930, 540, 0, "j-tx", `Boarding from ${board}`, "text-align:right") : ""),
     P: () =>
@@ -381,9 +381,9 @@ export function swiss(p: Kit): Screens {
         .join("")}</g>`,
       `width:${s}px;height:${s}px;display:block;overflow:visible`,
     );
-  const tab = (a: Field[], c = "") => `<div class="h-tab ${c}">${a.map((v) => `<p><small>${v[0]}</small><b>${v[1]}${v[2] ? ` ${v[2]}` : ""}</b></p>`).join("")}</div>`;
+  const tab = (a: Field[], c = "") => `<div class="h-tab ${c}">${a.map((v) => `<p><small>${v[0]}</small><b>${val([v[0], v[1] + (v[2] ? ` ${v[2]}` : ""), "", v[3]])}</b></p>`).join("")}</div>`;
   const band = () =>
-    b(0, 972, 1920, 108, "h-band", `<b class="h-fl">${x.flight}</b>${x.strip.map((v) => `<span><small>${v[0]}</small><b>${v[1]}${v[2] ? `<i>${v[2]}</i>` : ""}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}<div class="h-bar"><small>${x.from}</small><small>${x.to}</small><u style="width:${(x.done * 100).toFixed(1)}%"></u></div>`, `grid-template-columns:300px repeat(${x.strip.length + (x.eta ? 1 : 0)},210px) 1fr`);
+    b(0, 972, 1920, 108, "h-band", `<b class="h-fl">${x.flight}</b>${x.strip.map((v) => `<span><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}<div class="h-bar"><small>${x.from}</small><small>${x.to}</small><u style="width:${(x.done * 100).toFixed(1)}%"></u></div>`, `grid-template-columns:300px repeat(${x.strip.length + (x.eta ? 1 : 0)},210px) 1fr`);
   const some = (k: string, v: string | null): Field[] => (v ? [[k, v]] : []);
   const boarding = x.step < 0 ? 0 : (x.step + x.stepPart) / 4;
   return {
@@ -396,7 +396,7 @@ export function swiss(p: Kit): Screens {
         b(m ? 1394 : 56, 48, 500, 0, "h-cd", `<small>${x.count[0]}</small><b class="fit ct">${x.count[1]}</b>`) +
         b(m ? 1394 : 56, 330, 470, 0, "", tab(x.steps, `on${x.step + 1}`)) +
         b(36, (/[gjpqy]/.test(x.to) ? 640 : 690) - (x.to.length > 6 ? (/[gjpqy]/.test(x.to) ? 75 : 45) : 0), 1828, 0, "h-xl fit", x.to, m ? right : "") +
-        b(m ? 56 : 1244, 960, 620, 0, "h-t", `<span class="fit" style="display:block">${x.flight}, from ${x.from}${x.dep ? ` at ${x.dep}` : ""}</span>${p.join(x.airline, x.type)}`, m ? "" : right) +
+        b(m ? 56 : 1244, 960, 620, 0, "h-t", `<span class="fit" style="display:block">${x.flight}, ${p.fromAt}</span>${p.join(x.airline, x.type)}`, m ? "" : right) +
         p.credit(`${m ? "right" : "left"}:36px;top:1046px;--dark:1`)
       );
     },
@@ -422,7 +422,7 @@ export function swiss(p: Kit): Screens {
       b(0, 0, 1920, 1080, "h-w") +
       b(46, 52, 800, 0, "h-xl", "Thanks<br>for<br>watching", "font-size:140px") +
       (p.fpm ? b(0, 456, 840, 132, "h-red", `<b>${p.fpm}</b><p>feet a minute<br>${p.join(p.feel, p.gText, p.bounce)}</p>`, "padding-left:56px") : "") +
-      b(56, 616, 784, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...some("On stand", x.stand), ...some("Against the plan", p.early), ...p.wxShort], "sm")) +
+      b(56, 616, 784, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...p.parked, ...some("Against the plan", p.early), ...p.wxShort], "sm")) +
       p.gameWindow() +
       (p.hasList ? b(900, 636, 960, 0, "", p.list("", 7)) : p.photo("sunset.jpg", "left:900px;top:640px;width:960px;height:380px;object-position:72% 60%"))
     :
@@ -430,6 +430,6 @@ export function swiss(p: Kit): Screens {
       (p.hasList ? b(0, 700, 1160, 380, "h-w", `<div style="padding:26px 50px 0 56px">${p.list()}</div>`) : "") +
       b(1160, 0, 760, 1080, "h-w", `<div class="h-xl" style="font-size:136px;padding:30px 0 0 46px">Thanks<br>for<br>watching</div>`) +
       (p.fpm ? b(1160, 424, 760, 132, "h-red", `<b>${p.fpm}</b><p>feet a minute<br>${p.join(p.feel, p.gText, p.bounce)}</p>`) : "") +
-      b(1210, 590, 660, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...some("On stand", x.stand), ...some("Against the plan", p.early), ...p.wxShort], "sm")),
+      b(1210, 590, 660, 0, "", tab([...x.sum, ...some("Landed", x.landed ? x.eta : null), ...p.parked, ...some("Against the plan", p.early), ...p.wxShort], "sm")),
   };
 }

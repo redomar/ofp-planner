@@ -1,0 +1,248 @@
+"""Draws the materials of three liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts). All drawn here, from nothing.
+
+  rug.webp, wool.webp    Finnair: a ryijy, the Finnish knotted rug; wool.webp is only its shade, to lay over a map
+  grain.webp             SAS: a mask, the grain a plank leaves in a print
+  hat.webp, plait.webp   easyJet: Luton's straw plait, sewn in a coil as a hat, and in rows to lay over a map
+"""
+import math, random, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+OUT = "public/stream/"
+rnd = random.Random(1995)
+mix = lambda a, b, t: tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+tone = lambda c, k: tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def noise(w, h, cx, cy, seed, tile=False):
+    """Smooth noise 0..1, cx by cy cells."""
+    g = np.random.default_rng(seed).random((cy + (0 if tile else 1), cx + (0 if tile else 1)))
+    x, y = np.arange(w) * cx / w, np.arange(h) * cy / h
+    x0, y0 = x.astype(int), y.astype(int)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    x1, y1 = (x0 + 1) % g.shape[1], (y0 + 1) % g.shape[0]
+    a = g[np.ix_(y0, x0)] * (1 - fx) + g[np.ix_(y0, x1)] * fx
+    b = g[np.ix_(y1, x0)] * (1 - fx) + g[np.ix_(y1, x1)] * fx
+    return a * (1 - fy[:, None]) + b * fy[:, None]
+
+
+# ---------- ryijy: each knot is a tuft of a few yarns of different wool, hanging over the row below ----------
+def tuft(d, x, y, kx, ky, Z, r, inks):
+    n = 7
+    for k in range(n):
+        t = (k + 0.5) / n
+        x0 = x + (0.12 + 0.76 * t) * kx
+        x1 = x + (t * 1.16 - 0.08) * kx + r.uniform(-0.2, 0.2) * kx
+        y1 = y + ky * r.uniform(1.55, 2.05)
+        xm = (x0 + x1) / 2 + r.uniform(-0.1, 0.1) * kx
+        c = inks(r)
+        w = kx * Z / n
+        pts = [(x0 * Z, y * Z), (xm * Z, (y + y1) / 2 * Z), (x1 * Z, y1 * Z)]
+        d.line(pts, fill=tone(c[:3], 0.58) + c[3:], width=int(w * 1.75), joint="curve")
+        d.line([(a - w * 0.18, b) for a, b in pts], fill=tone(c[:3], r.uniform(0.86, 1.1)) + c[3:], width=max(1, int(w * 1.05)), joint="curve")
+
+
+def rug():
+    """A birch grove at night: the trunks run with the knots, the ground melts from one blue to the next."""
+    W, H, kx, ky, Z = 1000, 900, 10, 10, 3
+    nx, ny = W // kx, H // ky
+    im = Image.new("RGB", (W * Z, H * Z), (9, 3, 40))
+    d = ImageDraw.Draw(im)
+    n1, n2 = noise(nx, ny, 10, 8, 4), noise(nx, ny, 30, 4, 8)
+    white, ice, ink = (240, 242, 240), (168, 194, 232), (10, 4, 48)
+    # x, half width, lean, how far away (0 = near)
+    trees = [(3, 1.5, 0.01, 2), (21, 1.2, -0.02, 2), (34, 1.4, 0.015, 2), (47, 1.1, 0, 2), (66, 1.3, -0.01, 2), (79, 1.2, 0.02, 2), (96, 1.4, 0, 2),
+             (14, 2.4, -0.015, 1), (41, 2.2, 0.02, 1), (60, 2.5, -0.02, 1), (90, 2.3, 0.015, 1),
+             (27, 4.4, 0.02, 0), (74, 5.0, -0.025, 0), (7, 3.4, 0.03, 0)]
+    marks = {}
+    for k, (tx, hw, lean, far) in enumerate(trees):
+        r, j, m = random.Random(k * 31 + 5), (k * 5) % 9, []
+        while j < ny:
+            side = r.choice((-1, 1))
+            m.append((j, side, r.uniform(0.7, 1.5) * hw, r.choice((1, 1, 2, 3) if far == 0 else (1, 1, 2))))
+            j += r.randint(4, 12) if far == 0 else r.randint(6, 15)
+        marks[k] = m
+    def ink_at(i, j):
+        t = j / ny
+        # the dusk between the trunks: light low down, dark overhead, and snow
+        base = mix((14, 4, 74), (40, 92, 196), max(0, min(1, (t - 0.12) * 1.15 + (n1[j, i] - 0.5) * 0.7)))
+        snow = 76 + 3.2 * math.sin(i * 0.09 + 1) + 1.4 * math.sin(i * 0.23)
+        if j > snow:
+            base = mix((206, 220, 242), (132, 164, 224), min(1, (j - snow) / 13 + (n2[j, i] - 0.5) * 0.9))
+        for k, (tx, hw, lean, far) in enumerate(trees):
+            foot = snow + (9, 4, 0.5)[far]
+            c = tx + lean * (ny - j) + 0.5 * math.sin(j * 0.07 + k)
+            q = (i + 0.5 - c) / hw
+            if far == 0 and foot < j < foot + 5 and -0.2 < (i - c) / hw < 2.6 - (j - foot) * 0.1: base = mix(base, (70, 104, 200), 0.6)
+            if abs(q) > 1 or j > foot + (1 - q * q) * 1.5: continue
+            col = {0: mix(white, ice, max(0, q) * 0.95), 1: mix((176, 198, 236), (104, 138, 212), max(0, q)), 2: (72, 106, 200)}[far]
+            col = mix(col, ice, n2[j, i] * 0.25)
+            for mj, side, ml, mh in marks[k]:
+                if mj <= j < mj + mh and (q * side) > 1 - ml / hw * (1 - (j - mj) * 0.22): col = ink if far == 0 else mix(col, ink, 0.72 if far == 1 else 0.4)
+            base = col
+        return base
+    grid = [[ink_at(i, j) for i in range(nx)] for j in range(ny)]
+    for j in range(ny):
+        for i in range(nx):
+            r = random.Random(i * 977 + j)
+            c = grid[j][i]
+            # yarns of a tuft: mostly its own colour, a few borrowed from the knots around it
+            def inks(r, c=c, i=i, j=j):
+                q = grid[max(0, min(ny - 1, j + r.randint(-1, 1)))][max(0, min(nx - 1, i + r.randint(-1, 1)))] if r.random() < 0.22 else c
+                return tone(q, r.uniform(0.82, 1.18))
+            tuft(d, i * kx + r.uniform(-0.8, 0.8), j * ky, kx, ky, Z, r, inks)
+    im.resize((W, H), Image.LANCZOS).save(OUT + "rug.webp", quality=80, method=6)
+
+
+def wool():
+    k, Z, N = 12, 4, 32
+    S = N * k
+    im = Image.new("RGBA", (S * Z, (S + 3 * k) * Z), (0, 0, 0, 0))
+    big = Image.new("L", (S * Z, (S + 3 * k) * Z), 60)
+    d = ImageDraw.Draw(big)
+    for j in range(-2, N + 3):
+        for i in range(-1, N + 1):
+            r = random.Random((i % N) * 977 + (j % N))
+            tone_ = r.uniform(0.82, 1.12)
+            tuft(d_L(d), i * k + r.uniform(-0.9, 0.9), j * k, k, k, Z, r, lambda r: (int(150 * tone_ * r.uniform(0.84, 1.18)),) * 3)
+    g = np.asarray(big.resize((S, S + 3 * k), Image.LANCZOS)).astype(float)[k : k + S]
+    v = (g - 140) / 140
+    out = np.zeros((S, S, 4), np.uint8)
+    out[..., :3] = np.where(v[..., None] > 0, (255, 250, 240), (4, 0, 34))
+    out[..., 3] = np.clip(np.where(v > 0, v * 190, -v * 330), 0, 235)
+    Image.fromarray(out).save(OUT + "wool.webp", quality=70, alpha_quality=70, method=6)
+
+
+class d_L:
+    """Lets tuft() draw on a grey picture."""
+    def __init__(s, d): s.d = d
+    def line(s, p, fill, width, joint): s.d.line(p, fill=fill[0], width=width, joint=joint)
+
+
+# ---------- the grain of a plank: rings cut lengthways, two knots, and where the ink missed ----------
+def grain():
+    W = H = 1200
+    y, x = np.mgrid[0:H, 0:W].astype(float)
+    tau = 2 * math.pi
+    wave = lambda k, ph, m=0: np.sin(tau * (k * x / W + m * y / H) + ph)
+    v = y + 30 * wave(1, 0.6) + 12 * wave(2, 2, 1) + 5 * wave(5, 1, 1) + 26 * (noise(W, H, 5, 6, 21, True) - 0.5) + 5 * (noise(W, H, 34, 60, 22, True) - 0.5)
+    for kx, ky, r, s in ((350, 310, 30, 74), (930, 850, 20, 50)):
+        dx = (x - kx + W / 2) % W - W / 2
+        dy = (y - ky + H / 2) % H - H / 2
+        v -= s * np.tanh(dy / r) * np.exp(-((dx / (r * 5.5)) ** 2) - (dy / (r * 5)) ** 2)
+    ph = v / H * 104 + 5 * np.sin(tau * v / H * 2 + 1) + 2 * np.sin(tau * v / H * 5)
+    n = np.floor(ph)
+    f = ph - n
+    deep = np.modf(np.abs(np.sin(n % 104 * 12.9898) * 43758.5453))[0]
+    ring = np.clip((f - (0.86 - deep * 0.42)) / 0.12, 0, 1) * np.clip((1 - f) / 0.07, 0, 1)
+    fine = noise(W, H, 16, 600, 31, True)
+    hair = noise(W, H, 50, 600, 32, True)
+    blot = noise(W, H, 6, 8, 3, True) * 0.6 + noise(W, H, 30, 44, 5, True) * 0.4
+    speck = noise(W, H, 400, 600, 9, True)
+    worn = ring * (0.25 + 0.55 * deep) * (0.35 + 1.1 * blot) * (0.55 + 0.9 * hair)
+    worn += np.clip(fine - 0.72 + (blot - 0.5) * 0.35, 0, 1) * 2.6 + np.clip(speck * 0.5 + hair * 0.5 - 0.72 + (blot - 0.5) * 0.3, 0, 1) * 2.2
+    out = np.zeros((H, W, 4), np.uint8)
+    out[..., 3] = (np.clip(1 - worn, 0.06, 1) * 255).astype(np.uint8)
+    Image.fromarray(out).save(OUT + "grain.webp", quality=30, alpha_quality=45, method=6)
+
+
+# ---------- straw plait ----------
+STRAW, DYED = [(233, 196, 118), (214, 170, 88), (246, 216, 150)], [(255, 102, 0), (232, 84, 0), (255, 134, 40)]
+
+
+def splint(d, a, b, w, c, r):
+    """One flat straw from a to b: lit along one edge, with its fibres."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy) or 1
+    nx, ny = -dy / L * w / 2, dx / L * w / 2
+    q = lambda s, e=0: [(a[0] + nx * s, a[1] + ny * s), (b[0] + nx * s, b[1] + ny * s)]
+    d.polygon([*q(1.16), *reversed(q(-1.16))], fill=tone(c, 0.42))
+    d.polygon([*q(0.95), *reversed(q(-0.95))], fill=tone(c, r.uniform(0.86, 1.04)))
+    d.polygon([*q(-0.35), *reversed(q(-0.8))], fill=tone(c, 1.16))
+    for _ in range(3):
+        s = r.uniform(-0.85, 0.85)
+        d.line(q(s), fill=tone(c, r.uniform(0.76, 0.9)), width=max(1, int(w * 0.05)))
+
+
+def plait(d, at, n, half, r, ink, Z):
+    """A plait along at(u, v) (u along in stitches, v across -1..1): splints folded at both edges, over and under."""
+    for i in range(n):
+        for side in (1, -1):
+            for lane in (0, 1):
+                v0, v1 = (side * -1.0, side * 0.02) if lane == 0 else (side * -0.02, side * 1.0)
+                if (i + lane) % 2: continue
+                a, b = at(i + (0 if lane == 0 else 1), v0), at(i + (1.08 if lane == 0 else 2.08), v1)
+                splint(d, a, b, half * 0.62 * Z, ink(i, side, r), r)
+    for i in range(n):
+        for side in (1, -1):
+            for lane in (0, 1):
+                if (i + lane) % 2 == 0: continue
+                v0, v1 = (side * -1.0, side * 0.02) if lane == 0 else (side * -0.02, side * 1.0)
+                a, b = at(i + (0 if lane == 0 else 1), v0), at(i + (1.08 if lane == 0 else 2.08), v1)
+                splint(d, a, b, half * 0.62 * Z, ink(i, side, r), r)
+
+
+def hat():
+    S, Z = 1100, 2  # the last ring stays inside the picture
+    im = Image.new("RGBA", (S * Z, S * Z), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = S / 2
+    rings, pitch = 20, 25.0
+    r = random.Random(7)
+    # from the brim inwards, so that each ring laps over the one outside it, as it is sewn
+    for k in range(rings, -1, -1):
+        R = 14 + k * pitch
+        n = max(8, int(2 * math.pi * R / 13) // 2 * 2)
+        dyed = k in (8, 9, 10)
+        off = r.random() * 6
+        def at(u, v, R=R, n=n, off=off):
+            t = 2 * math.pi * (u / n) + off
+            q = R + v * pitch * 0.62
+            return ((c + math.cos(t) * q) * Z, (c + math.sin(t) * q) * Z)
+        d.ellipse([(c - R - pitch * 0.66) * Z, (c - R - pitch * 0.66) * Z, (c + R + pitch * 0.66) * Z, (c + R + pitch * 0.66) * Z], fill=(96, 40, 8) if dyed else (112, 74, 26))
+        def ink(i, side, r, dyed=dyed):
+            return tone(r.choice(DYED if dyed else STRAW), r.uniform(0.94, 1.05))
+        plait(d, at, n, pitch / 2, r, ink, Z)
+    im = im.resize((S, S), Image.LANCZOS)
+    # the light from the upper left: the crown stands up, the brim curls
+    a = np.asarray(im).astype(float)
+    y, x = np.mgrid[0:S, 0:S]
+    dx, dy = (x - c) / c, (y - c) / c
+    q = np.hypot(dx, dy)
+    slope = np.where(q < 0.38, q * 0.35, 0) + np.exp(-(((q - 0.415) / 0.035) ** 2)) * 0.95 + np.clip((q - 0.9) / 0.1, 0, 1) * 0.3
+    side = (dx + dy) / 1.414 / np.maximum(q, 0.02)
+    k = 1 - side * slope * 0.62
+    cast = np.exp(-(((np.hypot(dx - 0.05, dy - 0.05) - 0.45) / 0.05) ** 2)) * np.clip(side, 0, 1) * (q > 0.43) * 0.42
+    a[..., :3] = np.clip(a[..., :3] * (k - cast)[..., None], 0, 255)
+    Image.fromarray(a.astype(np.uint8)).save(OUT + "hat.webp", quality=78, alpha_quality=80, method=6)
+
+
+def rows():
+    """The plait's shade alone, in rows, to lay over any colour."""
+    S, Z, pitch, n = 390, 3, 26, 30
+    big = Image.new("RGB", (S * Z, (S + 2 * pitch) * Z), (70, 70, 70))
+    d = ImageDraw.Draw(big)
+    for k in range(-1, S // pitch + 3):
+        r = random.Random(k % (S // pitch))
+        at = lambda u, v, k=k: (u * S / n * Z, (k * pitch + pitch / 2 + v * pitch * 0.62) * Z)
+        rr = [random.Random((k % (S // pitch)) * 997 + i) for i in range(n)]
+        for band in (0, 1):
+            for i in range(-3, n + 1):
+                for side in (1, -1):
+                    for lane in (0, 1):
+                        if (i + lane) % 2 != band: continue
+                        q = random.Random((k % (S // pitch)) * 997 + (i % n) * 7 + side + lane * 3)
+                        v0, v1 = (side * -1.0, side * 0.02) if lane == 0 else (side * -0.02, side * 1.0)
+                        splint(d, at(i + lane, v0), at(i + lane + 1.08, v1), pitch * 0.31 * Z, tone((168, 168, 168), q.uniform(0.86, 1.14)), q)
+    g = np.asarray(big.resize((S, S + 2 * pitch), Image.LANCZOS).convert("L")).astype(float)[pitch : pitch + S]
+    v = (g - 158) / 158
+    out = np.zeros((S, S, 4), np.uint8)
+    out[..., :3] = np.where(v[..., None] > 0, (255, 246, 214), (70, 30, 0))
+    out[..., 3] = np.clip(np.where(v > 0, v * 330, -v * 250), 0, 225)
+    Image.fromarray(out).save(OUT + "plait.webp", quality=70, alpha_quality=70, method=6)
+
+
+ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows}
+for k in sys.argv[1:] or ALL:
+    ALL[k]()

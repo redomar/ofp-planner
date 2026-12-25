@@ -21,6 +21,8 @@ export interface EndingRecord {
   at: number;
   summary: FlightSummary | null;
   stamps: { out: number | null; off: number | null; on: number | null; in: number | null; landingRate: number | null; tdSim: number | null; bounces: number | null; skips?: number | null; peakG: number | null } | null;
+  /** 1.24.3: the gate it parked at. */
+  gate?: string | null;
   /** The line flown, [lon, lat]. */
   trail: [number, number][];
 }
@@ -28,7 +30,7 @@ export interface EndingRecord {
 export const routeKey = (f: Pick<GateFlight, "from" | "to">) => `${f.from.icao}-${f.to.icao}`;
 
 /** What to keep from the feed, once the aircraft is down; null before the landing. */
-export function endingRecord(f: GateFlight, live: FlightState | null, summary: FlightSummary | null, trail: [number, number][], now: number): EndingRecord | null {
+export function endingRecord(f: GateFlight, live: FlightState | null, summary: FlightSummary | null, trail: [number, number][], now: number, gate: string | null = null): EndingRecord | null {
   const st = live?.stamps ?? null;
   if (st?.on == null && !summary?.on) return null;
   return {
@@ -38,6 +40,7 @@ export function endingRecord(f: GateFlight, live: FlightState | null, summary: F
     at: now,
     summary,
     stamps: st ? { out: st.out, off: st.off, on: st.on, in: st.in, landingRate: st.landingRate, tdSim: st.tdSim, bounces: st.bounces ?? null, skips: st.skips ?? null, peakG: st.peakG ?? null } : null,
+    gate,
     trail: trail.slice(-4000),
   };
 }
@@ -50,7 +53,7 @@ export function readEnding(raw: string | null, f: Pick<GateFlight, "from" | "to"
     if (r?.v !== 1 || r.route !== routeKey(f) || typeof r.at !== "number" || now - r.at > KEEP_MS || now < r.at - 60_000) return null;
     if (r.std != null && f.source === "simbrief" && f.stdMs !== r.std) return null;
     const trail = Array.isArray(r.trail) ? r.trail.filter((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === "number" && Number.isFinite(x))) : [];
-    return { ...r, trail, summary: r.summary && typeof r.summary === "object" ? r.summary : null, stamps: r.stamps && typeof r.stamps === "object" ? r.stamps : null };
+    return { ...r, gate: typeof r.gate === "string" ? r.gate.slice(0, 12) : null, trail, summary: r.summary && typeof r.summary === "object" ? r.summary : null, stamps: r.stamps && typeof r.stamps === "object" ? r.stamps : null };
   } catch {
     return null;
   }
