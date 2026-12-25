@@ -303,6 +303,12 @@ export function GateScreen({
             <b>{g.gate}</b>
           </span>
         )}
+        {inFlight && live!.phase === "gate" && g.gateIn && (
+          <span className="gs-gate">
+            <small>Gate</small>
+            <b>{g.gateIn}</b>
+          </span>
+        )}
         {inFlight && source && (
           <span className="gs-gate gs-live">
             <small>Live from</small>

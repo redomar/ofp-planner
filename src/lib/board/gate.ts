@@ -14,6 +14,8 @@ import { layers, lookFrom, lookTo, turnsFrom, turnsOf, turnsTo, type Layers, typ
 import { goParam } from "./countdown";
 
 export interface GateState {
+  /** 1.24.3: the gate the aircraft parked at, from the sim's stands. Never typed, kept or put in a link. */
+  gateIn?: string | null;
   /** Snapshot flight id. */
   f: string | null;
   /** UTC date of the departure ("YYYY-MM-DD"); null = the next one. */

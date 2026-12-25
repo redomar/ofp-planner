@@ -2083,6 +2083,7 @@ export function sampleLive(f: GateFlight, stage: ViewStage, now: number): Flight
     landingRate: null,
     tdSim: null,
     hdgMag: (brg + 360) % 360,
+    wind: air ? [(brg + 360 + 32) % 360, stage === "approaching" ? 12 : 38] : null,
     fobKg: stage === "cruise" || stage === "climb" ? 5200 : stage === "approaching" ? 3100 : null,
     ffKgH: stage === "cruise" ? 2100 : stage === "climb" ? 3300 : stage === "approaching" ? 900 : null,
   };

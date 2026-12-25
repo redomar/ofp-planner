@@ -54,6 +54,7 @@ import { logFromFeed } from "@/lib/feed/toLog";
 import { KEYS, readJSON } from "@/lib/storage";
 import { namedFlight } from "@/lib/board/naming";
 import { keepWaiting } from "@/lib/logbook";
+import { snapStand } from "@/lib/feed/traffic";
 import { ENDING_KEY, endingRecord, summaryNow, summaryOf } from "@/lib/board/ending";
 import { localClock, zoneLabel, type GateWx } from "./board/GateScreen";
 import { TrafficPlaces } from "./board/TrafficViews";
@@ -377,13 +378,19 @@ export function BoardApp() {
   const sameFlight = !!flown && !!flight && flown.f.from.icao === flight.from.icao && flown.f.to.icao === flight.to.icao && flown.f.callsign === flight.callsign;
   if (flight && (flown?.f !== flight || flown.reg !== gate.reg) && (!landedNow || !flown || sameFlight)) setFlown({ f: flight, reg: gate.reg });
 
+  // 1.24.3: the gate, from the stand of the sim's airport the aircraft is parked on: the departure's until it
+  // leaves (a typed one goes first), then the arrival's once it is on blocks
+  const parkedAt = (icao: string | undefined) => (live.state?.last && live.stands && live.stands.airport === icao ? snapStand(live.state.last, live.stands.stands) : null);
+  const gateOut = live.state?.stage === "ready" ? parkedAt(flight?.from.icao) : null;
+  const gateIn = live.state?.phase === "gate" && landedNow ? parkedAt((flown?.f ?? flight)?.to.icao) : null;
+
   // 1.13: once down, keep the flight's ending (numbers and the line flown) for the ending screen, so
   // an OBS source refreshed after the flight, or with OFP Tower closed, still has it
-  const endKey = flight && (live.state?.stamps.on != null || live.summary?.on != null) ? `${live.state?.stamps.on}|${live.state?.stamps.in}|${JSON.stringify(live.summary)}|${Math.floor(live.trail.length / 10)}` : null;
+  const endKey = flight && (live.state?.stamps.on != null || live.summary?.on != null) ? `${live.state?.stamps.on}|${live.state?.stamps.in}|${JSON.stringify(live.summary)}|${Math.floor(live.trail.length / 10)}|${gateIn}` : null;
   useEffect(() => {
     const f = landedNow ? flown?.f : flight;
     if (!endKey || !f) return;
-    const rec = endingRecord(f, live.state, landedNow ? summaryOf(f, live.summary) : summaryNow(f, live.summary), live.trail, Date.now());
+    const rec = endingRecord(f, live.state, landedNow ? summaryOf(f, live.summary) : summaryNow(f, live.summary), live.trail, Date.now(), gateIn);
     try {
       if (rec) window.localStorage.setItem(ENDING_KEY, JSON.stringify(rec));
     } catch {
@@ -424,7 +431,7 @@ export function BoardApp() {
     const t = flight.types[0];
     return frames.list.find((a) => a.icao === t)?.name ?? null;
   }, [flight, frames]);
-  const shownGate = useMemo(() => ({ ...gate, reg: gate.reg || autoReg || "" }), [gate, autoReg]);
+  const shownGate = useMemo(() => ({ ...gate, gate: gate.gate || gateOut || "", gateIn, reg: gate.reg || autoReg || "" }), [gate, autoReg, gateOut, gateIn]);
 
   /* ---------- live link to a screen window ---------- */
 

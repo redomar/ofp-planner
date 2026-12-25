@@ -1,5 +1,5 @@
 /** Designs 1, 2 and 3 (docs/design/stream): Classic, Classic light touch, Boarding pass. */
-import { b, ic, JET, jet, kv, kvs, range, svg, type Field, type Kit, type Screens } from "./parts";
+import { b, ic, JET, jet, kv, kvs, range, svg, val, type Field, type Kit, type Screens } from "./parts";
 
 /* ---------- 1 Classic ---------- */
 
@@ -32,7 +32,7 @@ export function classic(p: Kit): Screens {
   // the airline's own picture, and where it is best cut; any other airline gets one with no name on it
   const still = x.air === "ba" ? "nose.jpg" : x.air && x.air !== "lx" && x.air !== "ay" && x.air !== "rj" ? `ph_${x.air}.webp` : "sky.webp";
   const at = { ba: "30%", u2: "100%", lh: "0%", sk: "10%", sv: "98%", lx: "50%", ay: "50%", rj: "50%" }[x.air ?? "lx"];
-  const arrived: Field[] = [...(x.stand ? ([["On stand", x.stand]] as Field[]) : []), ...(p.early ? ([["Against the plan", p.early]] as Field[]) : []), ...p.wxShort];
+  const arrived: Field[] = [...p.parked, ...(p.early ? ([["Against the plan", p.early]] as Field[]) : []), ...p.wxShort];
   return {
     S: () =>
       p.photo(still, `left:1010px;width:910px;height:1080px;object-fit:cover;object-position:${at} 50%`) +
@@ -42,7 +42,7 @@ export function classic(p: Kit): Screens {
       b(84, 64, 860, 0, "k-air fit", air(48)) +
       b(78, 190, 900, 0, "k-dest fit", x.to) +
       b(86, 440, 860, 0, "k-sub fit", `from ${x.from}${p.title}`) +
-      b(86, 520, 860, 0, "k-row", kv("Departs", x.dep) + kv("Arrives", x.arr) + kvs(p.wxField)) +
+      b(86, 520, 860, 0, "k-row", kv("Gate", x.gate) + kv("Departs", x.dep) + kv("Arrives", x.arr) + kvs(p.wxField)) +
       b(84, 744, 1752, 264, "k-st k-cd", `<div class="k-c1"><small>${x.count[0]}</small><b class="fit ct" style="max-width:${x.steps.length ? 480 : 1600}px">${x.count[1]}</b></div>${x.steps.length ? `<div style="padding-top:34px">${times(1080)}</div>` : ""}`) +
       (x.air && x.air !== "lx" ? p.credit("right:24px;top:7px") : ""),
     P: () =>
@@ -96,11 +96,11 @@ export function light(p: Kit): Screens {
     b(44, 962, 1832, 82, "l-strip", `<div class="l-dest"><small>${x.landed ? "Landed in" : "To"}</small><b>${x.to}</b></div><div class="l-path">${p.prof(560, 54, x.done, { top: 20, ticks: 0, j: 17 })}</div>${kvs(x.strip)}${x.eta ? `<div class="l-eta"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`);
   const top = p.o.strip === "top";
   const facts = [p.onStand, p.weather].filter(Boolean);
-  const sum: Field[] = [...x.sum, ...(x.eta && x.landed ? ([["Landed", x.eta]] as Field[]) : []), ...(x.stand ? ([["On stand", x.stand]] as Field[]) : [])];
+  const sum: Field[] = [...x.sum, ...(x.eta && x.landed ? ([["Landed", x.eta]] as Field[]) : []), ...p.parked];
   return {
     S: () =>
       p.photo("sunset.jpg") +
-      pill(way, 40) +
+      pill(p.join(way, x.gate ? `gate ${x.gate}` : null), 40) +
       b(1500, 40, 376, 0, "l-r", kv(`In ${x.from}`, x.clock)) +
       b(110, 150, 1740, 0, "l-huge fit", x.to) +
       b(40, 850, 1840, 190, "l-bar", `<div class="k-st" style="align-self:stretch"><small>${x.count[0]}</small><b>${x.count[1]}</b></div><div class="l-steps">${x.steps.map((s, i) => `<span class="${i === x.step ? "on" : ""}"><i></i><small>${s[0]}</small><b>${s[1]}</b></span>`).join("")}</div>`),
@@ -160,7 +160,7 @@ const PATTERN = (() => {
 export function pass(p: Kit): Screens {
   const { x } = p;
   const f = (k: string, v: string | null, c = "") => (v ? `<span class="t-f ${c}"><small>${k}</small><b>${v}</b></span>` : "");
-  const fs = (l: Field[]) => l.map((v) => f(v[0], v[1] + (v[2] ? ` ${v[2]}` : ""))).join("");
+  const fs = (l: Field[]) => l.map((v) => f(v[0], val([v[0], v[1] + (v[2] ? ` ${v[2]}` : ""), "", v[3]]))).join("");
   const ticket = (px: number, y: number, w: number, h: number, cut: number, l: string, r: string, st = "", hd = "Boarding pass") =>
     b(px, y, w, h, "t-sh", `<div class="t-t" style="--cut:${cut}px">${PATTERN}<div class="t-hd">${jet(34)}<b>${x.airline}</b><span>${hd}</span></div><div class="t-l" style="width:${cut}px">${l}</div><div class="t-r" style="left:${cut}px">${r}</div><i class="t-pf"></i></div>`, st);
   // the arrival stamp as a hand-dater: one low rectangle that fits inside the strip
@@ -207,7 +207,7 @@ export function pass(p: Kit): Screens {
         1660,
         668,
         1200,
-        `${main()}<div class="t-fs" style="margin-top:52px">${f("Flight", x.flight)}${f("Aircraft", x.type)}${f("Departs", x.dep)}${f("Arrives", x.arr)}</div>${x.steps.length ? `<div class="t-ga">${x.steps.map((s, i) => f(s[0], s[1], i === x.step ? "on" : "")).join("")}</div>` : ""}`,
+        `${main()}<div class="t-fs" style="margin-top:52px">${f("Flight", x.flight)}${x.gate ? f("Gate", x.gate) : f("Aircraft", x.type)}${f("Departs", x.dep)}${f("Arrives", x.arr)}</div>${x.steps.length ? `<div class="t-ga">${x.steps.map((s, i) => f(s[0], s[1], i === x.step ? "on" : "")).join("")}</div>` : ""}`,
         `<div class="t-f xxl"><small>${x.count[0]}</small><b class="fit ct" style="max-width:372px">${x.count[1]}</b></div>${f(`${x.from} time`, x.clock)}${p.code(370, 234)}`,
         "transform:rotate(-2.500deg)",
       ),

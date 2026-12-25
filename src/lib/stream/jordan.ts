@@ -4,7 +4,7 @@
  * aircraft's charcoal, gold and red, and it grows with the boarding. On that map a fish turns back from the Dead
  * Sea; here it does so on BRB. No logo, crown or lettering of the airline's is copied.
  */
-import { b, greatCircle, ic, kv, kvs, range, svg, xy, EUROPE, JET, type Kit, type Screens } from "./parts";
+import { b, greatCircle, ic, kv, kvs, range, svg, val, xy, EUROPE, JET, type Kit, type Screens } from "./parts";
 
 /** One stone, px. The shades and the grout come from /stream/stones.webp, in the same squares. */
 const C = 16;
@@ -141,7 +141,7 @@ export function jordan(p: Kit): Screens {
     return b(l, y, 26 * s, FISH.length * s, "rj-fish", svg(26 * s, FISH.length * s, Object.entries(ink).map(([k, d]) => `<path d="${d}" class="rj-f${k}"/>`).join("")));
   };
   const strip = () =>
-    `<div class="slim rj-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="rj-pr"><b>${x.a}</b>${border(42, 1, 13, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${v[1]}${v[2] ? `<i>${v[2]}</i>` : ""}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim rj-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="rj-pr"><b>${x.a}</b>${border(x.strip.length > 3 ? 30 : 42, 1, 13, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   const facts = () => `${p.fpm ? `<p class="rj-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`;
   const total = () => kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "");
   /** The aircraft's gold and red lines over a band of its charcoal. */
@@ -157,7 +157,7 @@ export function jordan(p: Kit): Screens {
         page() +
           mosaic(784, 0, 1136, 900, [0.3, 0.2, 0.86, 0.84], { left: 13 - Math.round(grown * 8) }) +
           ar(84, 50, 58, "أهلاً وسهلاً") +
-          b(80, 146, 690, 0, "", head(x.to, 168, `from ${x.from}${x.dep ? ` at ${x.dep}` : ""}`)) +
+          b(80, 146, 690, 0, "", head(x.to, 168, p.fromAt)) +
           b(86, 524, 720, 0, "rj-la", x.count[0]) +
           b(76, 566, 690, 0, "", `<b class="rj-no fit ct${/\d/.test(x.count[1]) ? "" : " w"}" style="display:block;font-size:270px">${x.count[1]}</b>`) +
           band(900, !x.steps.length ? kvs(p.about) : x.steps.map((s, i) => `<span class="kv rj-s${i === x.step ? " on" : i < x.step ? " past" : ""}"><small>${s[0]}</small><b>${s[1]}</b></span>`).join("")),
