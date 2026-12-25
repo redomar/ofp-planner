@@ -6,7 +6,7 @@
  .ez-pa{color:var(--ink);font-family:var(--pn);font-weight:700;line-height:1.14;letter-spacing:-.045em;white-space:nowrap}
  .ez-on{color:#fff;text-shadow:0 2px 26px #0007}
  .ez-hat{filter:drop-shadow(14px 20px 18px #4a2a0055);i{position:absolute;inset:0;background:url(/stream/hat.webp) 0 0/100%}u{position:absolute;inset:4.5%;border:3px dashed #d9b36a;border-radius:50%}}
- .ez-pl{position:relative;display:block;flex:none;background:url(/stream/plait.webp) 0 0/auto 510px,#e9c67c;overflow:hidden;i{position:absolute;left:0;top:0;bottom:0;background:url(/stream/plait.webp) 0 0/auto 510px,var(--or)}}
+ .ez-pl{position:relative;display:block;flex:none;background:url(/stream/plait.webp) 0 0/auto 240px,#e9c67c;overflow:hidden;i{position:absolute;left:0;top:0;bottom:0;background:url(/stream/plait.webp) 0 0/auto 240px,var(--or)}}
  .ez-mp{overflow:hidden;background:var(--sea);>i{position:absolute;inset:0;background:url(/stream/plait.webp)}.mp{display:block}}
  .ez-gr{--rt:transparent;--rh:none}.ez-ov{position:absolute;inset:0;--sea:none;--land:none;--coast:none;--mh:#fff;.ml{font-weight:700}}
  .ez-ca{font-size:42px;line-height:1.3}
@@ -142,3 +142,8 @@
  .cock{--cb:#021b41e6;--ci:#fff;--ca:var(--rd);--ct:#fff}
 }
 .sd .v.air-ba{--hi:#cb182a;--hd:#cb182a}
+
+/* 1.24.5: Flying a tenth smaller (stream.css has the rest) */
+.sd .sz :is(.ez-to,.ss-to,.ay-to,.rj-to,.bw-to){scale:.9;transform-origin:100% 0}.sd .sz :is(.ez-ld,.ss-ld,.ay-ld,.rj-ld,.bw-lc){scale:.9;transform-origin:100% 100%}
+.sd .sz:has(.slim:not(.rd,.own,.mo,.up)) :is(.ez-ld,.ss-ld,.ay-ld,.rj-ld,.bw-lc){translate:-92px 0}
+.sd .v .a-rj .slim:not(.own){.s-lp{gap:3px;i{width:40px;font-size:16px;line-height:19px}}.s-rd{b{font-size:27px;line-height:27px}small{font-size:20px;line-height:22px}}}

@@ -49,16 +49,22 @@ export interface StreamDesign {
   /** A window for the game on the Ending. */
   window: boolean;
   credits: boolean;
+  /** The radio in the Flying scene: in the strip, on a line of its own at the other edge, or not. */
+  radio: "strip" | "own" | "off";
+  /** The steps of the flight (taken off, top of descent, …) as they come. */
+  signs: boolean;
+  /** Flying at the size it had before 1.24.5. */
+  big: boolean;
 }
-export const DEFAULT_DESIGN: StreamDesign = { design: "livery", flying: "bottom", tapes: false, list: "both", window: false, credits: true };
+export const DEFAULT_DESIGN: StreamDesign = { design: "livery", flying: "bottom", tapes: false, list: "both", window: false, credits: true, radio: "strip", signs: true, big: false };
 export function designFrom(v: string | null | undefined): StreamDesign {
   const [k, ...t] = (v ?? "").split(".");
   if (!isDesign(k)) return DEFAULT_DESIGN;
-  return { design: k, flying: t.includes("top") ? "top" : t.includes("icon") ? "iconic" : "bottom", tapes: t.includes("tapes"), list: t.includes("conn") ? "connections" : t.includes("arr") ? "arrivals" : t.includes("nolist") ? "none" : "both", window: t.includes("win"), credits: !t.includes("nocr") };
+  return { design: k, flying: t.includes("top") ? "top" : t.includes("icon") ? "iconic" : "bottom", tapes: t.includes("tapes"), list: t.includes("conn") ? "connections" : t.includes("arr") ? "arrivals" : t.includes("nolist") ? "none" : "both", window: t.includes("win"), credits: !t.includes("nocr"), radio: t.includes("rown") ? "own" : t.includes("norad") ? "off" : "strip", signs: !t.includes("nosign"), big: t.includes("big") };
 }
 /** "" for the default, so nothing is written for a stream that hasn't chosen. */
 export function designTo(d: StreamDesign): string {
-  const s = [d.design, d.flying === "top" && "top", d.flying === "iconic" && "icon", d.tapes && "tapes", d.list === "connections" && "conn", d.list === "arrivals" && "arr", d.list === "none" && "nolist", d.window && "win", !d.credits && "nocr"].filter(Boolean).join(".");
+  const s = [d.design, d.flying === "top" && "top", d.flying === "iconic" && "icon", d.tapes && "tapes", d.list === "connections" && "conn", d.list === "arrivals" && "arr", d.list === "none" && "nolist", d.window && "win", !d.credits && "nocr", d.radio === "own" && "rown", d.radio === "off" && "norad", !d.signs && "nosign", d.big && "big"].filter(Boolean).join(".");
   return s === DEFAULT_DESIGN.design ? "" : s;
 }
 
@@ -76,18 +82,28 @@ export function listNow(list: StreamDesign["list"], turn: "dep" | "arr", x: Pick
 }
 
 /** One screen as HTML, 1920 x 1080. `landing`: just touched down, so Flying shows the landing. `turn`: whose turn it is when the Ending shows both lists. */
-export function drawScreen(scene: StreamScene, sd: StreamDesign, x: StreamFacts, o: Pick<DrawOptions, "pops" | "sample" | "proj"> & { landing?: boolean; turn?: "dep" | "arr" }): string {
+export function drawScreen(scene: StreamScene, sd: StreamDesign, x: StreamFacts, o: Pick<DrawOptions, "pops" | "sample" | "proj" | "sign"> & { landing?: boolean; turn?: "dep" | "arr" }): string {
   if (scene === "share") return "";
   const d = designFor(sd.design, x.air);
-  const p = kit(x, { ...o, strip: sd.flying === "top" ? "top" : "bottom", iconic: sd.flying === "iconic", list: listNow(sd.list, o.turn ?? "dep", x), turns: sd.list === "both", window: sd.window, credits: sd.credits });
+  const p = kit(x, { ...o, strip: sd.flying === "top" ? "top" : "bottom", iconic: sd.flying === "iconic", list: listNow(sd.list, o.turn ?? "dep", x), turns: sd.list === "both", window: sd.window, credits: sd.credits, radio: sd.radio, small: scene === "flying" && !sd.big });
   const s = d.draw(p);
+  /** Flying, with what every design has over it: the radio's own line, the pop-ups, the step of the flight. */
+  const flying = () => {
+    const main = o.landing ? s.L() : sd.flying === "iconic" ? s.I() : s.F();
+    const up = /class="slim [^"]*\bup\b/.test(main);
+    // no strip to go in (Iconic, and some landings): on its own line
+    const own = sd.radio === "own" || (sd.radio === "strip" && !main.includes('class="s-rd"')) ? p.own(up ? "bottom" : "top") : "";
+    // each in a place of its own, always there: a pop-up coming or going doesn't start the sign again
+    const over = `<div class="${d.css === "v" ? `v-air a-${p.known}` : "over"}"><div>${own}</div><div>${p.signs((up ? 1 : 0) + (own && !up ? 1 : 0))}</div></div>`;
+    return over + main + (o.pops.length ? s.O() : "");
+  };
   const html =
     scene === "start" ? s.S()
     : scene === "preview" ? s.P()
     : scene === "brb" ? s.B()
     : scene === "ending" ? s.E()
     : scene === "cinematic" ? (sd.tapes ? (d.css === "v" ? `<div class="v-air a-${p.known}">${p.cock()}</div>` : p.cock()) : s.C())
-    : (o.landing ? s.L() : sd.flying === "iconic" ? s.I() : s.F()) + (o.pops.length ? s.O() : "");
+    : flying();
   const air = d.airs ? (x.air && (d.airs as readonly string[]).includes(x.air) ? x.air : d.k === "swiss" ? "lx" : "ba") : "ba";
-  return `<div class="s ${d.css} air-${air}">${html}</div>`;
+  return `<div class="s ${d.css} air-${air}${p.o.small ? " sz" : ""}">${html}</div>`;
 }

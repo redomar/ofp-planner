@@ -141,7 +141,7 @@ export function jordan(p: Kit): Screens {
     return b(l, y, 26 * s, FISH.length * s, "rj-fish", svg(26 * s, FISH.length * s, Object.entries(ink).map(([k, d]) => `<path d="${d}" class="rj-f${k}"/>`).join("")));
   };
   const strip = () =>
-    `<div class="slim rj-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="rj-pr"><b>${x.a}</b>${border(x.strip.length > 3 ? 30 : 42, 1, 13, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim rj-slim ${p.slimIs}"><b class="s-id">${x.flight}</b><span class="rj-pr"><b>${x.a}</b>${border(Math.round(p.len((x.strip.length > 3 ? 30 : 42) * 13) / 13), 1, 13, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${p.rad()}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   const facts = () => `${p.fpm ? `<p class="rj-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`;
   const total = () => kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "");
   /** The aircraft's gold and red lines over a band of its charcoal. */
@@ -174,9 +174,9 @@ export function jordan(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 852, 1920, 228, "rj-tray") +
-          b(0, 852, 1920, 80, "", border(120, 5, 16, x.done)) +
-          b(84, 954, 1752, 0, "rj-kv rj-ik", `<span class="kv"><small>${x.a} to ${x.b}</small><b>${x.flight}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`),
+        p.low(b(0, 852, p.W, 228, "rj-tray") +
+          b(0, 852, p.W, 80, "", border(Math.ceil(p.W / 16), 5, 16, x.done)) +
+          b(84, 954, p.W - 168, 0, "rj-kv rj-ik", `<span class="kv"><small>${x.a} to ${x.b}</small><b>${x.flight}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
     O: () => V(b(1450, 46 + p.down, 430, 0, "rj-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1430, p.down ? 800 : 706, 452, 256, "rj-ld", `<b class="rj-no">${p.fpm}</b><p>${p.join(p.feel, p.gText)}<span>fpm</span></p>`) : "")),

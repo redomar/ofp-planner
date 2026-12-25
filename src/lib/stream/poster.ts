@@ -40,7 +40,7 @@ export function chart(p: Kit): Screens {
   const crease = (v: string, h: string) => `<div class="c-cr" style="position:absolute;inset:0;--v:${v};--h:${h}"></div>`;
   const near = x.landed || (x.toGo != null && x.toGo <= 9.8 && x.done > 0.5);
   const plate = () =>
-    sheet(38, 930, 1844, 118, "c-one", `<div class="c-side">${x.eta ? `<b>${x.eta}</b>` : ""}<p>${x.eta ? `<small>${p.lands}</small>` : ""}<small>${x.flight}</small></p></div><div class="c-pf">${near ? final(900, 92, x.landed ? 1 : 1 - (x.toGo ?? 0) / 9.8, 10) : `<em>${x.from}</em>${p.prof(x.strip.length > 3 ? 540 : 660, 72, x.done, { top: 30, j: 24 })}<em>${x.to}</em>`}</div>${tb(x.strip, "inl")}`, "", "rotate(-.18deg) translate(4px,-6px)");
+    p.low(sheet(38, 930, p.W - 76, 118, "c-one", `<div class="c-side">${x.eta ? `<b>${x.eta}</b>` : ""}<p>${x.eta ? `<small>${p.lands}</small>` : ""}<small>${x.flight}</small></p></div><div class="c-pf">${near ? final(900, 92, x.landed ? 1 : 1 - (x.toGo ?? 0) / 9.8, 10) : `<em>${x.from}</em>${p.prof(x.strip.length > 3 ? 540 : 660, 72, x.done, { top: 30, j: 24 })}<em>${x.to}</em>`}</div>${tb(x.strip, "inl")}`, "", "rotate(-.18deg) translate(4px,-6px)"));
   const some = (k: string, v: string | null, u?: string): Field[] => (v ? [[k, v, u]] : []);
   const top: Field[] = [...some("Flight", x.flight), ...some("Callsign", x.callsign), ...some("Aircraft", [x.type, x.reg].filter(Boolean).join(" ") || null), ...some("Gate", x.gate), ...some("Departs", x.dep), ...some("Arrives", x.arr), ...p.wxField];
   return {
@@ -191,7 +191,7 @@ export function livery(p: Kit): Screens {
       );
     },
     F: () => live("cruise.jpg", p.slim()),
-    I: () => live("cruise.jpg", foot() + b(1250, 924, 620, 0, "v-over fit", p.overOr)),
+    I: () => live("cruise.jpg", p.low(foot() + b(p.W - 670, 924, 620, 0, "v-over fit", p.overOr))),
     O: () =>
       V(
         b(
@@ -311,7 +311,7 @@ export function poster(p: Kit): Screens {
       p.win(1190, 50, 670, 392, "rock.jpg", "j-win") +
       b(70, 860, 1780, 166, "j-tk", `${kvs(x.pre)}<em>${x.status}</em>`),
     F: () => p.live("cruise.jpg", p.slim()),
-    I: () => p.live("cruise.jpg", pennant()),
+    I: () => p.live("cruise.jpg", p.low(pennant())),
     O: () =>
       b(
         44,
@@ -369,7 +369,7 @@ export function swiss(p: Kit): Screens {
     );
   const tab = (a: Field[], c = "") => `<div class="h-tab ${c}">${a.map((v) => `<p><small>${v[0]}</small><b>${val([v[0], v[1] + (v[2] ? ` ${v[2]}` : ""), "", v[3]])}</b></p>`).join("")}</div>`;
   const band = () =>
-    b(0, 972, 1920, 108, "h-band", `<b class="h-fl">${x.flight}</b>${x.strip.map((v) => `<span><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}<div class="h-bar"><small>${x.from}</small><small>${x.to}</small><u style="width:${(x.done * 100).toFixed(1)}%"></u></div>`, `grid-template-columns:300px repeat(${x.strip.length + (x.eta ? 1 : 0)},210px) 1fr`);
+    b(0, 972, p.W, 108, "h-band", `<b class="h-fl">${x.flight}</b>${x.strip.map((v) => `<span><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}<div class="h-bar"><small>${x.from}</small><small>${x.to}</small><u style="width:${(x.done * 100).toFixed(1)}%"></u></div>`, `grid-template-columns:300px repeat(${x.strip.length + (x.eta ? 1 : 0)},210px) 1fr`);
   const some = (k: string, v: string | null): Field[] => (v ? [[k, v]] : []);
   const boarding = x.step < 0 ? 0 : (x.step + x.stepPart) / 4;
   return {
@@ -394,7 +394,7 @@ export function swiss(p: Kit): Screens {
       b(1290, 580, 600, 0, "h-t", p.join(x.status, x.offBlocks ? x.offBlocks.toLowerCase() : null)) +
       b(1290, 686, 580, 0, "", tab([...x.pre, ...some("Arrives", x.arr)])),
     F: () => p.live("cruise.jpg", p.slim()),
-    I: () => p.live("cruise.jpg", b(50, 812, 1800, 0, "h-xl h-ov fit", p.overOr) + band()),
+    I: () => p.live("cruise.jpg", p.low(b(50, 812, 1800, 0, "h-xl h-ov fit", p.overOr) + band())),
     O: () => b(1700, p.o.strip === "top" ? 70 : 0, 220, 0, "h-sq", p.shown((q) => `<div class="${q.icon === 1 ? "r" : ""}">${ic(q.icon, 76)}<p><small>${q.name}</small><b class="fit">${q.text}</b></p></div>`)),
     L: () => p.live("touch.jpg", p.slim() + (p.fpm ? b(1622, p.o.strip === "top" ? 936 : 866, 298, 144, "h-ld", `<b>${p.fpm}<i>fpm</i></b><p>${p.join(p.feel, p.gText)}</p>`) : "")),
     C: () => p.live("sunset.jpg", b(30, 690, 1290, 0, "h-xl h-ov fit", x.big, "font-size:400px") + b(1340, 936, 540, 0, "h-t", `${p.overOr}${p.landing ? `<br>${p.cap(p.landing)}` : ""}`, "color:#fff;text-align:right;text-shadow:0 1px 12px #0008")),

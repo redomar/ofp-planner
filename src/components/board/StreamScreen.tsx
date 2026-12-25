@@ -9,23 +9,25 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@/app/stream.css";
 import "@/app/stream-air.css";
-import type { DeckEvent } from "@/lib/feed/deck";
+import { fmsTd, type DeckEvent } from "@/lib/feed/deck";
+import { useStationAt } from "@/lib/feed/useStations";
 import type { TrafficRow } from "@/lib/feed/traffic";
 import { FLIP_DEFAULT_S, look, sideAt } from "@/lib/board/looks";
 import { cityName } from "@/lib/data/flight";
 import { designFrom, drawScreen, type StreamScene } from "@/lib/stream/designs";
 import { POLE } from "@/lib/stream/finnair";
-import { EUROPE, type BoardLine, type PopUp } from "@/lib/stream/parts";
+import { EUROPE, type BoardLine, type PopUp, type RadioNow, type Sign, type StreamFacts } from "@/lib/stream/parts";
 import { nextPops, onScreen, type Shown } from "@/lib/stream/pops";
 import { projectionOf, worldPaths } from "@/lib/stream/world";
 import { useOutlines } from "@/lib/outlines";
 import { localClock } from "./GateScreen";
-import { useKeptEnding, type ViewProps } from "./GateViews";
-import { streamFacts, type FactsInput } from "./streamFacts";
+import { liveFacts, useKeptEnding, type ViewProps } from "./GateViews";
+import { momentOf, SIGN_MS } from "./moments";
+import { radioNow, streamFacts, type FactsInput } from "./streamFacts";
 import { streamFonts } from "./streamFonts";
 import { TrafficPlaces, useBoard } from "./TrafficViews";
 
-type Props = Omit<ViewProps, "scene"> & { scene: StreamScene; design: string; sample?: boolean; pops?: PopUp[] };
+type Props = Omit<ViewProps, "scene"> & { scene: StreamScene; design: string; sample?: boolean; pops?: PopUp[]; sign?: Sign | null };
 
 /* ---------- drawing ---------- */
 
@@ -130,6 +132,55 @@ function usePops(events: DeckEvent[] | null | undefined, on: boolean): PopUp[] {
   return useMemo(() => (on ? onScreen(shown).map((s) => s.pop) : []), [shown, on]);
 }
 
+/* ---------- the steps of the flight ---------- */
+
+/** The HUD's signs, in the words of the stream designs. The touchdown has its card already. */
+function signOf(p: Props, x: StreamFacts): Sign | null {
+  const live = p.live,
+    s = live?.last;
+  if (!live || !s) return null;
+  const plan = p.plan ?? null;
+  // the top of descent ahead: only the flight computer's, as in the HUD
+  const fms = fmsTd(s, live.phase, p.mcdu ?? null, p.probe ?? null);
+  const td = fms?.fms ? fms : null;
+  const lf = liveFacts(p.flight, p.state, live, p.now, plan, p.mcdu ?? null, p.probe ?? null);
+  const m = momentOf({ ...p, td, toGo: lf.toGo, arrives: lf.arrives });
+  const rwy = m && /^RWY /.test(m.tag) ? `runway ${m.tag.slice(4)}` : null;
+  switch (m?.kind) {
+    case "m_airborne":
+      return { title: "Taken off", detail: `from ${x.from}${rwy ? `, ${rwy}` : ""}`, way: -1 };
+    case "m_cruise":
+      return { title: "Cruising", detail: `at ${x.big}`, way: 0 };
+    case "m_tdwarn":
+      return td && { title: "Top of descent", detail: `in ${Math.round(td.nm)} nm`, way: 0 };
+    case "m_descent":
+      return { title: "Top of descent", detail: `now down to ${x.to}`, way: 1 };
+    case "m_approach":
+      return { title: "On approach", detail: `to ${x.to}${rwy ? `, ${rwy}` : ""}`, way: 1 };
+    case "m_goaround":
+      return { title: "Going around", detail: rwy ?? `at ${x.to}`, way: -1 };
+    case "m_onblocks":
+      return { title: "On stand", detail: `in ${x.to}`, way: 0 };
+  }
+  const out = live.stamps.out;
+  return !m && out != null && live.stamps.off == null && s.t - out >= 0 && s.t - out < SIGN_MS ? { title: "Off blocks", detail: `on the way to ${x.to}`, way: 0 } : null;
+}
+
+/** The previews' example radio: no real station. */
+const EXAMPLE_RADIO: RadioNow = { com: "COM 1", freq: "118.950", station: "Example Radar", tx: false, rx: true, also: null };
+
+/** No new reading for this long (the link gone, the sim in its replay): nobody is talking, and no step is news. */
+const QUIET_MS = 8_000;
+function useQuiet(last: unknown): boolean {
+  const [old, setOld] = useState<unknown>(null);
+  useEffect(() => {
+    if (!last) return;
+    const id = setTimeout(() => setOld(last), QUIET_MS);
+    return () => clearTimeout(id);
+  }, [last]);
+  return !!last && old === last;
+}
+
 /* ---------- the screen ---------- */
 
 export function StreamScreen(p: Props) {
@@ -163,7 +214,13 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   const kept = useKeptEnding(p.flight);
   const popped = usePops(p.events, p.scene === "flying" && !p.sample);
   const pops = p.pops ?? popped;
-  const x = streamFacts(p.scene, { flight: p.flight, state: p.state, now: p.now, wx: p.wx, live: p.live, plan: p.plan ?? null, summary: p.summary ?? null, probe: p.probe ?? null, mcdu: p.mcdu ?? null, kept, lists });
+  const flying = p.scene === "flying";
+  const quiet = useQuiet(p.live?.last);
+  const heard = flying && sd.radio !== "off" ? (p.sample ? EXAMPLE_RADIO : radioNow(p.live?.last?.radio)) : null;
+  const named = useStationAt(heard && !heard.station ? heard.freq : null, [p.flight.from.icao, p.flight.to.icao]);
+  const radio = heard && { ...heard, station: heard.station ?? named, tx: heard.tx && !quiet, rx: heard.rx && (!quiet || !!p.sample) };
+  const x = streamFacts(p.scene, { radio, flight: p.flight, state: p.state, now: p.now, wx: p.wx, live: p.live, plan: p.plan ?? null, summary: p.summary ?? null, probe: p.probe ?? null, mcdu: p.mcdu ?? null, kept, lists });
+  const sign = p.sample ? (p.sign ?? null) : flying && sd.signs && !quiet ? signOf(p, x) : null;
   const landing = p.scene === "flying" && x.landed && (p.live?.phase === "landed" || p.live?.phase === "taxiIn");
 
   const proj = sd.design === "livery" && x.air === "ay" ? POLE : projectionOf(JSON.stringify(x.route), p.scene === "brb" || (p.scene === "preview" && (sd.design === "chart" || sd.design === "poster" || sd.design === "classic")));
@@ -172,7 +229,7 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   return (
     <>
       {mapped && proj !== EUROPE ? <WorldMap proj={proj} /> : mapped && europe && <Outline w={EUROPE.w} h={EUROPE.h} {...europe} />}
-      <Canvas html={drawScreen(p.scene, sd, x, { pops, sample: !!p.sample, proj, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
+      <Canvas html={drawScreen(p.scene, sd, x, { pops, sign, sample: !!p.sample, proj, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
     </>
   );
 }

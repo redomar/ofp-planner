@@ -102,7 +102,7 @@ export function british(p: Kit): Screens {
   const total = () => kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "");
   const facts = () => `${p.fpm ? `<p class="bw-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`;
   const strip = () =>
-    `<div class="slim bw-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b>${way(x.strip.length > 3 ? "340px" : "480px", 26, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim bw-slim ${p.slimIs}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b>${way(`${p.len(x.strip.length > 3 ? 340 : 480)}px`, 26, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${p.rad()}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
 
   return {
     S: () =>
@@ -134,11 +134,11 @@ export function british(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 922, 1920, 158, "bw-pg lo") +
-          b(0, 904, 1920, 0, "", way("1920px", 26, x.done)) +
+        p.low(b(0, 922, p.W, 158, "bw-pg lo") +
+          b(0, 904, p.W, 0, "", way(`${p.W}px`, 26, x.done)) +
           b(0, 930, 330, 150, "bw-id", `<b class="fit">${x.flight}</b><small>${x.a} ${x.b}</small>`) +
-          b(400, 952, 1448, 0, "bw-kv", kvs(x.strip) + kv(p.lands, x.eta)) +
-          b(0, 842, 900, 62, "bw-tab", `<span>${p.overOr}</span>`),
+          b(400, 952, p.W - 472, 0, "bw-kv", kvs(x.strip) + kv(p.lands, x.eta)) +
+          b(0, 842, 900, 62, "bw-tab", `<span>${p.overOr}</span>`)),
       ),
     O: () => V(b(1440, 46 + p.down, 430, 0, "bw-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1370, p.down ? 806 : 706, 500, 254, "bw-lc", `<div>${cut(p.fpm, 400, 150)}<i>fpm</i></div>${way("500px", 22, 1)}<p class="fit">${p.join(p.feel, p.gText)}</p>`) : "")),

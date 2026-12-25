@@ -96,7 +96,7 @@ export function finnair(p: Kit): Screens {
   // the rug is off the loom by pushback
   const boarded = x.landed || !x.steps.length ? 1 : Math.max(0, Math.min(1, (x.step + x.stepPart) / Math.max(1, x.steps.length - 1)));
   const strip = () =>
-    `<div class="slim ay-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="ay-pr"><b>${x.a}</b>${woven(x.strip.length > 3 ? 370 : 520, 36)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim ay-slim ${p.slimIs}"><b class="s-id">${x.flight}</b><span class="ay-pr"><b>${x.a}</b>${woven(p.len(x.strip.length > 3 ? 370 : 520), 36)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${p.rad()}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   const live = (n: string, h: string) => p.live(n, V(h));
   const facts = () => `${p.fpm ? `<p class="ay-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`;
   const total = () => kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "");
@@ -123,7 +123,7 @@ export function finnair(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 860, 1920, 220, "ay-pg") + b(0, 860, 1920, 90, "", woven(1920, 90)) + b(84, 968, 1752, 0, "ay-ic", `<b>${x.flight}</b><span class="kv"><small>${x.from} to</small><b>${x.to}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`),
+        p.low(b(0, 860, p.W, 220, "ay-pg") + b(0, 860, p.W, 90, "", woven(p.W, 90)) + b(84, 968, p.W - 168, 0, "ay-ic", `<b>${x.flight}</b><span class="kv"><small>${x.from} to</small><b>${x.to}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
     O: () => V(b(1450, 46 + p.down, 430, 0, "ay-to", p.shown((q) => `<div>${ic(q.icon, 70)}<p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () =>

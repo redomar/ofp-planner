@@ -24,7 +24,7 @@ export function easyjet(p: Kit): Screens {
   const facts = () => `${p.fpm ? `<p class="ez-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`;
   const total = () => kvs(x.sum) + (x.landed ? kv("Landed", x.eta) : "");
   const strip = () =>
-    `<div class="slim ez-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="ez-pr"><b>${x.a}</b>${plait(x.strip.length > 3 ? "380px" : "540px", 34, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim ez-slim ${p.slimIs}"><b class="s-id">${x.flight}</b><span class="ez-pr"><b>${x.a}</b>${plait(`${p.len(x.strip.length > 3 ? 380 : 540)}px`, 34, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${p.rad()}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
 
   return {
     S: () =>
@@ -53,10 +53,10 @@ export function easyjet(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 850, 1920, 230, "ez-tr") +
-          b(0, 850, 1920, 52, "", plait("1920px", 52, x.done)) +
+        p.low(b(0, 850, p.W, 230, "ez-tr") +
+          b(0, 850, p.W, 52, "", plait(`${p.W}px`, 52, x.done)) +
           b(60, 926, 700, 0, "ez-pa", x.flight, "font-size:96px") +
-          b(560, 926, 1300, 0, "ez-kv ez-ik", `<span class="kv"><small>On the way</small><b>${x.a} to ${x.b}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`),
+          b(560, 926, p.W - 620, 0, "ez-kv ez-ik", `<span class="kv"><small>On the way</small><b>${x.a} to ${x.b}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
     O: () => V(b(1450, 46 + p.down, 430, 0, "ez-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1452, p.down ? 836 : 746, 430, 216, "ez-ld", `<b>${p.fpm}<i>fpm</i></b><u></u><p>${p.join(p.feel, p.gText)}</p>`) : "")),

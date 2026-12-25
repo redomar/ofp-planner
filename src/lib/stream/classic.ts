@@ -27,7 +27,7 @@ export function classic(p: Kit): Screens {
       "display:block;overflow:visible",
     );
   const strip = () =>
-    b(38, 936, 1844, 108, "k-strip", `<div class="k-id"><b>${x.flight}</b><small>${x.airline}</small></div><div class="k-pr"><b>${x.a}</b>${p.prof(560, 76, x.done, { top: 26 })}<b>${x.b}</b></div>${kvs(x.strip)}${x.eta ? `<div class="k-st"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`);
+    p.low(b(38, 936, p.W - 76, 108, "k-strip", `<div class="k-id"><b>${x.flight}</b><small>${x.airline}</small></div><div class="k-pr"><b>${x.a}</b>${p.prof(560, 76, x.done, { top: 26 })}<b>${x.b}</b></div>${kvs(x.strip)}${x.eta ? `<div class="k-st"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`));
   const pops = () => b(1464, 40 + p.down, 418, 0, "k-to", p.shown((q) => `<div><span>${ic(q.icon, 82)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`));
   // the airline's own picture, and where it is best cut; any other airline gets one with no name on it
   const still = x.air === "ba" ? "nose.jpg" : x.air && x.air !== "lx" && x.air !== "ay" && x.air !== "rj" ? `ph_${x.air}.webp` : "sky.webp";
@@ -93,7 +93,7 @@ export function light(p: Kit): Screens {
   const way = `${x.from} to ${x.to}`;
   const over = () => b(48, 884, 1600, 0, "l-cap l-over", p.overOr);
   const strip = () =>
-    b(44, 962, 1832, 82, "l-strip", `<div class="l-dest"><small>${x.landed ? "Landed in" : "To"}</small><b>${x.to}</b></div><div class="l-path">${p.prof(560, 54, x.done, { top: 20, ticks: 0, j: 17 })}</div>${kvs(x.strip)}${x.eta ? `<div class="l-eta"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`);
+    b(44, 962, p.W - 88, 82, "l-strip", `<div class="l-dest"><small>${x.landed ? "Landed in" : "To"}</small><b>${x.to}</b></div><div class="l-path">${p.prof(560, 54, x.done, { top: 20, ticks: 0, j: 17 })}</div>${kvs(x.strip)}${x.eta ? `<div class="l-eta"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`);
   const top = p.o.strip === "top";
   const facts = [p.onStand, p.weather].filter(Boolean);
   const sum: Field[] = [...x.sum, ...(x.eta && x.landed ? ([["Landed", x.eta]] as Field[]) : []), ...p.parked];
@@ -111,7 +111,7 @@ export function light(p: Kit): Screens {
           b(1130, 40, 746, 0, "l-card", `<div class="l-map">${p.map(732, 500, x.done, { fs: 26, grid: 1 })}</div><div class="l-in"><div class="l-top" style="font-size:58px"><b class="fit" style="max-width:500px">${x.to}</b>${x.arr ? `<span><b>${x.arr}</b></span>` : ""}</div><div class="k-row" style="justify-content:space-between;gap:0">${kvs(x.pre)}</div></div>`),
       ),
     F: () => p.live("cruise.jpg", p.slim()),
-    I: () => p.live("cruise.jpg", pill(way, 40) + over() + strip()),
+    I: () => p.live("cruise.jpg", pill(way, 40) + p.low(over() + strip())),
     O: () => b(44, (p.o.iconic ? 126 : 40) + p.down, 400, 0, "l-to", p.shown((q) => `<div>${ic(q.icon, 68)}<small>${q.name}</small><b>${q.text}</b></div>`)),
     L: () => p.live("touch.jpg", p.slim() + pill(`Landed in ${x.to}`) + landingCard(p, 38, top ? 900 : 828, 390, "l-sm")),
     C: () => p.live("sunset.jpg", b(110, 60, 1740, 0, "l-huge fit", x.big) + b(126, 372, 1700, 0, "l-cap", p.join(p.overOr, p.landing || null))),
@@ -173,8 +173,8 @@ export function pass(p: Kit): Screens {
       )}</div>`
     : "";
   const one = (landed: boolean) => {
-    const cut = landed && dater ? 1230 : 1520;
-    return b(38, 936, 1844, 112, "t-sh", `<div class="t-t t-one" style="--cut:${cut}px">${PATTERN}<div class="t-cap">${jet(46)}<p><b>${x.flight}</b><small>${x.airline}</small></p></div><div class="t-row" style="width:${cut - 268}px"><b>${x.a}</b>${p.prof(landed ? 270 : 360, 62, x.done, { top: 24, ticks: 0, j: 20 })}<b>${x.b}</b>${fs(x.strip)}</div><div class="t-stb" style="left:${cut}px">${f(p.lands, x.eta, "xl")}${landed ? dater : ""}</div><i class="t-pf"></i></div>`);
+    const cut = (landed && dater ? 1230 : 1520) + p.W - 1920;
+    return p.low(b(38, 936, p.W - 76, 112, "t-sh", `<div class="t-t t-one" style="--cut:${cut}px">${PATTERN}<div class="t-cap">${jet(46)}<p><b>${x.flight}</b><small>${x.airline}</small></p></div><div class="t-row" style="width:${cut - 268}px"><b>${x.a}</b>${p.prof(landed ? 270 : 360, 62, x.done, { top: 24, ticks: 0, j: 20 })}<b>${x.b}</b>${fs(x.strip)}</div><div class="t-stb" style="left:${cut}px">${f(p.lands, x.eta, "xl")}${landed ? dater : ""}</div><i class="t-pf"></i></div>`));
   };
   const arc = (s: string, size: number, max: number) => Math.min(size, (size * max) / Math.max(1, s.length));
   const stamp = (px: number, y: number, s: number, st: string) => {

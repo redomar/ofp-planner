@@ -82,6 +82,28 @@ export interface StreamFacts {
   hdg: number | null;
   connections: BoardLine[];
   arrivals: BoardLine[];
+  /** The radio, when OFP Tower sends it. */
+  radio: RadioNow | null;
+}
+
+/** The radio the pilot talks on, who is there, and whether someone is talking now. */
+export interface RadioNow {
+  /** "COM 1" */
+  com: string;
+  freq: string;
+  station: string | null;
+  /** Transmitting (the push-to-talk is held), and receiving. */
+  tx: boolean;
+  rx: boolean;
+  /** The other radio, while it is listened to as well. */
+  also: { com: string; freq: string } | null;
+}
+
+/** A step of the flight ("Taken off"), and the way the aircraft on it points: -1 up, 0 level, 1 down. */
+export interface Sign {
+  title: string;
+  detail: string | null;
+  way: -1 | 0 | 1;
 }
 
 /** The parts of the aircraft a pop-up is about: the icon, the name and the new state. */
@@ -102,6 +124,11 @@ export interface DrawOptions {
   /** The Ending has a window for the game. */
   window?: boolean;
   pops: PopUp[];
+  /** Where the radio shows in the Flying scene. */
+  radio?: "strip" | "own" | "off";
+  sign?: Sign | null;
+  /** Flying at nine tenths of its drawn size. */
+  small?: boolean;
   /** Pictures of the sim where the stream shows the live one (the settings page's previews). */
   sample: boolean;
   credits: boolean;
@@ -220,6 +247,9 @@ const rnd = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 21474
 /** The Ending's window for the game: a quarter of the screen, in one place in every design, so OBS is set up once. */
 export const END_WINDOW = { x: 900, y: 60, w: 960, h: 540 } as const;
 
+/** Flying's size since 1.24.5. */
+export const SMALL = 0.9;
+
 export type Kit = ReturnType<typeof kit>;
 export type Screens = Record<"S" | "P" | "F" | "I" | "O" | "L" | "C" | "B" | "E", () => string>;
 
@@ -227,6 +257,7 @@ export type Screens = Record<"S" | "P" | "F" | "I" | "O" | "L" | "C" | "B" | "E"
 export function kit(facts: StreamFacts, o: DrawOptions) {
   const x = clean(facts);
   const pops = clean(o.pops);
+  const sign = clean(o.sign ?? null);
   const m = o.proj ?? EUROPE;
   const known = x.air ?? "ba";
 
@@ -439,9 +470,32 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
     return svg(w, rows * 13, `<path d="${d}" fill="${ink}"/>`, "display:block");
   };
 
+  /* ---- Flying, a tenth smaller ---- */
+  /** How wide the picture is inside low(): what reaches both edges is drawn this wide. */
+  const W = o.small ? Math.ceil(1920 / SMALL) : 1920;
+  /** What stands along the bottom, made smaller from the bottom left corner. */
+  const low = (h: string) => (o.small ? `<div class="low" style="width:${W}px">${h}</div>` : h);
+
+  /* ---- the radio ---- */
+  const r = x.radio;
+  const lamps = r ? `<span class="s-lp"><i class="${r.tx ? "tx" : ""}">TX</i><i class="${r.rx ? "rx" : ""}">RX</i></span>` : "";
+  const inStrip = !!r && o.radio === "strip";
+  /** The radio in the strip, between the figures and the landing time. */
+  const rad = () => (r && inStrip ? `<span class="s-rd">${lamps}<span><b>${r.freq}</b><small>${r.station ?? r.com}</small></span></span>` : "");
+  /** The strip's classes: at the top, and with the radio in it (then it keeps the whole width). */
+  const slimIs = `${o.strip === "top" ? "up" : ""}${inStrip ? " rd" : ""}`;
+  /** How long the way flown is in the strip: shorter beside the radio. */
+  const len = (n: number) => (inStrip ? Math.max(110, n - (o.small ? 110 : 270)) : n);
+  /** The radio on a line of its own, away from the strip. */
+  const own = (edge: "top" | "bottom") =>
+    r ? `<div class="slim own${edge === "bottom" ? " dn" : ""}"><b class="s-id">${r.com}</b>${lamps}<b class="s-fq">${r.freq}</b>${r.station ? `<span class="s-stn">${r.station}</span>` : ""}${r.also ? `<span class="s-v"><small>${r.also.com}</small><b>${r.also.freq}</b></span>` : ""}</div>` : "";
+  /** A step of the flight, in the middle at the top; `rows`: how many lines are above it. */
+  const signs = (rows: number) =>
+    sign ? `<div class="slim mo" style="top:${30 + rows * 78}px"><b class="s-id">${jet(40, `transform:rotate(${sign.way * 24}deg)`)}</b><b>${sign.title}</b>${sign.detail ? `<span class="s-stn">${sign.detail}</span>` : ""}</div>` : "";
+
   /* ---- the slim strip: one line, dressed by each design ---- */
   const slim = () =>
-    `<div class="slim ${o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b><i class="s-ln"><u style="width:${(x.done * 100).toFixed(1)}%"></u><em style="left:${(x.done * 100).toFixed(1)}%">${jet(30)}</em></i><b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
+    `<div class="slim ${slimIs}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b><i class="s-ln" style="width:${len(270)}px"><u style="width:${(x.done * 100).toFixed(1)}%"></u><em style="left:${(x.done * 100).toFixed(1)}%">${jet(30)}</em></i><b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${rad()}${x.eta ? `<span class="s-v s-end"><small>${lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   /** What sits at the top moves down when the strip is there. */
   const down = o.strip === "top" ? 84 : 0;
   const shown = (f: (p: PopUp) => string) => pops.map(f).join("");
@@ -507,6 +561,6 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
 
   return {
     x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, parked, fromAt, weather, wxField, wxShort, fpm, bounce, gText, join, feel, about,
-    prof, flown, map, scale, rwy, code, slim, down, shown, hasList, list, cock,
+    prof, flown, map, scale, rwy, code, slim, slimIs, len, rad, own, signs, W, low, down, shown, hasList, list, cock,
   };
 }
