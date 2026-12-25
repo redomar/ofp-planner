@@ -190,7 +190,7 @@ function Outline({ w, h, land, borders }: DrawnMap & { w: number; h: number }) {
       <defs>
         <symbol id="sd-geo" viewBox={`0 0 ${w} ${h}`} overflow="visible">
           <rect x={-w} y={-h} width={w * 3} height={h * 3} fill="var(--sea)" />
-          <path d={land} fill="var(--land)" fillRule="evenodd" stroke="var(--coast, none)" strokeWidth={6} vectorEffect="non-scaling-stroke" />
+          <path d={land} fill="var(--land)" fillRule="evenodd" stroke="var(--coast, none)" strokeWidth="var(--cw, 6px)" strokeDasharray="var(--stitch, none)" vectorEffect="non-scaling-stroke" />
           <path d={borders} fill="none" stroke="var(--bor)" />
         </symbol>
       </defs>

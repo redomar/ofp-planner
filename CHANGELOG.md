@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.4 — 2026-12-25
+
+- **New artwork for British Airways in Livery: "The Flag Loft".** British Airways named its tail after Chatham Dockyard, where women sewed the Navy's flags. The pages are made the way those flags were:
+  - **The page is flag cloth,** midnight blue, joined in breadths, the strips a flag was made up from.
+  - **Boarding sews a Union Flag from its 31 pieces:** the four quarters, then the white borders, then the red bands. What isn't sewn yet is chalked on the cloth, and the piece in hand is held by pins.
+  - **The countdown and the landing are cut from canvas** and stitched on. The flight number is stencilled on the canvas edge, where a flag carries its marks.
+  - **The way flown is a red band between white ones,** stitched down as you go, with a chalk line ahead. On the map the land is sewn onto the sea.
+
 ## 1.24.3 — 2026-12-25
 
 - **Your gate shows on the stream.** Before departure it is the gate you typed on the board, or the stand OFP Tower sees you parked on. After landing it is the gate you parked at, once you have stopped there. Without OFP Tower the arrival gate isn't known, so it is left out.

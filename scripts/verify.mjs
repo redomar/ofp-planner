@@ -2763,6 +2763,13 @@ async function run() {
         const s = await open(air, "gate", `scene=start&sd=${sd}`);
         await s.page.waitForTimeout(400);
         const r = await s.page.evaluate(() => {
+          // British Airways cuts each word from cloth: together they say it, and each fits its own piece
+          const cloth = [...document.querySelectorAll(".sd .bw-cut")];
+          if (cloth.length) {
+            const said = cloth.map((n) => n.querySelector(".on").textContent).join(" ");
+            const out = cloth.filter((n) => { const t = n.querySelector(".on").getBBox(), v = n.viewBox.baseVal; return t.x < 0 || t.x + t.width + 7 > v.width; });
+            return said === "Starting soon" && !out.length ? "" : `cloth says "${said}", ${out.length} too wide`;
+          }
           const e = [...document.querySelectorAll(".sd b")].find((n) => n.textContent === "Starting soon");
           if (!e) return "not drawn";
           const g = document.createRange();
@@ -2775,11 +2782,11 @@ async function run() {
       }
       bad.length ? fail(`stream designs: "Starting soon" ${bad.join(", ")}`) : pass('stream designs: "Starting soon" is one line inside its place in every design');
     }
-    // 1.24.0: Livery's own pages for easyJet, SAS and Finnair: every scene draws, says nothing broken, and keeps its text inside its place
+    // 1.24.0: Livery's own pages for British Airways, easyJet, SAS, Finnair and Royal Jordanian: every scene draws, says nothing broken, and keeps its text inside its place
     {
       const bad = [];
-      const jobs = ["u2", "sk", "ay", "tyo", "rj"].flatMap((k) => [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["flying", "cruise", ".icon"], ["cinematic", "cruise", ".tapes"], ["brb", "cruise"], ["ending", "cruise"], ["ending", "cruise", ".win"], ["ending", "cruise", ".nolist"]].map((j) => [k, ...j]));
-      const css = { u2: "a-u2", sk: "a-sk", ay: "a-ay", tyo: "a-ay", rj: "a-rj" };
+      const jobs = ["ba", "u2", "sk", "ay", "tyo", "rj"].flatMap((k) => [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["flying", "cruise", ".icon"], ["cinematic", "cruise", ".tapes"], ["brb", "cruise"], ["ending", "cruise"], ["ending", "cruise", ".win"], ["ending", "cruise", ".nolist"]].map((j) => [k, ...j]));
+      const css = { ba: "a-ba", u2: "a-u2", sk: "a-sk", ay: "a-ay", tyo: "a-ay", rj: "a-rj" };
       await Promise.all([0, 1, 2].map(async () => {
         for (let j; (j = jobs.shift()); ) {
           const [k, scene, state, opt = ""] = j;
