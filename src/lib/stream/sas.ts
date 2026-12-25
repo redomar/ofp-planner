@@ -105,7 +105,7 @@ export function sas(p: Kit): Screens {
   };
   const strip = () =>
     `<div class="slim ss-slim ${p.o.strip === "top" ? "up" : ""}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b>${flags(x.strip.length > 3 ? "370px" : "520px", 34, x.done)}<b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${tt(val(v))}</b></span>`).join("")}${x.eta ? `<span class="s-v s-end"><small>${p.lands}</small><b>${tt(x.eta)}</b></span>` : ""}</div>`;
-  const three: Field[] = [...x.strip.filter((v) => !["Climbing", "Descending"].includes(v[0])).slice(0, 2).map((v): Field => (/^FL\d/.test(v[1]) ? ["Flight level", v[1].slice(2)] : v)), ...(x.eta ? [[p.lands, x.eta] as Field] : x.strip.slice(2, 3))];
+  const figures: Field[] = [...x.strip.map((v): Field => (/^FL\d/.test(v[1]) ? ["Flight level", v[1].slice(2)] : v)), ...(x.eta ? [[p.lands, x.eta] as Field] : [])];
 
   return {
     S: () =>
@@ -133,14 +133,14 @@ export function sas(p: Kit): Screens {
       );
     },
     F: () => live("cruise.jpg", strip()),
-    // three figures along the bottom
+    // the strip's figures as wood type along the bottom
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 820, 1920, 260, "ss-pg") +
-          b(0, 804, 1920, 0, "", flags("1920px", 26, x.done)) +
-          three.map((v, i) => b(52 + i * 620, 846, 600, 0, `ss-ic i${i + 1}`, `<small>${v[0]}${v[2] ? `, ${v[2]}` : ""}</small><b class="fit">${tt(v[1])}</b>`)).join("") +
-          b(52, 742, 700, 62, "ss-tab", `<b>${x.flight}</b><span class="fit">${p.overOr}</span>`),
+        b(0, 950, 1920, 130, "ss-pg") +
+          b(0, 932, 1920, 0, "", flags("1920px", 18, x.done)) +
+          b(56, 962, 1808, 0, "ss-ic", figures.map((v, i) => `<span class="i${(i % 3) + 1}"><small>${v[0]}${v[2] ? `, ${v[2]}` : ""}</small><b>${tt(val([v[0], v[1], "", v[3]]))}</b></span>`).join("")) +
+          b(52, 880, 700, 52, "ss-tab", `<b>${x.flight}</b><span class="fit">${p.overOr}</span>`),
       ),
     O: () => V(b(1450, 46 + p.down, 430, 0, "ss-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1392, p.down ? 816 : 716, 490, 244, "ss-ld", `<small>${p.join(p.feel, p.gText)}<em>fpm</em></small><b class="fit">${p.fpm}</b>`) : "")),
