@@ -1,8 +1,10 @@
-"""Draws the materials of three liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts). All drawn here, from nothing.
+"""Draws the materials of four liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts, british.ts). All drawn here, from nothing.
 
   rug.webp, wool.webp    Finnair: a ryijy, the Finnish knotted rug; wool.webp is only its shade, to lay over a map
   grain.webp             SAS: a mask, the grain a plank leaves in a print
   hat.webp, plait.webp   easyJet: Luton's straw plait, sewn in a coil as a hat, and in rows to lay over a map
+  flag.webp, hoist.webp  British Airways: a Union Flag sewn from its 31 pieces, and the canvas and rope it hangs from
+  bunting.webp, canvas.webp   the shade of flag cloth with the seam of one breadth, and of the canvas, to lay over any colour
 """
 import math, random, sys
 import numpy as np
@@ -243,6 +245,190 @@ def rows():
     Image.fromarray(out).save(OUT + "plait.webp", quality=70, alpha_quality=70, method=6)
 
 
-ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows}
+# ---------- flag cloth: plain weave, thick and thin yarns; every piece keeps its own grain ----------
+def weave(u, v, pitch, seed, slub=0.1):
+    """Shade (about 1) of a plain weave whose threads run along u and v."""
+    r = np.random.default_rng(seed)
+    yu, yv = 1 + r.normal(0, slub, 4096), 1 + r.normal(0, slub, 4096)
+    iu, iv = np.floor(u / pitch).astype(int), np.floor(v / pitch).astype(int)
+    fu, fv = u / pitch - iu, v / pitch - iv
+    over = (iu + iv) % 2 == 0
+    a = np.sin(math.pi * fv) ** 0.7 * (0.72 + 0.28 * np.sin(math.pi * fu)) * yv[iv % 4096]
+    b = np.sin(math.pi * fu) ** 0.7 * (0.72 + 0.28 * np.sin(math.pi * fv)) * yu[iu % 4096]
+    return 0.66 + 0.5 * np.where(over, a, b * 0.93)
+
+
+def seam(d, t, seed, wide=11.0):
+    """A felled seam lying d px inside an edge, t px along it: (shade, thread 0..1). Two rows of stitches hold it down."""
+    on = (d >= 0) & (d < wide)
+    k = np.ones_like(d)
+    k = np.where(on, 1.07 - 0.16 * np.clip((d - wide + 3.2) / 3.2, 0, 1), k)
+    k *= 1 - 0.34 * np.exp(-np.abs(d) / 1.1)
+    k *= 1 - 0.2 * np.exp(-np.clip(d - wide, 0, 99) / 2.2) * (d >= wide)
+    k *= 1 - 0.3 * np.exp(-np.clip(-d, 0, 99) / 3.4) * (d < 0)
+    n = np.floor(t / 8.0)
+    j = np.modf(np.abs(np.sin(n * 12.9898 + seed) * 43758.5453))[0]
+    f = t / 8.0 - n
+    # the cloth draws in a little at every stitch
+    k *= 1 + 0.05 * np.sin(2 * math.pi * f) * np.exp(-np.abs(d - wide / 2) / 9)
+    thread = np.zeros_like(d)
+    for row in (2.6, wide - 2.8):
+        q = np.clip(1 - np.abs(d - row - (j - 0.5) * 0.7) / 1.35, 0, 1) * np.clip(np.minimum(f - 0.13, 0.87 - f) * 9, 0, 1)
+        thread = np.maximum(thread, np.sqrt(q))
+        k *= 1 - 0.5 * np.exp(-((d - row) ** 2) / 1.6) * np.clip(1 - np.minimum(f, 1 - f) * 9, 0, 1)
+    return k, thread
+
+
+def union():
+    """The flag's 31 pieces, 1800 x 900: four quarters of five, eight white borders, one long red band and two short ones."""
+    H, Z = 900, 2
+    W = 2 * H
+    y, x = (np.mgrid[0 : H * Z, 0 : W * Z].astype(np.float32) + 0.5) / Z
+    BLUE, RED, WHITE = np.array((13, 42, 122.0)), np.array((203, 24, 42.0)), np.array((240, 238, 231.0))
+    out = np.zeros((H * Z, W * Z, 3), np.float32)
+    cx, cy, L = W / 2, H / 2, math.hypot(W, H)
+    left, top = x < cx, y < cy
+    # the two diagonals; `up` px above the one this quarter lies on
+    down = left == top
+    c, sn = W / L, H / L
+    up = np.where(down, (x * sn - y * c), ((W - x) * sn - y * c))
+    along = np.where(down, x * c + y * sn, (W - x) * c + y * sn)
+    s = np.where(left, up, -up)  # counterchanged: the broad white is uppermost at the hoist, lowest at the fly
+    dv, dh = np.abs(x - cx), np.abs(y - cy)
+    big = noise(W * Z, H * Z, 7, 4, 5).astype(np.float32)
+    soft = noise(W * Z, H * Z, 26, 13, 6).astype(np.float32)
+
+    def lay(mask, ink, u, v, seed, edges):
+        k = weave(u[mask] + 9000, v[mask] + 9000, 2.9, seed) * (0.955 + 0.03 * (seed * 7 % 4))
+        th = np.zeros(k.shape, np.float32)
+        for q, (d, t) in enumerate(edges):
+            a, b = seam(d[mask], t[mask], seed + q)
+            k, th = k * a, np.maximum(th, b)
+        col = ink * k[:, None]
+        thread = np.array((246, 243, 232.0)) if ink is not WHITE else np.array((214, 209, 196.0))
+        out[mask] = col * (1 - th[:, None] * 0.92) + thread * th[:, None] * 0.92
+
+    A, B, C = H / 10, H / 15, H / 30
+    for q in range(4):
+        m = (left == (q % 2 == 0)) & (top == (q < 2))
+        lay(m & (s >= A), BLUE, x, y, 11 + q, [(A - s, along)])
+        lay(m & (s < -A), BLUE, x, y, 21 + q, [(A + s, along)])
+        lay(m & (s >= 0) & (s < A), WHITE, along, s, 31 + q, [(A - s, along), (-s, along)])
+        lay(m & (s < 0) & (s >= -B), RED, along, s, 41 + q, [(-s, along), (s + B, along + 3)])
+        lay(m & (s < -B) & (s >= -A), WHITE, along, s, 51 + q, [(s + A, along), (s + B, along)])
+    R, O = H / 10, H / 10 + H / 15
+    for q in range(4):
+        m = (left == (q % 2 == 0)) & (top == (q < 2))
+        lay(m & (dh < O) & (dh >= R) & (dv >= R), WHITE, x, y, 61 + q, [(O - dh, x), (R - dh, x)])
+        lay(m & (dv < O) & (dv >= R) & (dh >= O), WHITE, y, x, 71 + q, [(O - dv, y), (R - dv, y)])
+    lay((dv < R) & (dh >= R), RED, y, x, 81, [(R - dv, y), (R - dh, x)])
+    lay(dh < R, RED, x, y, 91, [(R - dh, x)])
+    # the shade the borders throw on the quarters under them
+    q = np.minimum(np.where(dh >= O, dh - O, 999), np.where(dv >= O, dv - O, 999))
+    out *= (1 - 0.3 * np.exp(-q / 4.5) * ((dh >= O) & (dv >= O)))[..., None]
+    # the hems: three sides turned in twice
+    for d, t in ((W - x, y), (y, x), (H - y, x)):
+        a, b = seam(d - 0.8, t, 7, 17)
+        near = d < 24
+        out[near] = (out * a[..., None] * (1 - b[..., None] * 0.85) + np.array((244, 241, 230.0)) * b[..., None] * 0.85)[near]
+    # it lies on the table, not quite flat; the lamp is at the upper left
+    gy, gx = np.gradient(big * 1.0 + soft * 0.16)
+    light = 0.985 - (gx + gy) * 84 * Z * 0.5
+    im = np.clip(out * np.clip(light, 0.8, 1.2)[..., None], 0, 255).astype(np.uint8)
+    Image.fromarray(im).resize((W, H), Image.LANCZOS).save(OUT + "flag.webp", quality=82, method=6)
+
+
+def shade(k, dark, lite, a_dark, a_lite, top=235):
+    """A shade (about 1) as a see-through picture."""
+    v = k - 1
+    o = np.zeros((*k.shape, 4), np.uint8)
+    o[..., :3] = np.where(v[..., None] > 0, lite, dark)
+    o[..., 3] = np.clip(np.where(v > 0, v * a_lite, -v * a_dark), 0, top)
+    return Image.fromarray(o)
+
+
+def bunting():
+    """One breadth, 180 px, and the seam to the next. Repeats both ways."""
+    W, H, Z = 540, 180, 2
+    y, x = (np.mgrid[0 : H * Z, 0 : W * Z].astype(float) + 0.5) / Z
+    r = np.random.default_rng(3)
+    p = 3.0
+    ny, nx = int(H / p), int(W / p)
+    iu, iv = np.floor(x / p).astype(int), np.floor(y / p).astype(int)
+    fu, fv = x / p - iu, y / p - iv
+    yu, yv = 1 + r.normal(0, 0.1, nx), 1 + r.normal(0, 0.13, ny)
+    a = np.sin(math.pi * fv) ** 0.7 * (0.72 + 0.28 * np.sin(math.pi * fu)) * yv[iv]
+    b = np.sin(math.pi * fu) ** 0.7 * (0.72 + 0.28 * np.sin(math.pi * fv)) * yu[iu]
+    k = 0.66 + 0.5 * np.where((iu + iv) % 2 == 0, a, b * 0.93)
+    k = k / k.mean() * (1 + 0.1 * (noise(W * Z, H * Z, 60, 6, 12, True) - 0.5))
+    s, th = seam(y - (H - 14), x * (8 * round(W / 8) / W), 2)
+    k = k * np.where(y > H - 30, s, 1) * (1 - 0.12 * np.exp(-y / 3.2))
+    k = k * (1 - th) + th * 1.32  # thread of the cloth's own colour: white would make it denim
+    small = np.asarray(Image.fromarray(np.clip(k * 100, 0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)).astype(float) / 100
+    shade(small, (0, 6, 24), (190, 214, 255), 300, 130, 150).save(OUT + "bunting.webp", quality=70, alpha_quality=75, method=6)
+
+
+def cloth(W, H, Z, seed):
+    y, x = (np.mgrid[0 : H * Z, 0 : W * Z].astype(float) + 0.5) / Z
+    k = weave(x, y, 4.0, seed, 0.09)
+    return x, y, k / k.mean() * (1 + 0.1 * (noise(W * Z, H * Z, max(2, W // 40), max(2, H // 40), seed) - 0.5))
+
+
+def canvas():
+    S = 320
+    x, y, k = cloth(S, S, 2, 9)
+    Image.fromarray(np.clip(np.array((236, 229, 212.0)) * k[..., None], 0, 255).astype(np.uint8)).resize((S, S), Image.LANCZOS).save(OUT + "canvas.webp", quality=72, method=6)
+
+
+def rope(d, x, y0, y1, w, Z):
+    """Three strands laid right-handed, going down the picture."""
+    r = random.Random(4)
+    pitch = w * 0.62
+    n = int((y1 - y0) / pitch) + 3
+    d.line([(x * Z, y0 * Z), (x * Z, y1 * Z)], fill=(74, 56, 30, 255), width=int(w * Z))
+    for i in range(-1, n):
+        y = y0 + i * pitch
+        base = tone((206, 178, 128), r.uniform(0.93, 1.06))
+        for f in range(-9, 10):
+            t = f / 9
+            c = tone(base, (1.12 - 0.5 * abs(t + 0.25) ** 1.5) * r.uniform(0.9, 1.08))
+            o = t * pitch * 0.5
+            pts = [((x + w * 0.5 * q) * Z, (y - q * w * 0.36 + o * math.cos(q * 1.25)) * Z) for q in (-1, -0.6, -0.2, 0.2, 0.6, 1)]
+            pts = [(a, max(y0 * Z, min(y1 * Z, b))) for a, b in pts]
+            d.line(pts, fill=c + (255,), width=max(1, int(pitch * Z / 15)), joint="curve")
+
+
+def hoist():
+    """The canvas sleeve down the side of the flag, 100 x 1100: the flag is the middle 900. The rope runs through it."""
+    W, H, Z = 100, 1100, 3
+    im = Image.new("RGBA", (W * Z, H * Z), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    rope(d, 30, 0, 1100, 17, Z)
+    im = im.resize((W, H), Image.LANCZOS)
+    x, y, k = cloth(84, 900, 2, 17)
+    ink = np.array((236, 229, 212.0))
+    th = np.zeros_like(k)
+    # the sleeve stands up over the rope
+    k *= 1 + 0.12 * np.exp(-(((x - 24) / 7) ** 2)) - 0.17 * np.exp(-(((x - 37) / 6) ** 2))
+    for q, (dd, t, w) in enumerate(((x - 0.6, y, 9), (84 - x, y, 14), (y - 0.6, x, 13), (900 - y, x, 13))):
+        a, b = seam(dd, t, q, w)
+        near = dd < w + 12
+        k, th = np.where(near, k * a, k), np.where(near, np.maximum(th, b), th)
+    # a box and a cross of stitches holds the rope at each end
+    for y0 in (18, 900 - 18 - 58):
+        bx, by = x - 14, y - y0
+        inside = (bx > -2) & (bx < 60) & (by > -2) & (by < 60)
+        for dd, t in ((bx, by), (58 - bx, by), (by, bx), (58 - by, bx), ((bx - by) / 1.414, bx + by), ((bx + by - 58) / 1.414, bx - by)):
+            f = t / 7 - np.floor(t / 7)
+            b = np.clip(1 - np.abs(dd) / 1.3, 0, 1) * (np.minimum(f, 1 - f) > 0.12) * inside
+            th = np.maximum(th, b)
+            k *= 1 - 0.2 * np.exp(-np.abs(dd) / 2) * inside
+    a = ink * k[..., None] * (1 - th[..., None]) + np.array((120, 104, 78.0)) * th[..., None]
+    part = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((84, 900), Image.LANCZOS)
+    im.paste(part, (6, 100))
+    im.save(OUT + "hoist.webp", quality=84, alpha_quality=85, method=6)
+
+
+ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows, "flag": union, "bunting": bunting, "canvas": canvas, "hoist": hoist}
 for k in sys.argv[1:] or ALL:
     ALL[k]()

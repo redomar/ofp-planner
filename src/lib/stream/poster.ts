@@ -93,9 +93,6 @@ export function chart(p: Kit): Screens {
 
 /* ---------- 7 Livery ---------- */
 
-const ribbon = (id: string) =>
-  `<linearGradient id="${id}r" x2="1" y2=".25"><stop stop-color="#a80f1e"/><stop offset=".3" stop-color="#e8283a"/><stop offset=".55" stop-color="#c4162a"/><stop offset="1" stop-color="#ef3b48"/></linearGradient><linearGradient id="${id}n" x2="1" y2=".25"><stop stop-color="#0a1c4a"/><stop offset=".35" stop-color="#1b3b8c"/><stop offset=".6" stop-color="#0e2660"/><stop offset="1" stop-color="#26489c"/></linearGradient><pattern id="${id}w" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0H9M0 4.500H9" stroke="#fff" stroke-width=".9" opacity=".2"/></pattern>`;
-const wave = (id: string, ink: string, d: string, fold = "") => `<path d="${d}" fill="url(#${id}${ink})"/><path d="${d}" fill="url(#${id}w)"/>${fold ? `<path d="${fold}" fill="#000" opacity=".16"/>` : ""}`;
 const full = (h: number, y: number, s: string) => svg(1920, h, s, `overflow:visible;position:absolute;left:0;top:${y}px`);
 const grad = (id: string, a: string[]) => `<linearGradient id="${id}" x2="1" y2=".3">${a.map((c, i) => `<stop offset="${i / (a.length - 1)}" stop-color="${c}"/>`).join("")}</linearGradient>`;
 const navy = (id: string) => grad(id, ["#020b2c", "#05164d", "#0a2a7a", "#05164d"]);
@@ -115,20 +112,9 @@ interface Shapes {
   chip: (i: string) => string;
   card: () => string;
 }
-/** The airlines of the shared layout; easyJet, SAS, Finnair and Royal Jordanian have their own (designs.ts). */
-type Shared = "ba" | "lh" | "sv";
+/** The airlines of the shared layout; British Airways, easyJet, SAS, Finnair and Royal Jordanian have their own (designs.ts). */
+type Shared = "lh" | "sv";
 const SHAPES: Record<Shared, Shapes> = {
-  ba: {
-    S: [-440, 212, 1380, -7],
-    P: [60, 712, 760, -5],
-    E: [-560, 150, 1500, -7],
-    big: () =>
-      full(1080, 0, `<defs>${ribbon("ra")}</defs>${wave("ra", "r", "M0 640C330 500 560 560 860 700S1500 900 1920 640V800C1530 990 1160 930 850 820S300 690 0 850z", "M560 598C680 618 770 660 860 700S1100 806 1240 836C1090 850 960 800 860 760S640 640 560 598z")}${wave("ra", "n", "M0 900C300 750 560 790 850 880S1500 1000 1920 850V1080H0z", "M620 822C720 838 790 860 850 880S1040 930 1150 944C1030 966 930 950 850 926S700 866 620 822z")}`),
-    low: () =>
-      full(330, 750, `<defs>${ribbon("rl")}</defs><g transform="translate(0 -58)">${wave("rl", "r", "M0 60C180 6 380 30 640 110S1120 226 1440 214C1200 262 900 250 620 176S200 90 0 128z")}</g>${wave("rl", "n", "M0 120C300 60 640 96 940 170S1440 290 1760 280C1560 326 1400 330 1300 330H0z", "M560 88C700 108 830 142 940 170S1130 222 1230 244C1100 250 990 222 900 200S680 130 560 88z")}`),
-    chip: (i) => `<defs>${ribbon(`rt${i}`)}</defs>${wave(`rt${i}`, "n", "M0 0H70C96 30 74 62 100 92H0z")}`,
-    card: () => `<defs>${ribbon("rk")}</defs>${wave("rk", "r", "M0 252C200 214 330 236 470 270S650 300 730 284V314C640 334 560 326 460 302S200 256 0 292z")}${wave("rk", "n", "M0 304C190 270 320 284 460 316S640 346 730 330V400H0z")}`,
-  },
   lh: {
     S: [700, 240, 1290, 0],
     P: [1090, 690, 790, 0],
@@ -156,11 +142,11 @@ const SHAPES: Record<Shared, Shapes> = {
 };
 
 /** Where the aircraft stands on the Ending with a window for the game: x, y, width. */
-const END_PLANE: Record<Shared, [number, number, number]> = { ba: [40, 570, 820], lh: [40, 570, 800], sv: [30, 580, 820] };
+const END_PLANE: Record<Shared, [number, number, number]> = { lh: [40, 570, 800], sv: [30, 580, 820] };
 
 export function livery(p: Kit): Screens {
   const { x } = p;
-  const key: Shared = x.air === "lh" || x.air === "sv" ? x.air : "ba";
+  const key: Shared = x.air === "sv" ? "sv" : "lh";
   const th = SHAPES[key];
   const m = p.facesRight;
   const V = (h: string) => `<div class="v-air a-${key}">${h}</div>`;
@@ -247,7 +233,7 @@ export function livery(p: Kit): Screens {
       }
       return V(
         page() +
-          (key === "ba" && !p.hasList ? th.big() : th.low()) +
+          th.low() +
           plane("E") +
           (p.hasList ? b(px - 6, 56, 860, 0, "v-h1 fit", "Thanks for watching", "font-size:106px") : b(px - 8, 56, 860, 0, "v-h1 fit", "Thanks<br>for watching", "font-size:160px;line-height:.96")) +
           b(px, p.hasList ? 196 : 400, 860, 0, "v-fx", `${p.fpm ? `<p class="v-vd"><b>${p.feel} landing</b><span>${p.join(`${p.fpm} fpm`, p.gText)}</span></p>` : ""}${[p.onStand, p.weather].filter(Boolean).map((t) => `<p class="fit">${t}</p>`).join("")}`) +

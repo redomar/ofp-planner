@@ -4,6 +4,7 @@
  */
 import { chart, livery, poster, swiss } from "./poster";
 import { classic, light, pass } from "./classic";
+import { british } from "./british";
 import { easyjet } from "./easyjet";
 import { finnair } from "./finnair";
 import { jordan } from "./jordan";
@@ -11,7 +12,7 @@ import { sas } from "./sas";
 import { kit, type AirKey, type DrawOptions, type Kit, type Screens, type StreamFacts } from "./parts";
 
 /** Livery has pages of their own for these; the others share one layout (poster.ts). */
-const OWN: Partial<Record<AirKey, (p: Kit) => Screens>> = { u2: easyjet, sk: sas, ay: finnair, rj: jordan };
+const OWN: Partial<Record<AirKey, (p: Kit) => Screens>> = { ba: british, u2: easyjet, sk: sas, ay: finnair, rj: jordan };
 
 export const DESIGNS = [
   { k: "livery", name: "Livery", css: "v", airs: ["ba", "u2", "lh", "sk", "sv", "ay", "rj"], note: "A look of its own for each airline.", draw: (p) => ((p.x.air && OWN[p.x.air]) || livery)(p) },
