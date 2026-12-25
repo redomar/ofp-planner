@@ -101,7 +101,7 @@
 .sz :is(.k-sm,.c-box,.v-ld,.j-st,.h-ld){scale:.9;transform-origin:100% 100%}.sz .l-sm{transform-origin:0 100%}
 /* the radio: TX and RX over each other, the frequency over who is there */
 .s .s-rd{display:flex;align-items:center;gap:12px;>span:last-child{display:flex;flex-direction:column;line-height:1}b{font-size:30px;line-height:31px}small{display:block;margin:0;font-size:21px;line-height:23px;max-width:180px;overflow:hidden;text-overflow:ellipsis;opacity:1}}.sz .s-rd small{max-width:225px}
-.s .s-lp{display:grid;gap:4px;i{display:block;width:44px;border-radius:4px;text-align:center;font:700 18px/23px var(--s-plex),sans-serif;letter-spacing:.02em;box-shadow:inset 0 0 0 1.500px color-mix(in srgb,currentColor 55%,transparent)}.tx{background:#b3261e;color:#fff;box-shadow:0 0 0 1.500px #fff}.rx{background:#14713a;color:#fff;box-shadow:0 0 0 1.500px #fff}}
+.s .s-lp{display:grid;gap:4px;i{display:block;width:44px;border-radius:4px;text-align:center;font-weight:700;font-size:18px;line-height:23px;letter-spacing:.02em;box-shadow:inset 0 0 0 1.500px color-mix(in srgb,currentColor 55%,transparent)}.tx{background:#b3261e;color:#fff;box-shadow:0 0 0 1.500px #fff}.rx{background:#14713a;color:#fff;box-shadow:0 0 0 1.500px #fff}}
 .s .slim.own.own,.s .slim.mo.mo{left:50%;right:auto;top:30px;bottom:auto;width:max-content;max-width:1000px;transform:translateX(-50%);padding-right:30px;gap:22px;&.dn{top:auto;bottom:33px}}
 .s .own .s-lp{display:flex;gap:6px;i{width:50px;font-size:21px;line-height:32px}}.s .slim .s-fq{font-size:34px}.s .s-stn{max-width:420px;overflow:hidden;text-overflow:ellipsis}.s .own:has(.s-v) .s-stn{max-width:180px}.sz .own:has(.s-v) .s-stn{max-width:300px}
 /* the landing card stands over the end of the narrower strip */
