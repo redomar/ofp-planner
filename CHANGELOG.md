@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.6 — 2026-12-25
+
+- **TX and RX fit in the strip.** In the airline designs they were cut off at its top and bottom edge.
+
 ## 1.24.5 — 2026-12-25
 
 - **The radio shows on the stream.** The frequency you talk on, who is there, and TX or RX lit while someone talks, in every stream design. Under Stream design, choose where: in the strip (as it is now), on a line of its own in the middle of the other edge, top right (at the bottom when the strip is at the top), or off. The Iconic look has no strip, so there it is always on its own. It needs OFP Tower. The name comes from SayIntentions, or from VATSIM for a controller at your departure or destination; without one it says COM 1 or COM 2.

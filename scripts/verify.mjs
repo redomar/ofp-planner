@@ -2901,7 +2901,7 @@ async function run() {
       const look = (page) => page.evaluate(() => {
         const q = (s) => document.querySelector(`.sd ${s}`), strip = q(".slim:not(.own,.mo)"), own = q(".slim.own"), rd = q(".s-rd") ?? own;
         const r = (e) => e?.getBoundingClientRect(), S = r(strip), O = r(own);
-        const spill = [strip, own].filter(Boolean).flatMap((box) => [...box.querySelectorAll("b,small,i,.s-stn")].filter((e) => { const a = r(e), c = r(box); return a.width && (a.left < c.left - 1 || a.right > c.right + 1 || a.top < c.top - 3 || a.bottom > c.bottom + 3); }).map((e) => e.textContent));
+        const spill = [strip, own].filter(Boolean).flatMap((box) => [...box.querySelectorAll("b,small,i,.s-stn")].filter((e) => { const a = r(e), c = r(box); return a.width && (a.left < c.left - 1 || a.right > c.right + 1 || a.top < c.top - 3 || a.bottom > c.bottom + 3 || (e.closest(".s-lp") && (a.top < c.top + 1 || a.bottom > c.bottom - 1))); }).map((e) => e.textContent));
         // neighbours in the strip never touch
         const kids = strip ? [...strip.children].map(r) : [];
         const tight = kids.some((k, i) => i && k.left < kids[i - 1].right + 6);
