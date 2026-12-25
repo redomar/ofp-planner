@@ -58,7 +58,7 @@ export function easyjet(p: Kit): Screens {
           b(60, 926, 700, 0, "ez-pa", x.flight, "font-size:96px") +
           b(560, 926, p.W - 620, 0, "ez-kv ez-ik", `<span class="kv"><small>On the way</small><b>${x.a} to ${x.b}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
-    O: () => V(b(1450, 46 + p.down, 430, 0, "ez-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1450, 46 + p.under, 430, 0, "ez-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1452, p.down ? 836 : 746, 430, 216, "ez-ld", `<b>${p.fpm}<i>fpm</i></b><u></u><p>${p.join(p.feel, p.gText)}</p>`) : "")),
     C: () => live("sunset.jpg", b(84, 56, 1750, 0, "ez-pa ez-on fit", x.big, "font-size:260px") + b(100, 352, 1700, 0, "ez-su ez-on", p.join(p.overOr, p.landing || null))),
     B: () =>

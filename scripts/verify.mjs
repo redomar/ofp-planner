@@ -2905,25 +2905,34 @@ async function run() {
         // neighbours in the strip never touch
         const kids = strip ? [...strip.children].map(r) : [];
         const tight = kids.some((k, i) => i && k.left < kids[i - 1].right + 6);
-        return { inStrip: !!q(".s-rd"), own: O ? (O.top < 540 ? "top" : "bottom") : null, stripAt: S ? (S.top < 540 ? "top" : "bottom") : null, h: S ? Math.round(S.height) : 0, text: rd?.innerText.replace(/\s+/g, " ") ?? "", tx: rd?.querySelector(".tx") != null, rx: rd?.querySelector(".rx") != null, spill, tight };
+        return { corner: O ? O.top < 120 && O.right > 1850 && O.right <= 1920 : false, inStrip: !!q(".s-rd"), own: O ? (O.top < 540 ? "top" : "bottom") : null, stripAt: S ? (S.top < 540 ? "top" : "bottom") : null, h: S ? Math.round(S.height) : 0, text: rd?.innerText.replace(/\s+/g, " ") ?? "", tx: rd?.querySelector(".tx") != null, rx: rd?.querySelector(".rx") != null, spill, tight };
       });
       const jobs = [["ba", "livery"], ["u2", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["lh", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]].flatMap(([k, d]) =>
-        [["", [true, null, "bottom"]], [".big", [true, null, "bottom"]], [".rown", [false, "top", "bottom"]], [".top.rown", [false, "bottom", "top"]], [".icon", [false, "top", null]], [".norad", [false, null, "bottom"]]].map(([opt, want]) => [k, d, opt, want]));
+        [["", [true, null, "bottom"]], [".big", [true, null, "bottom"]], [".rown", [false, "top", "bottom"]], [".top.rown", [false, "bottom", "top"]], [".rtr", [false, "top", "bottom"]], [".top.rtr", [false, "bottom", "top"]], [".icon.rtr", [false, "top", null]], [".icon", [false, "top", null]], [".norad", [false, null, "bottom"]]].map(([opt, want]) => [k, d, opt, want]));
       await Promise.all([0, 1, 2, 3].map(async () => {
         for (let j; (j = jobs.shift()); ) {
           const [k, d, opt, want] = j;
           const o = await open(k, "cruise", `scene=flying&sd=${d}${opt}`, { radio: RADIO });
           const v = await look(o.page);
-          const ok = v.inStrip === want[0] && v.own === want[1] && v.stripAt === want[2] && !v.spill.length && !v.tight && !o.errors.length && (opt === ".norad" ? !v.text : /118\.950/.test(v.text) && /Gatwick/.test(v.text) && v.tx && !v.rx) && (opt.includes("own") ? /121\.500/.test(v.text) : true) && (!v.h || Math.abs(v.h - (opt === ".big" ? 64 : 58)) <= 6);
+          const ok = v.inStrip === want[0] && v.own === want[1] && v.stripAt === want[2] && !v.spill.length && !v.tight && !o.errors.length && (opt === ".norad" ? !v.text : /118\.950/.test(v.text) && /Gatwick/.test(v.text) && v.tx && !v.rx) && (opt === ".rtr" || opt === ".icon.rtr" ? v.corner : d === "light" || !v.corner) && (/own|rtr/.test(opt) ? /121\.500/.test(v.text) : true) && (!v.h || Math.abs(v.h - (opt === ".big" ? 64 : 58)) <= 6);
           if (!ok) bad.push(`${k} ${d}${opt} ${JSON.stringify(v)} ${o.errors}`);
           await o.ctx.close();
         }
       }));
+      // under the radio in the corner: the pop-ups never touch it
+      const hit = await Promise.all([["u2", "livery", "ez-to"], ["ba", "classic", "k-to"], ["ba", "chart", "c-to"], ["lx", "swiss", "h-sq"]].map(async ([k, d, c]) => {
+        const o = await open(k, "cruise", `scene=flying&sd=${d}.rtr`, { radio: RADIO, change: true });
+        await o.page.waitForSelector(`.sd .${c}`, { timeout: 8000 }).catch(() => {});
+        const g = await o.page.evaluate((c) => { const a = document.querySelector(".sd .own")?.getBoundingClientRect(), b = document.querySelector(`.sd .${c}`)?.getBoundingClientRect(); return a && b ? Math.round(b.top - a.bottom) : null; }, c);
+        await o.ctx.close();
+        return g != null && g >= 4 ? "" : `${d}: pop-ups ${g} px under the corner radio`;
+      }));
+      bad.push(...hit.filter(Boolean));
       const none = await open("u2", "cruise", "scene=flying&sd=livery");
       const v = await look(none.page);
       await none.ctx.close();
       if (v.text || v.own) bad.push(`without a radio: ${JSON.stringify(v)}`);
-      bad.length ? fail(`stream designs: the radio ${bad.join(" | ")}`) : pass("stream designs: the radio is in the strip, on its own line at the other edge, or off, in every design; TX lit while the push-to-talk is held; nothing without OFP Tower's radio; the strip a tenth smaller, or full size");
+      bad.length ? fail(`stream designs: the radio ${bad.join(" | ")}`) : pass("stream designs: the radio is in the strip, on its own line at the other edge, in the top right corner, or off, in every design; TX lit while the push-to-talk is held; nothing without OFP Tower's radio; the strip a tenth smaller, or full size");
       // the link gone quiet: nobody is talking any more. A pop-up coming in doesn't start the step's sign again
       const quiet = async () => {
         const o = await open("u2", "cruise", "scene=flying&sd=livery", { radio: RADIO });
@@ -3005,12 +3014,12 @@ async function run() {
       await card.getByRole("radio", { name: "Cockpit view" }).click();
       await card.getByLabel(/Show photo credits/).uncheck();
       // each new choice goes into the link, and out of it at its default
-      for (const [g, n, back] of [["Radio", "Its own line", "In the strip"], ["Flying, size", "Full size", "Smaller"]]) {
+      for (const [g, n, back, tok] of [["Radio", "Its own line", "In the strip", "rown"], ["Radio", "Top right", "In the strip", "rtr"], ["Flying, size", "Full size", "Smaller", "big"]]) {
         const pick = (x) => card.getByRole("radiogroup", { name: g, exact: true }).getByRole("radio", { name: x }).click();
         await pick(n);
         await card.getByRole("button", { name: "Copy the Flying link" }).click();
         const sd = new URL(await page.evaluate(() => navigator.clipboard.readText())).searchParams.get("sd");
-        if (!sd?.split(".").includes(g === "Radio" ? "rown" : "big")) fail(`stream designs: ${g} isn't in the link (${sd})`);
+        if (!sd?.split(".").includes(tok)) fail(`stream designs: ${g} isn't in the link (${sd})`);
         await pick(back);
       }
       await card.getByRole("button", { name: "Copy the Flying link" }).click();

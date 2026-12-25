@@ -125,7 +125,7 @@ export function finnair(p: Kit): Screens {
         "cruise.jpg",
         p.low(b(0, 860, p.W, 220, "ay-pg") + b(0, 860, p.W, 90, "", woven(p.W, 90)) + b(84, 968, p.W - 168, 0, "ay-ic", `<b>${x.flight}</b><span class="kv"><small>${x.from} to</small><b>${x.to}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
-    O: () => V(b(1450, 46 + p.down, 430, 0, "ay-to", p.shown((q) => `<div>${ic(q.icon, 70)}<p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1450, 46 + p.under, 430, 0, "ay-to", p.shown((q) => `<div>${ic(q.icon, 70)}<p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () =>
       live(
         "touch.jpg",

@@ -2,7 +2,7 @@
 
 ## 1.24.5 — 2026-12-25
 
-- **The radio shows on the stream.** The frequency you talk on, who is there, and TX or RX lit while someone talks, in every stream design. Under Stream design, choose where: in the strip (as it is now), on a line of its own at the other edge of the screen, or off. The Iconic look always gives it its own line. It needs OFP Tower. The name comes from SayIntentions, or from VATSIM for a controller at your departure or destination; without one it says COM 1 or COM 2.
+- **The radio shows on the stream.** The frequency you talk on, who is there, and TX or RX lit while someone talks, in every stream design. Under Stream design, choose where: in the strip (as it is now), on a line of its own in the middle of the other edge, top right (at the bottom when the strip is at the top), or off. The Iconic look has no strip, so there it is always on its own. It needs OFP Tower. The name comes from SayIntentions, or from VATSIM for a controller at your departure or destination; without one it says COM 1 or COM 2.
 - **Each step of the flight shows as it happens:** off blocks, taken off, cruising, top of descent, on approach, going around and on stand. The HUD had most of these; now the stream designs do too, in each design's own style. They can be turned off. The countdown to the top of descent needs the Fenix or the PMDG 777.
 - **The Flying scene is a tenth smaller:** the strip, the Iconic looks, the pop-ups and the landing card. "Full size" brings the old size back.
 - **easyJet:** the straw in the strip and in Iconic is finer. It was one big braid, stretched past its size.

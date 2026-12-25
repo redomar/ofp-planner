@@ -142,7 +142,7 @@ export function sas(p: Kit): Screens {
           b(56, 962, p.W - 112, 0, "ss-ic", figures.map((v, i) => `<span class="i${(i % 3) + 1}"><small>${v[0]}${v[2] ? `, ${v[2]}` : ""}</small><b>${tt(val([v[0], v[1], "", v[3]]))}</b></span>`).join("")) +
           b(52, 880, 700, 52, "ss-tab", `<b>${x.flight}</b><span class="fit">${p.overOr}</span>`)),
       ),
-    O: () => V(b(1450, 46 + p.down, 430, 0, "ss-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1450, 46 + p.under, 430, 0, "ss-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1392, p.down ? 816 : 716, 490, 244, "ss-ld", `<small>${p.join(p.feel, p.gText)}<em>fpm</em></small><b class="fit">${p.fpm}</b>`) : "")),
     C: () => live("sunset.jpg", b(60, 40, 1800, 0, "ss-big fit", tt(x.big), "font-size:330px") + b(78, 356, 1700, 0, "ss-su ss-on", p.join(p.overOr, p.landing || null))),
     B: () =>

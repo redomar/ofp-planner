@@ -28,7 +28,7 @@ export function classic(p: Kit): Screens {
     );
   const strip = () =>
     p.low(b(38, 936, p.W - 76, 108, "k-strip", `<div class="k-id"><b>${x.flight}</b><small>${x.airline}</small></div><div class="k-pr"><b>${x.a}</b>${p.prof(560, 76, x.done, { top: 26 })}<b>${x.b}</b></div>${kvs(x.strip)}${x.eta ? `<div class="k-st"><small>${p.lands}</small><b>${x.eta}</b></div>` : ""}`));
-  const pops = () => b(1464, 40 + p.down, 418, 0, "k-to", p.shown((q) => `<div><span>${ic(q.icon, 82)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`));
+  const pops = () => b(1464, 40 + p.under, 418, 0, "k-to", p.shown((q) => `<div><span>${ic(q.icon, 82)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`));
   // the airline's own picture, and where it is best cut; any other airline gets one with no name on it
   const still = x.air === "ba" ? "nose.jpg" : x.air && x.air !== "lx" && x.air !== "ay" && x.air !== "rj" ? `ph_${x.air}.webp` : "sky.webp";
   const at = { ba: "30%", u2: "100%", lh: "0%", sk: "10%", sv: "98%", lx: "50%", ay: "50%", rj: "50%" }[x.air ?? "lx"];
@@ -218,7 +218,7 @@ export function pass(p: Kit): Screens {
       ticket(60, 618, 1800, 408, 1330, `${main()}<div class="t-fs" style="margin-top:28px">${fs(x.pre)}</div>`, `${f("Off blocks", x.dep, "xl")}${f("Status", x.status, "xl")}`),
     F: () => p.live("cruise.jpg", p.slim()),
     I: () => p.live("cruise.jpg", one(false)),
-    O: () => b(1470, 30 + p.down, 410, 0, "t-to", p.shown((q) => `<div class="t-sh"><section><i></i>${ic(q.icon, 84)}<p><small>${q.name}</small><b>${q.text}</b></p></section></div>`)),
+    O: () => b(1470, 30 + p.under, 410, 0, "t-to", p.shown((q) => `<div class="t-sh"><section><i></i>${ic(q.icon, 84)}<p><small>${q.name}</small><b>${q.text}</b></p></section></div>`)),
     L: () => p.live("touch.jpg", one(true)),
     C: () => p.live("sunset.jpg", ticket(60, 820, 1060, 212, 740, `<div class="t-od" style="padding-top:6px;margin:0"><b class="fit" style="font-size:92px;max-width:360px">${x.big}</b><small class="fit" style="font-size:30px;line-height:1.3;max-width:280px">${x.from} to ${x.to}${x.over ? `<br>Over ${x.over}` : ""}</small></div>`, f(p.lands, x.eta, "xl"))),
     B: () =>

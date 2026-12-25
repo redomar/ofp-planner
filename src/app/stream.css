@@ -108,6 +108,8 @@
 .sz:not(.h):has(.slim:not(.rd,.own,.mo,.up)){:is(.k-sm,.j-st,.v-ld){translate:-92px 0}.l-sm{translate:92px 0}}
 /* easyJet's orange is too light for white words this size, and the poster's coral for cream ones */
 .k.air-u2 .slim{color:#111;small{opacity:1}}.l.air-u2 .slim .s-end.s-end{color:#111}.j .slim .s-end.s-end{color:#0b2e3a;small{color:#0b2e3a}}
+/* the radio in the top right corner */
+.s .slim.own.tr.tr{left:auto;right:34px;transform:none}
 /* light touch: its pill and pop-ups are at the top left */
 .l .slim:is(.own,.mo).slim:not(.dn){left:auto;right:38px;transform:none}
 /* the poster's and the chart's strips have a frame inside, Swiss a line on top */

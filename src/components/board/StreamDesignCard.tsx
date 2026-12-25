@@ -114,7 +114,7 @@ export function StreamDesignCard({ gate, shown, flight, now, wx, relayOpen, scen
         )}
         <Pick id="sdc-fly" label="Flying" value={sd.flying} options={[["bottom", "Strip, bottom"], ["top", "Strip, top"], ["iconic", "Iconic"]] as const} onChange={(flying) => set({ flying })} />
         <Pick id="sdc-size" label="Flying, size" value={sd.big ? "big" : "small"} options={[["small", "Smaller"], ["big", "Full size"]] as const} onChange={(v) => set({ big: v === "big" })} note="Smaller is nine tenths of full size: the strip, the pop-ups and the landing card." />
-        <Pick id="sdc-rad" label="Radio" value={sd.radio} options={[["strip", "In the strip"], ["own", "Its own line"], ["off", "Off"]] as const} onChange={(radio) => set({ radio })} note="The frequency you talk on, who is there, and TX or RX lit while someone talks. Its own line sits at the other edge from the strip. Iconic always gives it its own line. Needs OFP Tower." />
+        <Pick id="sdc-rad" label="Radio" value={sd.radio} options={[["strip", "In the strip"], ["own", "Its own line"], ["right", "Top right"], ["off", "Off"]] as const} onChange={(radio) => set({ radio })} note="The frequency you talk on, who is there, and TX or RX lit while someone talks. Its own line is in the middle, at the other edge from the strip. Top right is the corner, or the bottom when the strip is at the top. Iconic never has it in a strip. Needs OFP Tower." />
         <label className="st-check">
           <input type="checkbox" checked={sd.signs} onChange={(e) => set({ signs: e.target.checked })} />
           <span>

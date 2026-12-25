@@ -140,7 +140,7 @@ export function british(p: Kit): Screens {
           b(400, 952, p.W - 472, 0, "bw-kv", kvs(x.strip) + kv(p.lands, x.eta)) +
           b(0, 842, 900, 62, "bw-tab", `<span>${p.overOr}</span>`)),
       ),
-    O: () => V(b(1440, 46 + p.down, 430, 0, "bw-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1440, 46 + p.under, 430, 0, "bw-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1370, p.down ? 806 : 706, 500, 254, "bw-lc", `<div>${cut(p.fpm, 400, 150)}<i>fpm</i></div>${way("500px", 22, 1)}<p class="fit">${p.join(p.feel, p.gText)}</p>`) : "")),
     C: () => live("sunset.jpg", b(76, 34, 1760, 0, "bw-hx bw-on fit", x.big, "font-size:300px") + b(88, 372, 1700, 0, "bw-su bw-on", p.join(p.overOr, p.landing || null))),
     B: () =>

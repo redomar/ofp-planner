@@ -54,7 +54,7 @@ export function chart(p: Kit): Screens {
       sheet(1196, 26, 690, 1028, "c-fr c-tall", `${hd(x.to, x.flight).replace("max-width:1300px", "max-width:470px")}<div class="win" style="position:relative;height:384px;border-bottom:3px solid #1a3557">${p.hole("rock.jpg")}</div>${tb(x.pre, "two")}${final(660, 200, null)}<div class="c-st">${x.offBlocks ? `<small>${x.offBlocks}</small>` : ""}<b>${x.status}</b></div>`, "transform:rotate(.6deg)", "rotate(1.900deg) translate(8px,6px)"),
     F: () => p.live("cruise.jpg", p.slim()),
     I: () => p.live("cruise.jpg", plate()),
-    O: () => sheet(1380, 40 + p.down, 500, 0, "c-to", p.shown((q) => `<div>${ic(q.icon, 64)}<span>${q.name}</span><b>${q.text}</b></div>`), "", ""),
+    O: () => sheet(1380, 40 + p.under, 500, 0, "c-to", p.shown((q) => `<div>${ic(q.icon, 64)}<span>${q.name}</span><b>${q.text}</b></div>`), "", ""),
     L: () => p.live("touch.jpg", plate() + (p.fpm ? sheet(1530, 762, 352, 152, "c-fr c-box", `<div class="c-hd"><b>${p.feel}</b><span>${p.gText ?? ""}</span></div><div class="c-ld">${p.fpm}<i>fpm</i></div>`, "transform:rotate(.7deg)", "rotate(2.200deg) translate(6px,5px)") : "")),
     C: () => p.live("sunset.jpg", sheet(60, 858, 1120, 172, "c-cn", `<b class="fit" style="max-width:560px">${x.big}</b><span>${p.overOr}${p.landing ? `<br>${p.cap(p.landing)}` : ""}</span>`, "transform:rotate(-.5deg)")),
     B: () =>
@@ -196,7 +196,7 @@ export function livery(p: Kit): Screens {
       V(
         b(
           1466,
-          46 + p.down,
+          46 + p.under,
           414,
           0,
           "v-to",
@@ -395,7 +395,7 @@ export function swiss(p: Kit): Screens {
       b(1290, 686, 580, 0, "", tab([...x.pre, ...some("Arrives", x.arr)])),
     F: () => p.live("cruise.jpg", p.slim()),
     I: () => p.live("cruise.jpg", p.low(b(50, 812, 1800, 0, "h-xl h-ov fit", p.overOr) + band())),
-    O: () => b(1700, p.o.strip === "top" ? 70 : 0, 220, 0, "h-sq", p.shown((q) => `<div class="${q.icon === 1 ? "r" : ""}">${ic(q.icon, 76)}<p><small>${q.name}</small><b class="fit">${q.text}</b></p></div>`)),
+    O: () => b(1700, p.o.strip === "top" ? 70 : p.under && 112, 220, 0, "h-sq", p.shown((q) => `<div class="${q.icon === 1 ? "r" : ""}">${ic(q.icon, 76)}<p><small>${q.name}</small><b class="fit">${q.text}</b></p></div>`)),
     L: () => p.live("touch.jpg", p.slim() + (p.fpm ? b(1622, p.o.strip === "top" ? 936 : 866, 298, 144, "h-ld", `<b>${p.fpm}<i>fpm</i></b><p>${p.join(p.feel, p.gText)}</p>`) : "")),
     C: () => p.live("sunset.jpg", b(30, 690, 1290, 0, "h-xl h-ov fit", x.big, "font-size:400px") + b(1340, 936, 540, 0, "h-t", `${p.overOr}${p.landing ? `<br>${p.cap(p.landing)}` : ""}`, "color:#fff;text-align:right;text-shadow:0 1px 12px #0008")),
     B: () =>

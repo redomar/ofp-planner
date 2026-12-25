@@ -125,7 +125,7 @@ export interface DrawOptions {
   window?: boolean;
   pops: PopUp[];
   /** Where the radio shows in the Flying scene. */
-  radio?: "strip" | "own" | "off";
+  radio?: "strip" | "own" | "right" | "off";
   sign?: Sign | null;
   /** Flying at nine tenths of its drawn size. */
   small?: boolean;
@@ -488,7 +488,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const len = (n: number) => (inStrip ? Math.max(110, n - (o.small ? 110 : 270)) : n);
   /** The radio on a line of its own, away from the strip. */
   const own = (edge: "top" | "bottom") =>
-    r ? `<div class="slim own${edge === "bottom" ? " dn" : ""}"><b class="s-id">${r.com}</b>${lamps}<b class="s-fq">${r.freq}</b>${r.station ? `<span class="s-stn">${r.station}</span>` : ""}${r.also ? `<span class="s-v"><small>${r.also.com}</small><b>${r.also.freq}</b></span>` : ""}</div>` : "";
+    r ? `<div class="slim own${edge === "bottom" ? " dn" : o.radio === "right" ? " tr" : ""}"><b class="s-id">${r.com}</b>${lamps}<b class="s-fq">${r.freq}</b>${r.station ? `<span class="s-stn">${r.station}</span>` : ""}${r.also ? `<span class="s-v"><small>${r.also.com}</small><b>${r.also.freq}</b></span>` : ""}</div>` : "";
   /** A step of the flight, in the middle at the top; `rows`: how many lines are above it. */
   const signs = (rows: number) =>
     sign ? `<div class="slim mo" style="top:${30 + rows * 78}px"><b class="s-id">${jet(40, `transform:rotate(${sign.way * 24}deg)`)}</b><b>${sign.title}</b>${sign.detail ? `<span class="s-stn">${sign.detail}</span>` : ""}</div>` : "";
@@ -498,6 +498,8 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
     `<div class="slim ${slimIs}"><b class="s-id">${x.flight}</b><span class="s-pr"><b>${x.a}</b><i class="s-ln" style="width:${len(270)}px"><u style="width:${(x.done * 100).toFixed(1)}%"></u><em style="left:${(x.done * 100).toFixed(1)}%">${jet(30)}</em></i><b>${x.b}</b></span>${x.over && x.done < 0.95 ? `<span class="s-ov">Over ${x.over}</span>` : ""}${x.strip.map((v) => `<span class="s-v"><small>${v[0]}</small><b>${val(v)}</b></span>`).join("")}${rad()}${x.eta ? `<span class="s-v s-end"><small>${lands}</small><b>${x.eta}</b></span>` : ""}</div>`;
   /** What sits at the top moves down when the strip is there. */
   const down = o.strip === "top" ? 84 : 0;
+  /** The same for the pop-ups at the top right, which also stand under the radio in that corner. */
+  const under = r && o.radio === "right" ? 84 : down;
   const shown = (f: (p: PopUp) => string) => pops.map(f).join("");
 
   /* ---- the ending's list ---- */
@@ -561,6 +563,6 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
 
   return {
     x, o, known, credit, photo, win, gameWindow, hole, live, plane, facesRight, lands, title, overOr, landing, cap, early, onStand, parked, fromAt, weather, wxField, wxShort, fpm, bounce, gText, join, feel, about,
-    prof, flown, map, scale, rwy, code, slim, slimIs, len, rad, own, signs, W, low, down, shown, hasList, list, cock,
+    prof, flown, map, scale, rwy, code, slim, slimIs, len, rad, own, signs, W, low, down, under, shown, hasList, list, cock,
   };
 }

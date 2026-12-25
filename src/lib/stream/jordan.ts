@@ -178,7 +178,7 @@ export function jordan(p: Kit): Screens {
           b(0, 852, p.W, 80, "", border(Math.ceil(p.W / 16), 5, 16, x.done)) +
           b(84, 954, p.W - 168, 0, "rj-kv rj-ik", `<span class="kv"><small>${x.a} to ${x.b}</small><b>${x.flight}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`)),
       ),
-    O: () => V(b(1450, 46 + p.down, 430, 0, "rj-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
+    O: () => V(b(1450, 46 + p.under, 430, 0, "rj-to", p.shown((q) => `<div><span>${ic(q.icon, 72)}</span><p><small>${q.name}</small><b>${q.text}</b></p></div>`))),
     L: () => live("touch.jpg", strip() + (p.fpm ? b(1430, p.down ? 800 : 706, 452, 256, "rj-ld", `<b class="rj-no">${p.fpm}</b><p>${p.join(p.feel, p.gText)}<span>fpm</span></p>`) : "")),
     C: () => live("sunset.jpg", b(84, 50, 1740, 0, "rj-h1 rj-on fit", x.big, "font-size:250px") + b(92, 350, 420, 0, "rj-ln") + b(92, 378, 1700, 0, "rj-su rj-on", p.join(p.overOr, p.landing || null))),
     B: () =>
