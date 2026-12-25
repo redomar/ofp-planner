@@ -30,7 +30,7 @@ export function easyjet(p: Kit): Screens {
     S: () =>
       V(
         page() +
-          hat(890, -22, 960, boarded) +
+          hat(872, -44, 1010, boarded) +
           b(86, 52, 700, 0, "ez-la", x.count[0]) +
           b(74, 104, 760, 0, "", `<b class="ez-no fit ct" style="display:block;font-size:${/\d/.test(x.count[1]) ? 330 : 170}px">${x.count[1]}</b>`) +
           b(80, 520, 760, 0, "ez-pa fit", x.to, "font-size:176px") +
@@ -53,7 +53,7 @@ export function easyjet(p: Kit): Screens {
     I: () =>
       live(
         "cruise.jpg",
-        b(0, 850, 1920, 230, "ez-pg") +
+        b(0, 850, 1920, 230, "ez-tr") +
           b(0, 850, 1920, 52, "", plait("1920px", 52, x.done)) +
           b(60, 926, 700, 0, "ez-pa", x.flight, "font-size:96px") +
           b(560, 926, 1300, 0, "ez-kv ez-ik", `<span class="kv"><small>On the way</small><b>${x.a} to ${x.b}</b></span>${kvs(x.strip)}${kv(p.lands, x.eta)}`),
@@ -64,7 +64,7 @@ export function easyjet(p: Kit): Screens {
     B: () =>
       V(
         page() +
-          hat(-150, 470, 800) +
+          hat(-190, 430, 850) +
           b(72, 40, 640, 0, "ez-pa", "Back<br>in a bit", "font-size:158px;line-height:.98") +
           b(80, 366, 600, 0, "ez-su fit", `${x.status}${x.landed ? "" : `${/ing$/.test(x.status) ? "" : ","} to ${x.to}`}`) +
           p.win(724, 60, 1136, 639, "wing.jpg") +
@@ -75,10 +75,9 @@ export function easyjet(p: Kit): Screens {
       if (p.o.window)
         return V(
           page() +
-            hat(80, 560, 760) +
+            hat(40, 540, 820) +
             b(56, 44, 800, 0, "ez-pa fit", "Thanks<br>for watching", "font-size:128px;line-height:1") +
             b(62, 316, 790, 0, "ez-fx", facts()) +
-            b(884, 600, 1036, 344, "ez-pg") +
             slab(944) +
             p.gameWindow() +
             (p.hasList ? b(900, 630, 960, 0, "ez-bd", p.list()) : b(900, 626, 960, 250, "", p.flown())) +
@@ -86,7 +85,7 @@ export function easyjet(p: Kit): Screens {
         );
       return V(
         page() +
-          (p.hasList ? hat(20, 540, 900) : hat(960, 90, 1000)) +
+          (p.hasList ? hat(-50, 530, 1020) : hat(900, -40, 1080)) +
           b(76, 44, p.hasList ? 900 : 900, 0, "ez-pa fit", "Thanks<br>for watching", `font-size:${p.hasList ? 146 : 160}px;line-height:1`) +
           b(84, p.hasList ? 352 : 392, 860, 0, "ez-fx", facts()) +
           (p.hasList ? b(1000, 70, 840, 0, "ez-bd", p.list("", 7)) : "") +

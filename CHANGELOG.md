@@ -9,6 +9,7 @@
   - **easyJet, "Luton straw".** Luton made straw hats for two hundred years. The hat is sewn ring by ring as boarding goes on, and the map is laid in plait. The sim's window is a plain one, no longer a pretend cabin window.
   - **SAS, "Cut in wood".** Edvard Munch sawed his woodblocks into pieces and inked each one separately. The coast is printed that way, a piece at a time while you board, and the big times are wood type. The way flown fills the band of Norwegian, Swedish and Danish flags the aircraft wear.
   - **Finnair, "Knotted".** A ryijy is Finland's knotted rug. A birch grove at night goes up the loom while you board, and the map from above the Pole is knotted too, with the night where it is night now.
+  - The pages are no longer plain white: woven orange for easyJet, a plank for SAS, linen for Finnair.
 
 ## 1.24.2 — 2026-12-24
 

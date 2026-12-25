@@ -106,8 +106,8 @@ export function finnair(p: Kit): Screens {
       V(
         page() +
           b(90, 70, 780, 0, "", `<div class="ay-h1 fit" style="font-size:190px">${x.to}</div><div class="ay-sub fit" style="margin:14px 0 0 8px">${p.fromAt}</div>`) +
-          b(98, 460, 760, 0, "ay-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:760px">${x.count[1]}</b>`) +
-          rug(920, 0, 920, 830, 0.36 + 0.64 * boarded, [40, 70]) +
+          b(98, 430, 760, 0, "ay-cd", `<small>${x.count[0]}</small><b class="fit ct" style="max-width:760px">${x.count[1]}</b>`) +
+          rug(880, 0, 1040, 860, 0.45 + 0.55 * boarded, [0, 76], 1.04) +
           b(0, 900, 1920, 180, "ay-ft") +
           b(98, 936, 1724, 0, "ay-steps", !x.steps.length ? kvs(p.about) : x.steps.map((s, i) => `<span class="${i === x.step ? "on" : i < x.step ? "past" : ""}"><u></u><b>${s[1]}</b><small>${s[0]}</small></span>`).join("")),
       ),
@@ -136,7 +136,7 @@ export function finnair(p: Kit): Screens {
     B: () =>
       V(
         page() +
-          rug(78, 486, 560, 500, 0.62, [560, 400]) +
+          rug(0, 430, 660, 616, 0.72, [480, 284]) +
           b(72, 40, 600, 0, "ay-h1", "Be right<br>back", "font-size:132px;line-height:1.02") +
           b(78, 340, 600, 0, "ay-sub fit", `${x.status}${x.landed ? "" : `${/ing$/.test(x.status) ? "" : ","} to ${x.to}`}`) +
           p.win(724, 60, 1136, 639, "wing.jpg", "ay-win") +
@@ -151,7 +151,7 @@ export function finnair(p: Kit): Screens {
             b(76, 50, 780, 0, "ay-h1 fit", "Thanks<br>for watching", "font-size:112px;line-height:1.02") +
             b(80, 300, 770, 0, "ay-sub fit", said) +
             b(80, 366, 770, 0, "ay-fx", facts()) +
-            rug(80, 580, 770, 290, 1, [130, 470]) +
+            rug(0, 560, 850, 320, 1, [60, 460]) +
             p.gameWindow("ay-win") +
             (p.hasList ? b(900, 628, 960, 0, "ay-bd", p.list()) : b(900, 626, 960, 250, "", p.flown())) +
             b(80, 930, 1780, 0, "ay-tot", total()),
@@ -161,7 +161,7 @@ export function finnair(p: Kit): Screens {
           b(80, 60, p.hasList ? 860 : 860, 0, "ay-h1 fit", "Thanks<br>for watching", `font-size:${p.hasList ? 132 : 144}px;line-height:1.02`) +
           b(86, p.hasList ? 350 : 386, 840, 0, "ay-sub fit", said) +
           b(86, p.hasList ? 424 : 462, 840, 0, "ay-fx", facts()) +
-          (p.hasList ? b(1040, 70, 800, 0, "ay-bd", p.list("", 6)) + rug(86, 640, 1754, 210, 1, [0, 420], 1.754) : rug(1000, 0, 840, 850, 1, [130, 50]) + b(86, 690, 840, 0, "ay-pf", p.prof(840, 130, 1, { top: 30, j: 26 }))) +
+          (p.hasList ? b(1040, 70, 800, 0, "ay-bd", p.list("", 6)) + rug(0, 650, 1920, 220, 1, [0, 1270], 1.92) : rug(980, 0, 940, 860, 1, [40, 40]) + b(86, 690, 840, 0, "ay-pf", p.prof(840, 130, 1, { top: 30, j: 26 }))) +
           b(86, 924, 1754, 0, "ay-tot", total()),
       );
     },

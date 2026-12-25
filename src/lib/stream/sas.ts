@@ -91,7 +91,7 @@ export function sas(p: Kit): Screens {
     const band = `<svg viewBox="0 0 750 10" preserveAspectRatio="none" shape-rendering="crispEdges">${s}</svg>`;
     return `<span class="ss-fl" style="width:${w};height:${h}px">${band}<i style="clip-path:inset(0 ${((1 - done) * 100).toFixed(1)}% 0 0)">${band}</i></span>`;
   };
-  /** The coast as a print. The sun, the boathouse and the sea are always inked; `n` more pieces of three: near range, far range, sky. */
+  /** The coast as a print. The sun, the boathouse and the sea are always inked; `n` more pieces of three: sky, far range, near range. `view` past 760 goes on into the same coast turned round. */
   const print = (l: number, y: number, w: number, h: number, n: number, view = "0 0 760 900") => {
     const on = (k: number) => (n >= k ? "" : ' class="no"');
     return b(
@@ -100,7 +100,7 @@ export function sas(p: Kit): Screens {
       w,
       h,
       "ss-pr",
-      `<svg viewBox="${view}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"><filter id="ss-kn" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter><g filter="url(#ss-kn)"><g fill="#2c84c9"${on(3)}>${coast.sky}</g><g fill="#a8c8dc"${on(2)}>${coast.far}</g><g fill="#1f3a80"${on(1)}>${coast.near}</g><g fill="#1f3a80">${coast.sea}</g><g class="cut"><path d="${n >= 3 ? coast.rays : ""}${n >= 2 ? coast.farCut : ""}${n >= 1 ? coast.nearCut : ""}${coast.waves}"/></g><circle cx="520" cy="190" r="101" class="gap"/><g fill="#e0402a"><circle cx="520" cy="190" r="92"/></g><path d="M250 640V556L306 508 362 556V640z" class="gap hut"/><g fill="#e0402a"><path d="M260 632V560H352V632z"/></g><g fill="#14285f"><path d="M246 562L306 510 366 562 356 570 306 528 256 570z"/><path d="M292 632V588H320V632z"/><path d="M262 634h12v34h-12zM300 634h12v40h-12zM338 634h12v30h-12z"/></g></g></svg>`,
+      `<svg viewBox="${view}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"><filter id="ss-kn" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter><g filter="url(#ss-kn)">${/ 1520 /.test(view) ? `<g transform="translate(1518 0) scale(-1 1)"><g fill="#2c84c9">${coast.sky}</g><g fill="#a8c8dc">${coast.far}</g><g fill="#1f3a80">${coast.near}</g><g fill="#1f3a80">${coast.sea}</g><g class="cut"><path d="${coast.farCut}${coast.nearCut}${coast.waves}"/></g></g>` : ""}<g fill="#2c84c9"${on(1)}>${coast.sky}</g><g fill="#a8c8dc"${on(2)}>${coast.far}</g><g fill="#1f3a80"${on(3)}>${coast.near}</g><g fill="#1f3a80">${coast.sea}</g>${/ 1520 /.test(view) ? `<g fill="#a8c8dc" class="join"><path d="M748 380h24v201h-24z"/></g><g fill="#1f3a80" class="join"><path d="M748 588h24v312h-24z"/></g>` : ""}<g class="cut"><path d="${n >= 1 ? coast.rays : ""}${n >= 2 ? coast.farCut : ""}${n >= 3 ? coast.nearCut : ""}${coast.waves}"/></g><circle cx="520" cy="190" r="101" class="gap"/><g fill="#e0402a"><circle cx="520" cy="190" r="92"/></g><path d="M250 640V556L306 508 362 556V640z" class="gap hut"/><g fill="#e0402a"><path d="M260 632V560H352V632z"/></g><g fill="#14285f"><path d="M246 562L306 510 366 562 356 570 306 528 256 570z"/><path d="M292 632V588H320V632z"/><path d="M262 634h12v34h-12zM300 634h12v40h-12zM338 634h12v30h-12z"/></g></g></svg>`,
     );
   };
   const strip = () =>
@@ -111,7 +111,7 @@ export function sas(p: Kit): Screens {
     S: () =>
       V(
         page() +
-          print(1104, 48, 760, 900, !x.steps.length ? 3 : Math.max(0, Math.min(3, x.step + 1))) +
+          print(1104, 0, 816, 948, !x.steps.length ? 3 : Math.max(0, Math.min(3, x.step + 1))) +
           row(48, 290, 740, 1, x.count[1], say(x.count[0]), "", 270) +
           row(358, 290, 740, 2, x.dep ?? x.a, say(x.from, `${x.dep ? "Departs" : "From"} ${x.a}`, x.gate ? `Gate ${x.gate}` : x.flight), "", 270) +
           row(668, 290, 740, 3, x.arr ?? x.b, say(x.to, `${x.arr ? "Arrives" : "To"} ${x.b}`, x.type), "", 270) +
@@ -170,7 +170,7 @@ export function sas(p: Kit): Screens {
         page() +
           b(56, 40, 900, 0, "ss-hx fit", "Thanks<br>for watching", `font-size:${p.hasList ? 148 : 160}px`) +
           b(62, p.hasList ? 356 : 390, 860, 0, "ss-fx", facts()) +
-          (p.hasList ? print(56, 566, 860, 360, 3, "0 332 760 318") + b(1000, 62, 860, 0, "ss-bd", p.list("", 6)) : print(1000, 48, 864, 880, 3)) +
+          (p.hasList ? print(56, 566, 1808, 356, 3, "0 392 1520 300") + b(1000, 62, 860, 0, "ss-bd", p.list("", 6)) : print(1000, 0, 920, 930, 3)) +
           (x.eta && !p.hasList ? row(660, 250, 860, 1, x.eta, "") : "") +
           foot(total(), 960),
       );
