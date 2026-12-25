@@ -399,20 +399,11 @@ def rope(d, x, y0, y1, w, Z):
 
 
 def hoist():
-    """The canvas sleeve down the side of the flag, 100 x 1100: the flag is the middle 900. The rope runs through it, a toggle at the top."""
+    """The canvas sleeve down the side of the flag, 100 x 1100: the flag is the middle 900. The rope runs through it."""
     W, H, Z = 100, 1100, 3
     im = Image.new("RGBA", (W * Z, H * Z), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     rope(d, 30, 0, 1100, 17, Z)
-    # the toggle: turned ash, a groove for the rope
-    for i in range(-24, 25):
-        t = i / 24
-        half = 9.5 - 2.5 * t * t - (3.4 if abs(t) < 0.16 else 0)
-        c = tone((186, 134, 78), (0.78 if abs(t) < 0.16 else 1.0) * (1 - 0.1 * abs(t)))
-        yy = 58
-        for q in range(-12, 13):
-            s = q / 12
-            d.rectangle([(30 + i * 1.25) * Z, (yy + s * half) * Z, (30 + i * 1.25 + 1.3) * Z, (yy + s * half + 1) * Z], fill=tone(c, 1.16 - 0.55 * max(0, s) - 0.2 * max(0, -s - 0.5)) + (255,))
     im = im.resize((W, H), Image.LANCZOS)
     x, y, k = cloth(84, 900, 2, 17)
     ink = np.array((236, 229, 212.0))
