@@ -901,6 +901,28 @@ async function run() {
             ? pass("gate feed: a page reloaded in flight takes OUT and OFF from OFP Tower's summary; its own times win; a landed summary (maybe the last flight's), day-old times and times after the landing this page saw aren't used")
             : fail(`gate feed: summary times ${JSON.stringify([a.stamps, b.stamps, c === st0, d.stamps.out])}`);
         }
+        // 1.24.9: a page loaded after the landing: at the destination, this route's landed summary is this flight
+        {
+          const T = 1_800_000_000_000, A = { lat: 50.033, lon: 8.571, icao: "EDDF" }, B = { lat: 39.489, lon: -0.482, icao: "LEVC" }, C = { lat: 51.47, lon: -0.46, icao: "EGLL" };
+          const smp = (p, x = {}) => core.toSample({ lat: p.lat, lon: p.lon, alt: 240, gs: 0, onGround: true, engines: [false, false], parkBrake: true, ...x }, T);
+          const sum = { origin: "EDDF", destination: "LEVC", flightNumber: "DLH64U", callsign: null, out: T - 172 * 6e4, off: T - 160 * 6e4, on: T - 11 * 6e4, in: T - 4 * 6e4, fpm: -290, tdSim: null, peakG: 1.2, bounces: 0, skips: 0, complete: true };
+          const go = (p, ctx, x = {}, s = sum, st = core.startState()) => core.withSummaryTimes(core.step(st, smp(p, x), ctx), s, T, ctx);
+          const r = go(B, { from: A, to: B });
+          // the flight came after the first reading, and the aircraft was thought to be at its gate
+          const late = go(B, { from: A, to: B }, {}, sum, core.step(core.startState(), smp(B), {}));
+          const taxi = go(B, { from: A, to: B }, { gs: 12, engines: [true, true], parkBrake: false }, { ...sum, in: null, complete: false });
+          const held = core.step(taxi, { ...smp(B, { engines: [true, true], parkBrake: false }), t: T + 5000 }, { from: A, to: B });
+          const inn = core.step(taxi, { ...smp(B), t: T + 60_000 }, { from: A, to: B });
+          // the next flight's gate, its way back, another route's or an old summary, a next flight begun, one seen off by this page: not this landing
+          const no = [
+            go(B, { from: B, to: C }), go(A, { from: A, to: B }), go(B, { from: C, to: B }), go(B, { from: A, to: B }, {}, { ...sum, on: T - 2 * 86_400_000, in: null }),
+            go(B, { from: A, to: B }, {}, sum, { ...core.startState(), flights: 1 }), go(B, { from: A, to: B }, { gs: 5 }, { ...sum, in: T - 20 * 6e4 }), go({ lat: 45, lon: 4 }, { from: A, to: B }, { onGround: false, gs: 400, alt: 30_000 }),
+          ];
+          const ok = [r, late].every((s) => s.phase === "gate" && s.stage !== "ready" && s.stamps.on === sum.on && s.stamps.in === sum.in && s.stamps.off === sum.off && s.stamps.landingRate === -290) &&
+            taxi.phase === "taxiIn" && taxi.stamps.on === sum.on && taxi.stamps.in == null && held.phase === "taxiIn" && inn.phase === "gate" && inn.stamps.in === T + 60_000 && no.every((s) => s.stamps.on == null);
+          ok ? pass("gate feed: a page loaded after the landing takes it from OFP Tower's summary, parked or taxiing in; not at the next flight's gate, nor from another route's, an old one or once a next flight has begun")
+            : fail(`gate feed: loaded after the landing ${JSON.stringify([r, late, taxi, held, inn].map((s) => [s.phase, s.stamps]))} | ${no.map((s) => s.stamps.on == null)}`);
+        }
         // 1.18.1: the PMDG 777 (OFP Tower 1.18.0 sends its SDK figures on each sample as "pmdg")
         {
           const pm = { flt: "SVA802", crzFt: 33000, v1: 152, vr: 158, v2: 164, toFlaps: 15, vref: 142, ldgFlaps: 30, thrLim: "CLB 1", todNm: 1820.4, destNm: 2493.1, perfDone: true, flaps: 0, gearDown: false, speedbrake: 0, autobrake: 1, ap: true, at: true, lnav: true, vnav: false, mcpAlt: 33000, mcpHdg: 90, mcpSpd: 0.84, apu: false, chocks: false, fuelKg: 61234, lights: { land: false, taxi: false, strobe: true, nav: true, logo: false, wing: false, rwyTurnoff: false }, doorsAll: [1, 1], junk: { x: 1 } };
@@ -2665,6 +2687,11 @@ async function run() {
             : [...Array(5).fill([0, { ...G, gs: 0 }]), ...Array(5).fill([0.001, { ...G, gs: 140 }]), ...Array.from({ length: 200 }, (_, i) => [0.05 + i * 1e-4, { ...A, gs: 400, alt: 5000 + i * 160, indAlt: 5000 + i * 160, vs: 2200 }]), ...Array(200).fill([0.6, { ...A, gs: 451, alt: 37_000, indAlt: 37_000 }]), ...Array.from({ length: 60 }, (_, i) => [0.75, { ...A, gs: 440, alt: 37_000 - i * 40, indAlt: 37_000 - i * 40, vs: -2200 }])];
           l.forEach(([k, v], i) => send({ type: "sample", ...v, lat: AP[o][0] + (AP[d][0] - AP[o][0]) * k, lon: AP[o][1] + (AP[d][1] - AP[o][1]) * k, zulu: ((Date.now() - (l.length - i) * 1000) % 864e5) / 1000 }));
         }
+        // 1.24.9: loaded after the flight: the summary, then the aircraft parked at the destination
+        if (state === "over") {
+          send({ type: "summary", v: 1, flight: { origin: o, destination: d, flightNumber: "DLH64U", callsign: null }, times: { out: now - 172 * 6e4, off: now - 160 * 6e4, on: now - 11 * 6e4, in: now - 4 * 6e4 }, runways: { departure: "18", arrival: "30" }, landing: { fpm: -290 }, fuel: {}, complete: true });
+          send({ type: "sample", lat: AP[d][0], lon: AP[d][1], alt: 240, gs: 0, hdg: 300, vs: 0, wind: [300, 8], onGround: true, engines: [false, false], beacon: false, parkBrake: true, zulu: (now % 864e5) / 1000 });
+        }
         // 1.24.3: the stands of the airport the aircraft is at, and a flight up to the approach, the taxi in or the gate
         const here = state === "gate" ? o : d;
         send({ type: "stands", airport: here, stands: [{ name: state === "gate" ? "24" : "B42", lat: AP[here][0], lon: AP[here][1], radius: 20 }] });
@@ -2968,6 +2995,22 @@ async function run() {
       const v = Object.fromEntries((night.r ?? []).map(([n, a]) => [n, a])), d = Object.fromEntries((dusk.r ?? []).map(([n, a]) => [n, a]));
       const ok = v.London > 0.9 && v.Paris > 0.9 && v.Milan > 0.9 && v.Sahara < 0.05 && v.Alps < 0.3 && v.Lozere < 0.3 && v.Budapest > 0.4 && noon.r === null && d.London === 0 && d.Paris === 0 && d.Budapest > 0 && [night, noon, dusk].every((s) => !s.errs.length);
       ok ? pass("stream designs: at full night Wizz Air's tiles are as bright as the ground behind them is lit (London, Paris and Milan full, the Sahara dark), none by day or in the dusk") : fail(`stream designs: city lights ${JSON.stringify({ night, noon, dusk })}`);
+    }
+    // 1.24.9: each page loaded fresh after the flight has landed shows it landed, not about to leave
+    {
+      const jobs = [["start", "livery"], ["preview", "livery"], ["brb", "livery"], ["ending", "livery"], ["flying", "livery.rtr"], ["flying", "livery.icon"], ...["pass", "poster", "chart", "light", "classic", "swiss"].flatMap((d) => [["flying", d], ["preview", d], ["brb", d], ["ending", d]])], bad = [];
+      const todo = [...jobs];
+      await Promise.all([0, 1, 2, 3].map(async () => {
+        for (let j; (j = todo.shift()); ) {
+          const o = await open("lh", "over", `scene=${j[0]}&sd=${j[1]}`);
+          await o.page.waitForFunction(() => /B42/.test(document.querySelector(".sd")?.innerText ?? ""), null, { timeout: 5000 }).catch(() => {});
+          const t = await o.page.evaluate(() => document.querySelector(".sd").innerText.replace(/\s+/g, " "));
+          // the Boarding pass has the gate or the stand time, and its own schedule
+          if (/Departs|Departed|Boarding,|Boarding to/i.test(t) || (j[1] !== "pass" && /Off blocks/i.test(t)) || (j[0] !== "start" && (!/290|Landed \d/.test(t) || !/B42|On stand \d/i.test(t))) || o.errors.length) bad.push(`${j.join(" ")}: ${t.slice(0, 200)} ${o.errors.join()}`);
+          await o.ctx.close();
+        }
+      }));
+      bad.length ? fail(`stream designs: loaded after the landing ${bad.length} of ${jobs.length}: ${bad.slice(0, 6).join(" | ")}`) : pass(`stream designs: a page loaded after the flight shows it landed, with its gate and touchdown (${jobs.length} pages)`);
     }
     // a long name shrinks on the Boarding pass instead of running into the countdown
     {

@@ -540,6 +540,7 @@ export interface Place {
   lon: number;
   /** Field elevation (ft), when known. */
   elev?: number | null;
+  icao?: string;
 }
 
 export interface FlightContext {
@@ -1125,9 +1126,9 @@ const rwy = (v: unknown) => {
  * 1.18.2: a page opened (or reloaded) after take-off didn't see the off-blocks or the take-off: OFP
  * Tower's summary has them. Its OUT and OFF fill the ones this page doesn't have (never replace
  * one it saw), when they're from the last day and not ahead of the latest reading, and only while
- * the summary has no landing (a landed one may be the previous flight's).
+ * the summary has no landing (a landed one may be the previous flight's: see arrivedBySummary).
  */
-export function withSummaryTimes(st: FlightState, sum: FlightSummary | null, now: number): FlightState {
+export function withSummaryTimes(st: FlightState, sum: FlightSummary | null, now: number, ctx: FlightContext = {}): FlightState {
   // 1.22.3: an OUT or OFF at or after this page's landing can't be this flight's (OFP Tower started mid-flight
   // takes the landing's contact for off-blocks and its bounce for a take-off); one taken before the page saw
   // the landing is dropped once it does (this page's own never comes after its landing)
@@ -1136,13 +1137,45 @@ export function withSummaryTimes(st: FlightState, sum: FlightSummary | null, now
     st = { ...st, stamps: { ...st.stamps, out: st.stamps.out != null && st.stamps.out >= on - 2_000 ? null : st.stamps.out, off: st.stamps.off != null && st.stamps.off >= on - 2_000 ? null : st.stamps.off } };
   }
   // a landed or finished summary may be the last flight's, while this page is at the gate for the next
-  if (!sum || sum.on != null || sum.complete) return st;
+  if (sum?.on != null) return arrivedBySummary(st, sum, ctx);
+  if (!sum || sum.complete) return st;
   // 1.22.2: nor a time after the landing this page saw (OFP Tower started mid-flight took a bounce for a take-off)
   const ok = (t: number | null): t is number => t != null && t <= now + 60_000 && now - t < 86_400_000 && (on == null || t < on - 2_000);
   const out = st.stamps.out ?? (ok(sum.out) ? sum.out : null);
   const off = st.stamps.off ?? (ok(sum.off) && (out == null || sum.off >= out) ? sum.off : null);
   if (out === st.stamps.out && off === st.stamps.off) return st;
   return { ...st, stamps: { ...st.stamps, out, off } };
+}
+
+/**
+ * 1.24.9: a page opened (or reloaded) after the landing saw none of the flight: the aircraft is on the ground at
+ * the destination, and OFP Tower's summary has this route's landing. It is that flight, landed, with the summary's
+ * times and touchdown. Never at the departure airport (the last flight's summary, at the gate for the next one), nor
+ * once this page saw a flight off or a next one begin.
+ */
+function arrivedBySummary(st: FlightState, sum: FlightSummary, ctx: FlightContext): FlightState {
+  const s = st.last;
+  if (!s || sum.on == null || st.stamps.on != null || st.stamps.off != null || st.flights || !grounded(s, ctx)) return st;
+  if (st.stamps.out != null && st.stamps.out <= sum.on) return st;
+  if (sum.on > s.t + 60_000 || s.t - sum.on > 86_400_000) return st;
+  const { from, to } = ctx;
+  if (!to || distNm(s, to) >= ARRIVED_NM || (from && distNm(s, from) < ARRIVED_NM)) return st;
+  const other = (a: string | null, b: Place | null | undefined) => a != null && b?.icao != null && a !== b.icao;
+  if (other(sum.origin, from) || other(sum.destination, to)) return st;
+  const moving = s.gs >= RULE.moving;
+  // rolling again long after it parked: the next flight
+  if (moving && sum.in != null && s.t - sum.in >= RULE.turnaround) return st;
+  const parked = sum.in != null || (!moving && !!s.engines?.length && s.engines.every((e) => !e) && s.parkBrake !== false);
+  const phase: FlightPhase = parked ? "gate" : "taxiIn";
+  return {
+    ...st,
+    phase,
+    stage: STAGE_OF[phase],
+    airborne: true,
+    stamps: { ...st.stamps, out: sum.out, off: sum.off, on: sum.on, in: sum.in, landingRate: sum.fpm, tdSim: sum.tdSim, bounces: sum.bounces, skips: sum.skips, peakG: sum.peakG },
+    entered: { landed: sum.on, [phase]: sum.in ?? s.t },
+    endCtx: { from: from ?? null, to },
+  };
 }
 
 /** A "summary" message, checked field by field; null when it isn't one. */

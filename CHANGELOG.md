@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.9 — 2026-12-26
+
+- **A page refreshed after the landing keeps the finished flight.** Flying, BRB and Flight Preview went back to the flight before departure when their page was loaded again at the destination, although OFP Tower had sent the landing. They now show the gate, the runway, the touchdown and the landing time again, during the taxi in too. The next flight still starts afresh.
+
 ## 1.24.8 — 2026-12-26
 
 - **The radio names en-route stations.** Without SayIntentions, the stream designs only named a VATSIM station at your departure or destination, so a centre such as LECB RN CTR over Spain had no name. Now it is the nearest station on the frequency that the aircraft can hear, by VATSIM's list of transmitters. When only a far one uses the frequency, no name shows.
