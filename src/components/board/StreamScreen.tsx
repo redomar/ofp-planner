@@ -146,10 +146,10 @@ function signOf(p: Props, x: StreamFacts): Sign | null {
   const td = fms?.fms ? fms : null;
   const lf = liveFacts(p.flight, p.state, live, p.now, plan, p.mcdu ?? null, p.probe ?? null);
   const m = momentOf({ ...p, td, toGo: lf.toGo, arrives: lf.arrives });
-  const rwy = m && /^RWY /.test(m.tag) ? `runway ${m.tag.slice(4)}` : null;
+  const runway = m && /^RWY /.test(m.tag) ? m.tag.slice(4) : null;
   switch (m?.kind) {
     case "m_airborne":
-      return { title: "Taken off", detail: `from ${x.from}${rwy ? `, ${rwy}` : ""}`, way: -1 };
+      return { title: "Taken off", detail: `from ${x.from}`, runway, way: -1 };
     case "m_cruise":
       return { title: "Cruising", detail: `at ${x.big}`, way: 0 };
     case "m_tdwarn":
@@ -157,9 +157,9 @@ function signOf(p: Props, x: StreamFacts): Sign | null {
     case "m_descent":
       return { title: "Top of descent", detail: `now down to ${x.to}`, way: 1 };
     case "m_approach":
-      return { title: "On approach", detail: `to ${x.to}${rwy ? `, ${rwy}` : ""}`, way: 1 };
+      return { title: "On approach", detail: `to ${x.to}`, runway, way: 1 };
     case "m_goaround":
-      return { title: "Going around", detail: rwy ?? `at ${x.to}`, way: -1 };
+      return { title: "Going around", detail: `at ${x.to}`, runway, way: -1 };
     case "m_onblocks":
       return { title: "On stand", detail: `in ${x.to}`, way: 0 };
   }
