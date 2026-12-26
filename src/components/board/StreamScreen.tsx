@@ -218,7 +218,7 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   const flying = p.scene === "flying";
   const quiet = useQuiet(p.live?.last);
   const heard = flying && sd.radio !== "off" ? (p.sample ? EXAMPLE_RADIO : radioNow(p.live?.last?.radio)) : null;
-  const named = useStationAt(heard && !heard.station ? heard.freq : null, [p.flight.from.icao, p.flight.to.icao]);
+  const named = useStationAt(heard && !heard.station ? heard.freq : null, [p.flight.from.icao, p.flight.to.icao], p.live?.last ?? null);
   const radio = heard && { ...heard, station: heard.station ?? named, tx: heard.tx && !quiet, rx: heard.rx && (!quiet || !!p.sample) };
   const x = streamFacts(p.scene, { radio, flight: p.flight, state: p.state, now: p.now, wx: p.wx, live: p.live, plan: p.plan ?? null, summary: p.summary ?? null, probe: p.probe ?? null, mcdu: p.mcdu ?? null, kept, lists });
   const sign = p.sample ? (p.sign ?? null) : flying && sd.signs && !quiet ? signOf(p, x) : null;

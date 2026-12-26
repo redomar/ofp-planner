@@ -96,6 +96,8 @@ export function replaySource(path: string, rate: number, h: SourceHandlers, hold
 /* ---------- VATSIM: the public data feed (read only) ---------- */
 
 export const VATSIM_URL = "https://data.vatsim.net/v3/vatsim-data.json";
+/** Where everyone's radio transmitters are. */
+export const VATSIM_SITES_URL = "https://data.vatsim.net/v3/transceivers-data.json";
 
 interface VatsimPilot {
   cid: number;

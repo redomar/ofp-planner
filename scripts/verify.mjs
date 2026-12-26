@@ -1185,9 +1185,22 @@ async function run() {
           const none = core.toSample({ lat: 51, lon: 0, alt: 3000, xpdr: { mode: "ALT", code: "7000" } }, 1e12);
           const vat = { controllers: [{ callsign: "EGPX_CTR", frequency: "135.525" }, { callsign: "ENBR_APP", frequency: "121.200" }, { callsign: "EGPH_APP", frequency: "121.200" }, { callsign: "EGPH_OBS", frequency: "199.998" }], atis: [{ callsign: "EGPH_ATIS", frequency: "131.355" }] };
           const c = lk.lookFrom("cinematic.d60");
+          // 1.24.8: by the transmitters, the nearest that can be heard; far away, no position or no transmitters: no name
+          const tx = (callsign, mhz, ...at) => ({ callsign, transceivers: at.map(([latDeg, lonDeg]) => ({ frequency: Math.round(mhz * 1e6) + 7, latDeg, lonDeg, heightMslM: 100 })) });
+          const sites = vs.sitesFrom([tx("EGPX_CTR", 135.525, [55.9, -3.4]), tx("EGPH_APP", 121.2, [55.95, -3.36]), tx("ENBR_APP", 121.2, [60.3, 5.2]), tx("EGPH_ATIS", 131.355, [55.95, -3.36]), tx("LECB_RN_CTR", 119.665, [41.3, 2.0], [39.5, 2.9], [38.3, -0.6]), tx("UNKL_GND", 121.9, [56.2, 92.5]), tx("LIRF_E_GND", 121.9, [41.8, 12.3]), tx("LFFF_CTR", 121.5, [41, 0]), { callsign: 5 }, null]);
+          const air = { controllers: [["LECB_RN_CTR", "119.665"], ["UNKL_GND", "121.900"], ["LIRF_E_GND", "121.900"], ["ZZZZ_CTR", "130.100"], ["LFFF_CTR", "128.000"]].map(([callsign, frequency]) => ({ callsign, frequency })), atis: [] };
+          const on1 = (f, lat, lon, alt = 37_000, d = air, home = ["EDDF", "LEVC"]) => vs.vatsimStation(d, f, home, { lat, lon, alt }, sites);
+          const range =
+            on1("119.665", 41, 0) === "LECB RN CTR" && on1("119.665", 50, 8.5) === null && on1("119.665", 41, -3, 500) === null &&
+            on1("121.900", 41.81, 12.31, 20) === "LIRF E GND" && on1("121.900", 56.21, 92.51, 20) === "UNKL GND" && on1("121.900", 41, 0) === null &&
+            on1("130.100", 41, 0) === null && on1("128.000", 41, 0) === null && vs.vatsimStation(air, "119.665", ["EDDF"], null, sites) === null && vs.vatsimStation(air, "119.665", ["LECB"]) === "LECB RN CTR" &&
+            on1("121.200", 55.9, -3.4, 3000, vat) === "EGPH APP" && on1("121.200", 60.2, 5, 3000, vat) === "ENBR APP" &&
+            vs.sitesWanted(air, "130.100", [], sites).join() === "ZZZZ_CTR" && !vs.sitesWanted(air, "119.665", [], sites).length && !vs.sitesWanted(air, "119.665", ["LECB"], null).length && !vs.sitesWanted(air, "121.500", [], null).length;
+          range ? pass("gate feed: a VATSIM station en route is named by its transmitters: the nearest in range, none when only a far one has the frequency") : fail(`gate feed: station by range ${JSON.stringify([on1("119.665", 41, 0), on1("119.665", 50, 8.5), on1("121.900", 41.81, 12.31, 20), on1("121.900", 41, 0), on1("121.200", 60.2, 5, 3000, vat)])}`);
+          const at = { lat: 55.9, lon: -3.4, alt: 5000 };
           const ok =
             on.xpdrIdent === true && none.xpdrIdent == null &&
-            vs.vatsimStation(vat, "135.525") === "EGPX CTR" && vs.vatsimStation(vat, "121.200", ["EGPH", "LFBO"]) === "EGPH APP" && vs.vatsimStation(vat, "131.355") === "EGPH ATIS" &&
+            vs.vatsimStation(vat, "135.525", [], at, sites) === "EGPX CTR" && vs.vatsimStation(vat, "135.525") === null && vs.vatsimStation(vat, "121.200", ["EGPH", "LFBO"]) === "EGPH APP" && vs.vatsimStation(vat, "131.355", [], at, sites) === "EGPH ATIS" &&
             vs.vatsimStation(vat, "118.000") === null && vs.vatsimStation(vat, "121.500") === null && vs.vatsimStation(null, "135.525") === null &&
             c?.dark === 60 && lk.lookTo(c) === "cinematic.d60" && lk.lookTo(lk.lookFrom("cinematic")) === "cinematic" && lk.overSim([c]) &&
             // 1.22.9–1.22.11: the HUD's other sources and options read back as written; the traffic looks' "flap" stays their style
@@ -2623,7 +2636,7 @@ async function run() {
     }
     const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797], EGGW: [51.8747, -0.3683], LHBP: [47.4369, 19.2556] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], rj: ["RJA", "111", "OJAI", "EGLL", "B789", 2000], wz: ["WZZ", "2206", "EGGW", "LHBP", "A21N", 800], w4: ["WMT", "2206", "EGGW", "LHBP", "A21N", 800], w9: ["WUK", "2206", "EGGW", "LHBP", "A21N", 800], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
-    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined, utc = null } = {}) => {
+    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined, utc = null, vatsim = null } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
       const now = utc ?? Date.now();
       const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
@@ -2636,7 +2649,7 @@ async function run() {
       await ctx.addInitScript(SEED);
       if (utc) await ctx.clock.setFixedTime(utc);
       await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
-      await ctx.route(/vatsim\.net|ivao\.aero/, (r) => r.abort()); // the real traffic would come and go in the lists
+      await ctx.route(/vatsim\.net|ivao\.aero/, (r) => (vatsim && r.request().url().includes("vatsim") ? r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(vatsim(r.request().url())) }) : r.abort())); // the real traffic would come and go in the lists
       const said = [];
       await ctx.routeWebSocket(/localhost:47800/, (ws) => {
         const send = (m) => ws.send(JSON.stringify(m));
@@ -3020,6 +3033,18 @@ async function run() {
       await none.ctx.close();
       if (v.text || v.own) bad.push(`without a radio: ${JSON.stringify(v)}`);
       bad.length ? fail(`stream designs: the radio ${bad.join(" | ")}`) : pass("stream designs: the radio is in the strip, on its own line at the other edge, in the top right corner, or off, in every design; TX lit while the push-to-talk is held; nothing without OFP Tower's radio; the strip a tenth smaller, or full size");
+      // 1.24.8: no name from OFP Tower: VATSIM's station in range, its transmitters asked for once; none when only a far one is on
+      const enroute = async (scene, callsign, lat, lon) => {
+        let asked = 0;
+        const vatsim = (u) => (/transceivers/.test(u) ? (asked++, [{ callsign, transceivers: [{ id: 0, frequency: 119665000, latDeg: lat, lonDeg: lon, heightMslM: 50 }] }]) : { pilots: [], controllers: [{ callsign, frequency: "119.665" }], atis: [] });
+        const o = await open("u2", "cruise", scene, { vatsim, radio: { radio: { com1: { freq: "119.665", txSel: true, rxSel: true }, com2: null, ptt: false, rx: { vatsim: true } } } });
+        await o.page.waitForTimeout(2500);
+        const t = await o.page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
+        await o.ctx.close();
+        return `${/119\.?665/.test(t)},${/LECB RN CTR/i.test(t)},${asked}`;
+      };
+      const names = await Promise.all([enroute("scene=flying&sd=livery", "LECB_RN_CTR", 41.3, 2), enroute("scene=flying&sd=livery.rtr", "LECB_RN_CTR", 41.3, 2), enroute("scene=flying&sd=livery", "LECB_RN_CTR", 25, 55), enroute("scene=flying&sd=livery", "EGKK_APP", 25, 55)]);
+      names.join(" ") === "true,true,1 true,true,1 true,false,1 true,false,0" ? pass("stream designs: an en-route VATSIM station is named when it is in range, its transmitters fetched once; a far one isn't") : fail(`stream designs: en-route station ${names.join(" ")}`);
       // the link gone quiet: nobody is talking any more. A pop-up coming in doesn't start the step's sign again
       const quiet = async () => {
         const o = await open("u2", "cruise", "scene=flying&sd=livery", { radio: RADIO });
