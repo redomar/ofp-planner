@@ -93,8 +93,11 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
   const replayCtx = source === "replay" ? ctxKey : "";
   const key = `${source}|${rec}|${rate}|${who}|${port}|${at}|${fit}|${replayCtx}`;
   const ctxRef = useRef<FlightContext>(ctx);
+  // the summary read again, for a flight that loads after the aircraft's last reading (a paused sim sends no more)
+  const again = useRef<(() => void) | null>(null);
   useEffect(() => {
     ctxRef.current = JSON.parse(ctxKey);
+    again.current?.();
   }, [ctxKey]);
   // what the running source has said, tagged with its key: a new source or flight starts over,
   // without an extra render (and nothing at all happens on the clock)
@@ -143,7 +146,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       else if (source === "auto" && Date.now() - linkAt < 10_000) return;
       const s = withBurn(raw);
       const flights = st.flights ?? 0;
-      st = withSummaryTimes(step(st, s, ctxNow()), lastSum, s.t);
+      st = withSummaryTimes(step(st, s, ctxNow()), lastSum, s.t, ctxNow());
       // 1.22.16: the next flight: its own flown line, not the last one's carried on
       if ((st.flights ?? 0) !== flights) {
         trail = [];
@@ -185,7 +188,7 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       vatsimKey = key;
       const leg = (id: string, x: { lat: number; lon: number }) => ({ id, lat: x.lat, lon: x.lon, via: null, kind: null, flags: [], alt: null, pseudo: false, missed: false, turn: null, eta: null, wind: null, passed: false });
       setPlan({ ...p, legs: a && b ? [leg(p.origin, a), leg(p.destination, b)] : [] });
-      if (a && b) planCtx = { from: { lat: a.lat, lon: a.lon, elev: a.elevFt }, to: { lat: b.lat, lon: b.lon, elev: b.elevFt }, cruiseFt: p.cruiseFt };
+      if (a && b) planCtx = { from: { lat: a.lat, lon: a.lon, elev: a.elevFt, icao: p.origin }, to: { lat: b.lat, lon: b.lon, elev: b.elevFt, icao: p.destination }, cruiseFt: p.cruiseFt };
     };
     const setPlan = (p: FlightPlan) =>
       setFeed((f) => {
@@ -202,19 +205,25 @@ export function useFlightFeed(cfg: FeedConfig, ctx: FlightContext, places: Map<s
       const first = p.legs.find((l) => !l.missed);
       const last = [...p.legs].reverse().find((l) => !l.missed);
       planCruise = p.cruiseFt;
-      planCtx = first && last ? { from: { lat: first.lat, lon: first.lon }, to: { lat: last.lat, lon: last.lon } } : {};
+      planCtx = first && last ? { from: { lat: first.lat, lon: first.lon, icao: p.origin }, to: { lat: last.lat, lon: last.lon, icao: p.destination } } : {};
       setFeed((f) => {
         const base = f.key === k ? f : { ...NO_FEED, key: k };
         return { ...base, key: k, plan: p, planAt: newRoute ? Date.now() : (base.planAt ?? Date.now()) };
       });
+      readAgain();
     };
     // 1.18.2: OFP Tower's out/off times fill the ones a page opened mid-flight missed
     let lastSum: FlightSummary | null = null;
+    const readAgain = () => {
+      const before = st;
+      st = withSummaryTimes(st, lastSum, st.last?.t ?? Date.now(), ctxNow());
+      if (st !== before) put({ state: st });
+    };
+    again.current = readAgain;
     const onSummary = (sum: FlightSummary) => {
       lastSum = sum;
-      const before = st;
-      st = withSummaryTimes(st, sum, st.last?.t ?? Date.now());
-      put(st !== before ? { summary: sum, state: st } : { summary: sum });
+      put({ summary: sum });
+      readAgain();
     };
     let probe: ProbeValues | null = null;
     let pages: McduPage[] = [];
