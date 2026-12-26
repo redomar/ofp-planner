@@ -15,7 +15,10 @@ import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type
 import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
 import { altText, liveFacts, planOf } from "./GateViews";
 
-const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay", RJA: "rj" };
+const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay", RJA: "rj", WZZ: "wz", WMT: "wz", WUK: "wz" };
+/** Wizz Air's flight number with the code of the airline that flies it (Malta W4, UK W9): the data has W6 for all three. A code typed on the board stays. */
+const WIZZ: Record<string, string> = { WMT: "W4", WUK: "W9" };
+export const flightCode = (no: string, callsign: string | null | undefined, typed: string) => (typed ? no : no.replace(/^W6\b/, WIZZ[callsign?.slice(0, 3) ?? ""] ?? "W6"));
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
 const n = (v: number) => Math.round(v).toLocaleString("en-GB");
 const level = (ft: number) => (ft >= 10_000 ? `FL${String(Math.round(ft / 100)).padStart(3, "0")}` : `${n(ft)} ft`);
@@ -146,7 +149,7 @@ export function streamFacts(scene: StreamScene, i: FactsInput): StreamFacts {
   return {
     air: AIR[op] ?? null,
     airline: f.airline,
-    flight: f.flightNo,
+    flight: flightCode(f.flightNo, f.callsign, g.ac),
     callsign: f.callsign,
     type: info?.model ? [info.maker, info.model].filter(Boolean).join(" ") : (f.typeName ?? f.types[0] ?? null),
     reg: g.reg || f.reg || null,

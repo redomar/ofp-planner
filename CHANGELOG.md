@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.7 — 2026-12-26
+
+- **Wizz Air has stream pages of its own in Livery: "Roofs of Budapest".** The great roofs of Budapest wear glazed tiles, fired by Zsolnay in Pécs. The pages have such a roof in the aircraft's pink, violet and blue. The sun moves across it as boarding and the flight go on, and the glaze shines where it falls. The way flown is a course of small tiles, and the land on the map is roofed too: it shines where it is day right now, and goes dark through the dusk to the night. Where it is full night the tiles light up again, each one as much as the ground behind it is lit on NASA's picture of the Earth at night. No logo or airline lettering is copied.
+- **W6, W4 and W9 differ a little.** Wizz Air (Hungary) has a green diamond in its roof, Wizz Air Malta an eight-pointed star in honey, and Wizz Air UK a pale blue zigzag. The page goes by the flight's callsign (WZZ, WMT, WUK) and shows that airline's code in the flight number. A code you typed on the board stays.
+- Wizz Air also has its own colours in Classic, Classic light touch and Swiss.
+
 ## 1.24.6 — 2026-12-25
 
 - **TX and RX fit in the strip.** In the airline designs they were cut off at its top and bottom edge.

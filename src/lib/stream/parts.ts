@@ -6,7 +6,7 @@
 
 /** Label, value, unit, and for a wind the way it blows (degrees from the nose). A list never holds a missing value: the field is left out. */
 export type Field = [string, string, string?, number?];
-export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj";
+export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj" | "wz";
 export type LatLon = [number, number];
 
 export interface BoardLine {
@@ -134,6 +134,8 @@ export interface DrawOptions {
   credits: boolean;
   /** The map's outline, when it isn't the Europe one: drawn for this route (world.ts). */
   proj?: Projection;
+  /** Wizz Air's city lights: a picture of the lit tiles, and where it lies on the outline. */
+  lights?: { url: string; x: number; y: number; w: number; h: number } | null;
 }
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -213,6 +215,46 @@ export function xy([la, lo]: LatLon, m: Projection = EUROPE): [number, number] {
   const k = m.k * Math.sqrt(2 / Math.max(1e-6, 1 + Math.sin(p) * Math.sin(a) + Math.cos(p) * Math.cos(a) * Math.cos(l)));
   return [m.ox + k * Math.cos(a) * Math.sin(l), m.oy - k * (Math.cos(p) * Math.sin(a) - Math.sin(p) * Math.cos(a) * Math.cos(l))];
 }
+/** The point under the sun (to about a degree). */
+export function sunAt(utc: number): LatLon {
+  const d = new Date(utc),
+    day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5;
+  return [-23.44 * Math.cos(((day + 10) / 365.25) * 2 * Math.PI) || 0.01, 180 - ((utc % 864e5) / 864e5) * 360];
+}
+/** The part of a picture where the sun is lower than `alt` degrees, as a path (fill-rule evenodd). */
+export function duskPath(utc: number, alt: number, m: Projection = EUROPE): string {
+  const [la, lo] = sunAt(utc),
+    // round the point opposite the sun
+    a = -la * D,
+    l = lo + 180;
+  // the far side of the globe from the picture's middle is all round its edge: when that is dark, the curve is the hole of day
+  const off = Math.acos(Math.max(-1, Math.min(1, Math.sin(-m.la * D) * Math.sin(a) + Math.cos(m.la * D) * Math.cos(a) * Math.cos((m.lo + 180 - l) * D))));
+  const far = off < (90 + alt) * D;
+  // a curve through that very point has no inside: keep it most of a degree away (nobody sees that)
+  const r = far ? Math.max((90 + alt) * D, off + 0.7 * D) : Math.min((90 + alt) * D, off - 0.7 * D);
+  let edge = "",
+    was: [number, number] | null = null;
+  const add = (x: number, y: number) => (edge += `${edge ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`);
+  // every three degrees; every half near the far side, where a step goes a long way round the edge
+  for (let i = 0; i <= 720; i++) {
+    const q = (i / 2) * D,
+      s = Math.asin(Math.sin(a) * Math.cos(r) + Math.cos(a) * Math.sin(r) * Math.cos(q)),
+      [x, y] = xy([s / D, l + Math.atan2(Math.sin(q) * Math.sin(r) * Math.cos(a), Math.cos(r) - Math.sin(a) * Math.sin(s)) / D], m);
+    const R = Math.hypot(x - m.ox, y - m.oy),
+      t = Math.atan2(y - m.oy, x - m.ox),
+      rim = R > 1.97 * m.k;
+    if (i % 6 && !rim) continue;
+    if (rim && was) {
+      const turn = ((t - was[0] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI,
+        n = Math.floor(Math.abs(turn) / (10 * D));
+      for (let j = 1; j <= n; j++) add(m.ox + Math.max(R, was[1]) * Math.cos(was[0] + (turn * j) / (n + 1)), m.oy + Math.max(R, was[1]) * Math.sin(was[0] + (turn * j) / (n + 1)));
+    }
+    add(x, y);
+    was = rim ? [t, R] : null;
+  }
+  const B = m.k * 4;
+  return `${far ? `M${m.ox - B} ${m.oy - B}h${2 * B}v${2 * B}h${-2 * B}z` : ""}${edge}z`;
+}
 /** Both ends (and the way between them) are on the drawn outline. */
 export const onEurope = (pts: LatLon[]) => pts.every((p) => { const [x, y] = xy(p); return x >= 0 && x <= EUROPE.w && y >= 0 && y <= EUROPE.h; });
 
@@ -240,6 +282,8 @@ export interface MapOptions {
   js?: number;
   /** The part of the picture nothing covers (left, top, right, bottom; 0 to 1): the route goes there. */
   free?: [number, number, number, number];
+  /** Drawn over the land and the sea, under the route, in the outline's own units. */
+  over?: string;
 }
 
 const rnd = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -279,7 +323,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const gameWindow = (c = "", edge = 0) => win(END_WINDOW.x - edge, END_WINDOW.y - edge, END_WINDOW.w + 2 * edge, END_WINDOW.h + 2 * edge, "wing.jpg", c);
   const live = (n: string, h: string) => (o.sample ? photo(n) : "") + h;
   /** The airline's aircraft, cut out; null when there's no picture of this airline's. */
-  const plane = x.air && x.air !== "ay" && x.air !== "rj" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
+  const plane = x.air && x.air !== "ay" && x.air !== "rj" && x.air !== "wz" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
   /** It faces right: it comes in from the left, with the words on the right. */
   const facesRight = x.air === "ba" || x.air === "u2" || x.air === "sv";
 
@@ -427,7 +471,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
         );
       })
       .join("");
-    return `<svg class="mp" viewBox="${X} ${Y} ${W} ${H}" width="${w}" height="${h}"><use href="#sd-geo" width="${m.w}" height="${m.h}"/><g fill="none" stroke="var(--grid)" stroke-width="${1.2 * k}">${g}</g><path d="${d}" fill="none" stroke="var(--rh,none)" stroke-width="${rw * 2.4}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="var(--rt)" stroke-width="${rw}" stroke-dasharray="${2 * k} ${9 * k}" stroke-linecap="round" opacity=".6"/>${flown ? `<path d="${line(flown)}" fill="none" stroke="var(--rt)" stroke-width="${rw}"/>` : ""}${ends}${at && done > 0.03 && done < 0.98 ? `<g transform="translate(${at[0]} ${at[1]}) rotate(${rot}) scale(${(q.js || 0.55) * k}) translate(-50 -50)" fill="var(--jm,#fff)" stroke="var(--rt)" stroke-width="7" paint-order="stroke"><path d="${JET}"/></g>` : ""}</svg>`;
+    return `<svg class="mp" viewBox="${X} ${Y} ${W} ${H}" width="${w}" height="${h}"><use href="#sd-geo" width="${m.w}" height="${m.h}"/>${q.over ?? ""}<g fill="none" stroke="var(--grid)" stroke-width="${1.2 * k}">${g}</g><path d="${d}" fill="none" stroke="var(--rh,none)" stroke-width="${rw * 2.4}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="var(--rt)" stroke-width="${rw}" stroke-dasharray="${2 * k} ${9 * k}" stroke-linecap="round" opacity=".6"/>${flown ? `<path d="${line(flown)}" fill="none" stroke="var(--rt)" stroke-width="${rw}"/>` : ""}${ends}${at && done > 0.03 && done < 0.98 ? `<g transform="translate(${at[0]} ${at[1]}) rotate(${rot}) scale(${(q.js || 0.55) * k}) translate(-50 -50)" fill="var(--jm,#fff)" stroke="var(--rt)" stroke-width="7" paint-order="stroke"><path d="${JET}"/></g>` : ""}</svg>`;
   };
 
   /* ---- the landing rate on a scale, and the runway ---- */

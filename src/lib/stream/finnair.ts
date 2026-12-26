@@ -4,7 +4,7 @@
  * is knotted too, with the night in it where it is night now. No known rug, logo or lettering is copied.
  * (The drawing: scripts/craft-textures.py)
  */
-import { b, greatCircle, ic, kv, kvs, range, svg, val, xy, JET, type Kit, type LatLon, type Projection, type Screens } from "./parts";
+import { b, greatCircle, ic, kv, kvs, range, sunAt, svg, val, xy, JET, type Kit, type LatLon, type Projection, type Screens } from "./parts";
 
 const D = Math.PI / 180;
 const INK = "#0c0243";
@@ -20,10 +20,7 @@ const turn = ([x, y]: [number, number], a: number): [number, number] => [x * Mat
 
 /** Where it is night: everything over 90° from the point under the sun (to about a degree). */
 export function nightPath(utc: number): string {
-  const d = new Date(utc),
-    day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5;
-  const dec = -23.44 * Math.cos(((day + 10) / 365.25) * 2 * Math.PI) || 0.01;
-  const sun = 180 - ((utc % 864e5) / 864e5) * 360;
+  const [dec, sun] = sunAt(utc);
   const edge = range(120, (i) => {
     const lo = i * 3 - 180;
     const [x, y] = at([Math.atan(-Math.cos((lo - sun) * D) / Math.tan((Math.abs(dec) < 0.4 ? 0.4 * Math.sign(dec) : dec) * D)) / D, lo]);

@@ -1,10 +1,11 @@
-"""Draws the materials of four liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts, british.ts). All drawn here, from nothing.
+"""Draws the materials of five liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts, british.ts, wizz.ts). All drawn here, from nothing.
 
   rug.webp, wool.webp    Finnair: a ryijy, the Finnish knotted rug; wool.webp is only its shade, to lay over a map
   grain.webp             SAS: a mask, the grain a plank leaves in a print
   hat.webp, plait.webp   easyJet: Luton's straw plait, sewn in a coil as a hat, and in rows to lay over a map
   flag.webp, hoist.webp  British Airways: a Union Flag sewn from its 31 pieces, and the canvas and rope it hangs from
   bunting.webp, canvas.webp   the shade of flag cloth with the seam of one breadth, and of the canvas, to lay over any colour
+  roof-w6|w4|w9.webp, shine.webp   Wizz Air: a roof of glazed tiles, one pattern for each of its codes, and where the glaze shines
 """
 import math, random, sys
 import numpy as np
@@ -429,6 +430,59 @@ def hoist():
     im.save(OUT + "hoist.webp", quality=84, alpha_quality=85, method=6)
 
 
-ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows, "flag": union, "bunting": bunting, "canvas": canvas, "hoist": hoist}
+# ---------- glazed roof tiles, each with a round end lying over the two below; repeats every 1080 x 888 ----------
+def roof(code=None):
+    TW, RH, L, CO, RO, Z = 60, 37, 88, 18, 24, 2
+    pink, violet, blue = ((212, 9, 127), (122, 42, 154), (36, 51, 166))
+    own = {"w6": (31, 143, 106), "w4": (226, 168, 60), "w9": (169, 205, 240)}
+    W, H = CO * TW, RO * RH
+    y, x = np.mgrid[0 : H * Z, 0 : W * Z] / Z
+    grain, slow = noise(W * Z, H * Z, 360, 296, 5, True), noise(W * Z, H * Z, 12, 10, 6, True)
+    dice = np.random.default_rng(11).random((RO, CO))
+    layers = {k: np.zeros((H * Z, W * Z, 3)) for k in own}
+    shine = np.zeros((H * Z, W * Z))
+    wrap = lambda a: np.pad(a, 24, mode="wrap")
+    # twice round, from the bottom row up, so that the rows over the seam lie right too
+    for n in range(RO + 4, -1, -1):
+        r = n % RO
+        off = (r % 2) / 2
+        c = np.floor(x / TW - off)
+        u, v = (x / TW - off - c) * 2 - 1, (y - (n - 3) * RH) / L
+        end = 1 - (1 - np.sqrt(np.clip(1 - (u * 0.97) ** 2, 0, 1))) * (TW / 2 / L)
+        m = (v >= 0) & (v <= end) & (np.abs(u) < 0.955)
+        if not m.any():
+            continue
+        # the shadow on what lies below
+        s = Image.fromarray((wrap(m) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5 * Z / 2))
+        shade = 1 - 0.62 * np.roll(np.asarray(s, float)[24:-24, 24:-24] / 255, (4 * Z, 2 * Z), (0, 1))
+        rr = dice[r, c.astype(int) % CO]
+        nx = u * 0.55 + (grain - 0.5) * 0.05 + (rr - 0.5) * 0.16
+        e = np.clip((end - v) * L / 7, 0, 1)
+        ny = (v - 0.62) * 0.5 + (slow - 0.5) * 0.25 + (rr - 0.5) * 0.1 + (1 - e) * 0.55
+        nz = np.sqrt(np.clip(1 - nx**2 - ny**2, 0.05, 1))
+        light, gloss = np.clip(-0.45 * nx - 0.5 * ny + 0.74 * nz, 0, 1), np.clip(-0.25 * nx - 0.42 * ny + 0.87 * nz, 0, 1)
+        lustre = 0.5 + 0.5 * np.sin(6 * (nx * 1.1 + ny * 1.6) + rr * 5 + slow * 4)
+        lustre = np.stack([0.95 * lustre + 0.2, 0.7 - 0.35 * lustre, 0.95 - 0.3 * lustre], -1)
+        # dark in the seam between the two tiles above
+        rim = (0.55 + 0.45 * np.clip((end - v) * L / 2.2, 0, 1)) * np.clip((v * L - 20) / 12, 0.25, 1)
+        # how far a tile is from the middle of its figure: in tiles across, and in half tiles down
+        a, q = np.abs((c + off) % 6 - 3), r % 12
+        b, z, j = abs(q - 5.5) / 2, (a + q / 2) % 6, abs(q - 6)
+        star = ((j == 0) & (a > 0.5) & (a < 2.5)) | ((j in (2, 4)) & (a < 0.25)) | ((j in (1, 2, 3)) & (np.abs(a - j / 2) < 0.25))
+        star = np.where(star, 0, 1 + np.hypot(a, j * 0.62))
+        for k in own:
+            d, steps = {"w6": (a + b, (0.9, 2.6, 3.4, 4.4)), "w4": (star, (0.5, 3.45, 3.95, 4.4)), "w9": (z, (0.9, 2.9, 3.9, 5.4))}[k]
+            inks = (own[k], pink, violet, blue, violet) if k == "w9" else (own[k], pink, blue, violet, pink if k == "w6" else blue)
+            col = np.array(inks, float)[np.digitize(d, steps)] / 255 * (0.8 + 0.35 * rr)[..., None] * (0.32 + 0.95 * light)[..., None]
+            col = col * 0.8 + lustre * 0.2 * (light**2)[..., None] * (0.4 + col) + (gloss**90 * 0.95 + gloss**16 * 0.16)[..., None]
+            layers[k] = np.where(m[..., None], col * rim[..., None], layers[k] * shade[..., None])
+        shine = np.where(m, (gloss**10 * 0.55 + gloss**60) * rim * (0.35 + 0.65 * light), shine * shade)
+    put = lambda a, name, q: Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((W, H), Image.LANCZOS).save(OUT + name, quality=q, method=6)
+    for k in own:
+        put(layers[k], f"roof-{k}.webp", 84)
+    put(shine[..., None] * np.array([1, 0.93, 0.82]), "shine.webp", 70)
+
+
+ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows, "flag": union, "bunting": bunting, "canvas": canvas, "hoist": hoist, "roof": roof}
 for k in sys.argv[1:] or ALL:
     ALL[k]()

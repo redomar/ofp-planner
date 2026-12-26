@@ -26,6 +26,7 @@ import { momentOf, SIGN_MS } from "./moments";
 import { radioNow, streamFacts, type FactsInput } from "./streamFacts";
 import { streamFonts } from "./streamFonts";
 import { TrafficPlaces, useBoard } from "./TrafficViews";
+import { useCityLights } from "./useCityLights";
 
 type Props = Omit<ViewProps, "scene"> & { scene: StreamScene; design: string; sample?: boolean; pops?: PopUp[]; sign?: Sign | null };
 
@@ -226,10 +227,11 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   const proj = sd.design === "livery" && x.air === "ay" ? POLE : projectionOf(JSON.stringify(x.route), p.scene === "brb" || (p.scene === "preview" && (sd.design === "chart" || sd.design === "poster" || sd.design === "classic")));
   const mapped = p.scene === "start" || p.scene === "preview" || p.scene === "brb" || p.scene === "ending";
   const europe = useEurope(mapped && proj === EUROPE);
+  const lights = useCityLights(p.scene === "preview" && sd.design === "livery" && x.air === "wz", x.route ?? [x.p, x.q], proj, x.utc);
   return (
     <>
       {mapped && proj !== EUROPE ? <WorldMap proj={proj} /> : mapped && europe && <Outline w={EUROPE.w} h={EUROPE.h} {...europe} />}
-      <Canvas html={drawScreen(p.scene, sd, x, { pops, sign, sample: !!p.sample, proj, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
+      <Canvas html={drawScreen(p.scene, sd, x, { pops, sign, sample: !!p.sample, proj, lights, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
     </>
   );
 }
