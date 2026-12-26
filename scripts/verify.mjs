@@ -2621,11 +2621,11 @@ async function run() {
         ? pass("stream designs: a flickering autobrake light, a lever passing through and the light test say nothing; a real change shows once it has held")
         : fail(`stream designs: settling ${got}`);
     }
-    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797] };
-    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], rj: ["RJA", "111", "OJAI", "EGLL", "B789", 2000], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
-    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined } = {}) => {
+    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797], EGGW: [51.8747, -0.3683], LHBP: [47.4369, 19.2556] };
+    const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], rj: ["RJA", "111", "OJAI", "EGLL", "B789", 2000], wz: ["WZZ", "2206", "EGGW", "LHBP", "A21N", 800], w4: ["WMT", "2206", "EGGW", "LHBP", "A21N", 800], w9: ["WUK", "2206", "EGGW", "LHBP", "A21N", 800], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
+    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined, utc = null } = {}) => {
       const [al, fn, o, d, ty, nm] = FL[k];
-      const now = Date.now();
+      const now = utc ?? Date.now();
       const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
       const ofp = {
         fetch: { status: "Success" }, general: { icao_airline: al, flight_number: fn, initial_altitude: "37000", gc_distance: String(nm) }, atc: { callsign: al + fn },
@@ -2634,6 +2634,7 @@ async function run() {
       };
       const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
       await ctx.addInitScript(SEED);
+      if (utc) await ctx.clock.setFixedTime(utc);
       await ctx.route(/simbrief\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(ofp) }));
       await ctx.route(/vatsim\.net|ivao\.aero/, (r) => r.abort()); // the real traffic would come and go in the lists
       const said = [];
@@ -2766,7 +2767,7 @@ async function run() {
     // no countdown set: "Starting soon" on one line inside its place, in every design; Livery's clear of the aircraft
     {
       const bad = [];
-      for (const [air, sd] of [["ba", "livery"], ["u2", "livery"], ["lh", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]]) {
+      for (const [air, sd] of [["ba", "livery"], ["u2", "livery"], ["lh", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["wz", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]]) {
         const s = await open(air, "gate", `scene=start&sd=${sd}`);
         await s.page.waitForTimeout(400);
         const r = await s.page.evaluate(() => {
@@ -2792,8 +2793,8 @@ async function run() {
     // 1.24.0: Livery's own pages for British Airways, easyJet, SAS, Finnair and Royal Jordanian: every scene draws, says nothing broken, and keeps its text inside its place
     {
       const bad = [];
-      const jobs = ["ba", "u2", "sk", "ay", "tyo", "rj"].flatMap((k) => [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["flying", "cruise", ".icon"], ["cinematic", "cruise", ".tapes"], ["brb", "cruise"], ["ending", "cruise"], ["ending", "cruise", ".win"], ["ending", "cruise", ".nolist"]].map((j) => [k, ...j]));
-      const css = { ba: "a-ba", u2: "a-u2", sk: "a-sk", ay: "a-ay", tyo: "a-ay", rj: "a-rj" };
+      const jobs = ["ba", "u2", "sk", "ay", "tyo", "rj", "wz"].flatMap((k) => [["start", "gate"], ["preview", "gate"], ["flying", "cruise"], ["flying", "cruise", ".icon"], ["cinematic", "cruise", ".tapes"], ["brb", "cruise"], ["ending", "cruise"], ["ending", "cruise", ".win"], ["ending", "cruise", ".nolist"]].map((j) => [k, ...j]));
+      const css = { ba: "a-ba", u2: "a-u2", sk: "a-sk", ay: "a-ay", tyo: "a-ay", rj: "a-rj", wz: "a-wz" };
       await Promise.all([0, 1, 2].map(async () => {
         for (let j; (j = jobs.shift()); ) {
           const [k, scene, state, opt = ""] = j;
@@ -2811,7 +2812,7 @@ async function run() {
           await o.ctx.close();
         }
       }));
-      bad.length ? fail(`stream designs: own pages ${bad.join(" | ")}`) : pass("stream designs: easyJet, SAS, Finnair and Royal Jordanian have pages of their own in Livery, 45 of them, with every text inside its place and no Comic Sans");
+      bad.length ? fail(`stream designs: own pages ${bad.join(" | ")}`) : pass("stream designs: British Airways, easyJet, SAS, Finnair, Royal Jordanian and Wizz Air have pages of their own in Livery, 63 of them, with every text inside its place and no Comic Sans");
     }
     // 1.24.3: the strip, the preview and the Ending say what matters now: the gate at the gate, the wind on the approach
     {
@@ -2833,7 +2834,7 @@ async function run() {
     // Flight Preview: both cities are on the map, not behind the sim's window; and no class name is one the site styles too
     {
       const bad = [];
-      for (const k of ["u2", "sk", "ay", "rj"]) {
+      for (const k of ["u2", "sk", "ay", "rj", "wz"]) {
         const o = await open(k, "gate", "scene=preview&sd=livery");
         const r = await o.page.evaluate(() => {
           const w = document.querySelector(".sd .win").getBoundingClientRect();
@@ -2844,9 +2845,9 @@ async function run() {
         if (r.ends !== 4 || r.hid) bad.push(`${k} ${JSON.stringify(r)}`);
       }
       const own = readFileSync("src/app/stream-air.css", "utf8"), site = readdirSync("src/app").filter((n) => n.endsWith(".css") && n !== "stream-air.css").map((n) => readFileSync(join("src/app", n), "utf8")).join("\n");
-      const mine = [...new Set(own.match(/\.(?:ez|ss|ay|rj)-[a-z]+/g))], both = mine.filter((c) => new RegExp(`\\${c}(?![\\w-])`).test(site));
+      const mine = [...new Set(own.match(/\.(?:ez|ss|ay|rj|wz)-[a-z]+/g))], both = mine.filter((c) => new RegExp(`\\${c}(?![\\w-])`).test(site));
       if (both.length || mine.length < 40) bad.push(`classes ${mine.length}, shared with the site: ${both}`);
-      bad.length ? fail(`stream designs: Flight Preview ${bad.join(" | ")}`) : pass("stream designs: both cities show on the easyJet, SAS, Finnair and Royal Jordanian preview maps, clear of the sim's window; their styles are their own");
+      bad.length ? fail(`stream designs: Flight Preview ${bad.join(" | ")}`) : pass("stream designs: both cities show on the easyJet, SAS, Finnair, Royal Jordanian and Wizz Air preview maps, clear of the sim's window; their styles are their own");
     }
     // Finnair's chart: land is land seen from above the Pole (Antarctica, on the far side, once turned it about)
     {
@@ -2868,6 +2869,92 @@ async function run() {
       const s = await read(g), e = await read(o);
       await Promise.all([o.ctx.close(), g.ctx.close()]);
       s.land && s.cream > 10 && s.red === 0 && e.red > 10 && s.px.includes("rj-px") && s.tiles.includes("stones.webp") ? pass("stream designs: Royal Jordanian's map is laid in stones, the way cream before the flight and red as it is flown") : fail(`stream designs: Royal Jordanian's map ${JSON.stringify([s, e])}`);
+    }
+    // Wizz Air: one roof, always whole, with a figure and a code of its own for Hungary, Malta and the UK; the sun moves on over it
+    {
+      const read = async (k, state, q, extra = "") => {
+        const o = await open(k, state, `${q}&sd=livery${extra}`);
+        const r = await o.page.evaluate(async () => {
+          const e = document.querySelector(".sd .wz-rf"), i = e?.querySelector("i"), bg = e ? getComputedStyle(e).backgroundImage : "";
+          const url = /url\("([^"]+roof[^"]+)"/.exec(bg)?.[1];
+          const loaded = url ? (await fetch(url)).ok : false;
+          return { cls: document.querySelector(".sd .v-air")?.className, tiles: /roof-w\d/.exec(bg)?.[0], loaded, sun: parseFloat(i?.style.getPropertyValue("--at") ?? "NaN"), lit: i ? getComputedStyle(i).maskImage.startsWith("linear-gradient") : false, no: /W[469] 2206/.exec(document.querySelector(".sd").innerText)?.[0] };
+        });
+        await o.ctx.close();
+        return r;
+      };
+      const [a, m, u, e] = await Promise.all([read("wz", "gate", "scene=start"), read("w4", "gate", "scene=start"), read("w9", "gate", "scene=start"), read("wz", "cruise", "scene=brb")]);
+      const typed = await open("w4", "gate", "scene=start&sd=livery&ac=W6");
+      const kept = await typed.page.evaluate(() => /W[469] 2206/.exec(document.querySelector(".sd").innerText)?.[0]);
+      await typed.ctx.close();
+      const ok = [[a, "6"], [m, "4"], [u, "9"]].every(([r, n]) => r.cls === `v-air a-wz w${n}` && r.tiles === `roof-w${n}` && r.loaded && r.lit && r.no === `W${n} 2206`) && a.sun >= 10 && a.sun < e.sun && e.sun < 84 && kept === "W6 2206";
+      ok ? pass("stream designs: Wizz Air's roof has its own figure and code for W6, W4 and W9 (a typed code stays), and the sun moves on over it") : fail(`stream designs: Wizz Air ${JSON.stringify({ a, m, u, e, kept })}`);
+    }
+    // the night on Wizz Air's map is where the sun is down, on Europe's outline and on one drawn for a long route, summer and winter
+    {
+      const pt = await import(join(process.cwd(), "src/lib/stream/parts.ts"));
+      const R = Math.PI / 180, wrong = [];
+      let n = 0;
+      const inside = (d, [x, y]) => d.replace(/^M([-\d.]+) ([-\d.]+)h([\d.]+)v([\d.]+)h-[\d.]+z/, (_, a, c, w, h) => `M${a} ${c}L${+a + +w} ${c}L${+a + +w} ${+c + +h}L${a} ${+c + +h}z`).split("z").filter(Boolean).reduce((odd, s) => {
+        const q = s.slice(1).split("L").map((v) => v.split(" ").map(Number));
+        q.forEach(([x1, y1], i) => { const [x2, y2] = q[(i + 1) % q.length]; if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) odd = !odd; });
+        return odd;
+      }, false);
+      for (const m of [pt.EUROPE, { la: 58, lo: -35, k: 1524, ox: 5000, oy: 5000, w: 10000, h: 10000 }, { la: -20, lo: 100, k: 1524, ox: 5000, oy: 5000, w: 10000, h: 10000 }])
+        for (const day of ["2026-12-26", "2026-06-21", "2026-03-20"])
+          for (let hour = 0; hour < 24; hour += 1 / 12) {
+            const utc = Date.parse(`${day}T00:00:00Z`) + hour * 36e5, [la, lo] = pt.sunAt(utc);
+            for (const alt of [2, -15]) {
+              const d = pt.duskPath(utc, alt, m);
+              for (const c of [[51.5, 0], [47.4, 19.3], [40.6, -73.8], [28, -16], [64, -22], [1, 104], [-33, 151]]) {
+                const h = Math.asin(Math.sin(la * R) * Math.sin(c[0] * R) + Math.cos(la * R) * Math.cos(c[0] * R) * Math.cos((c[1] - lo) * R)) / R;
+                if (Math.abs(h - alt) < 0.5) continue;
+                n++;
+                if (inside(d, pt.xy(c, m)) !== h < alt) wrong.push(`${day} ${hour.toFixed(2)}h ${c} sun ${h.toFixed(1)} for ${alt}`);
+              }
+            }
+          }
+      const o = await open("w9", "gate", "scene=preview&sd=livery");
+      const drawn = await o.page.evaluate(() => document.querySelectorAll(".sd .wz-mp .wz-nt path").length);
+      await o.ctx.close();
+      wrong.length || n < 30000 || drawn !== 18 ? fail(`stream designs: day and night ${drawn} steps, ${wrong.length} of ${n} wrong: ${wrong.slice(0, 4).join("; ")}`) : pass(`stream designs: Wizz Air's map is dark where the sun is down (${n} places and times)`);
+    }
+    // at full night each tile is as bright as the share of the ground behind it that is lit on NASA's picture; none by day
+    {
+      const pt = await import(join(process.cwd(), "src/lib/stream/parts.ts"));
+      const at = { London: [51.507, -0.128], Paris: [48.857, 2.35], Milan: [45.46, 9.19], Budapest: [47.5, 19.07], Lyon: [45.76, 4.84], Munich: [48.14, 11.58], Zaragoza: [41.65, -0.89], Alps: [46.5, 10], Lozere: [44.5, 3.5], Sahara: [31, 3], Norfolk: [52.7, 0.9], Corsica: [42.2, 9.1] };
+      const spots = Object.entries(at).map(([n, p]) => [n, ...pt.xy(p), p]);
+      const read = async (utc) => {
+        const o = await open("wz", "gate", "scene=preview&sd=livery", { utc: Date.parse(utc) });
+        await o.page.waitForSelector("#wz-mk", { state: "attached", timeout: /T12/.test(utc) ? 2500 : 15_000 }).catch(() => {});
+        const r = await o.page.evaluate(async (spots) => {
+          const px = async (url) => {
+            const im = new Image();
+            im.src = url;
+            await im.decode();
+            const c = Object.assign(document.createElement("canvas"), { width: im.naturalWidth, height: im.naturalHeight }), g = c.getContext("2d");
+            g.drawImage(im, 0, 0);
+            return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data };
+          };
+          const i = document.querySelector("#wz-mk image");
+          if (!i) return null;
+          const [x, y, w] = ["x", "y", "width"].map((a) => +i.getAttribute(a)), m = await px(i.getAttribute("href")), g = await px("/stream/lights.webp"), k = m.w / w;
+          return spots.map(([n, X, Y, [la, lo]]) => {
+            // the ground under this very tile: its lit pixels round the place, the ground's by the sheet's own cells
+            const v = m.d[(Math.round((Y - y) * k) * m.w + Math.round((X - x) * k)) * 4 + 3] / 255;
+            let sum = 0, c = 0;
+            for (let a = -4; a <= 4; a++) for (let b = -5; b <= 5; b++) { sum += g.d[(Math.floor((75 - la) * 10 + a) * g.w + Math.floor((lo + 180) * 10 + b)) * 4]; c++; }
+            return [n, +v.toFixed(2), +(sum / c / 255).toFixed(2)];
+          });
+        }, spots);
+        const errs = o.errors;
+        await o.ctx.close();
+        return { r, errs };
+      };
+      const [night, noon, dusk] = await Promise.all([read("2026-12-26T22:00Z"), read("2026-12-26T12:00Z"), read("2026-12-26T16:40Z")]);
+      const v = Object.fromEntries((night.r ?? []).map(([n, a]) => [n, a])), d = Object.fromEntries((dusk.r ?? []).map(([n, a]) => [n, a]));
+      const ok = v.London > 0.9 && v.Paris > 0.9 && v.Milan > 0.9 && v.Sahara < 0.05 && v.Alps < 0.3 && v.Lozere < 0.3 && v.Budapest > 0.4 && noon.r === null && d.London === 0 && d.Paris === 0 && d.Budapest > 0 && [night, noon, dusk].every((s) => !s.errs.length);
+      ok ? pass("stream designs: at full night Wizz Air's tiles are as bright as the ground behind them is lit (London, Paris and Milan full, the Sahara dark), none by day or in the dusk") : fail(`stream designs: city lights ${JSON.stringify({ night, noon, dusk })}`);
     }
     // a long name shrinks on the Boarding pass instead of running into the countdown
     {
@@ -2907,7 +2994,7 @@ async function run() {
         const tight = kids.some((k, i) => i && k.left < kids[i - 1].right + 6);
         return { corner: O ? O.top < 120 && O.right > 1850 && O.right <= 1920 : false, inStrip: !!q(".s-rd"), own: O ? (O.top < 540 ? "top" : "bottom") : null, stripAt: S ? (S.top < 540 ? "top" : "bottom") : null, h: S ? Math.round(S.height) : 0, text: rd?.innerText.replace(/\s+/g, " ") ?? "", tx: rd?.querySelector(".tx") != null, rx: rd?.querySelector(".rx") != null, spill, tight };
       });
-      const jobs = [["ba", "livery"], ["u2", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["lh", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]].flatMap(([k, d]) =>
+      const jobs = [["ba", "livery"], ["u2", "livery"], ["sk", "livery"], ["ay", "livery"], ["rj", "livery"], ["wz", "livery"], ["lh", "livery"], ["ba", "pass"], ["ba", "poster"], ["ba", "chart"], ["ba", "light"], ["ba", "classic"], ["lx", "swiss"]].flatMap(([k, d]) =>
         [["", [true, null, "bottom"]], [".big", [true, null, "bottom"]], [".rown", [false, "top", "bottom"]], [".top.rown", [false, "bottom", "top"]], [".rtr", [false, "top", "bottom"]], [".top.rtr", [false, "bottom", "top"]], [".icon.rtr", [false, "top", null]], [".icon", [false, "top", null]], [".norad", [false, null, "bottom"]]].map(([opt, want]) => [k, d, opt, want]));
       await Promise.all([0, 1, 2, 3].map(async () => {
         for (let j; (j = jobs.shift()); ) {
