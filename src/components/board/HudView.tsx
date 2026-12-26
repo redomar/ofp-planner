@@ -17,7 +17,7 @@ import { XpdrBlock } from "./Xpdr";
 import { FlapStrip, InsetMap, type FlapGroup } from "./HudExtras";
 import { hudOn, hudPrefsFrom, type HudPrefs, type HudSwitch } from "@/lib/board/hudPrefs";
 import type { DeckEvent } from "@/lib/feed/deck";
-import type { Radio } from "@/lib/feed/core";
+import type { FeedSample, Radio } from "@/lib/feed/core";
 import { useStations } from "@/lib/feed/useStations";
 import { momentOf, type Moment } from "./moments";
 
@@ -93,8 +93,8 @@ function Lamp({ text, style, tone }: { text: string; style: Look["lamps"]; tone:
 }
 
 /* ---------- 14G: the radio end, TX | RX and COM1 over COM2 (OFP Tower's radio data; none, nothing) ---------- */
-function RadioEnd({ r: r0, near, txrx = true, coms = true, stations = true }: { r: Radio; near: string[]; txrx?: boolean; coms?: boolean; stations?: boolean }) {
-  const r = useStations(r0, near, stations && coms);
+function RadioEnd({ r: r0, near, txrx = true, coms = true, stations = true, at }: { r: Radio; near: string[]; at: FeedSample; txrx?: boolean; coms?: boolean; stations?: boolean }) {
+  const r = useStations(r0, near, stations && coms, at);
   const rxCom = r.rx ? (r.com1?.rx ? "com1" : r.com2?.rx ? "com2" : null) : null;
   const line = (k: "com1" | "com2") => {
     const c = r[k];
@@ -242,7 +242,7 @@ export function HudView(p: ViewProps & { look: Look; toGo: number | null; arrive
         </div>
         <div className="hud-radio">
           {on("xpdr") && squawk && <XpdrBlock mode={s?.xpdrMode ?? null} code={squawk} style={lk.seg ?? "h"} off={a.xpdrOn === false} ident={s?.xpdrIdent === true} />}
-          {s?.radio && (on("txrx") || on("coms")) && <RadioEnd r={s.radio} near={[f.from.icao, f.to.icao]} txrx={on("txrx")} coms={on("coms")} stations={on("stations")} />}
+          {s?.radio && (on("txrx") || on("coms")) && <RadioEnd r={s.radio} near={[f.from.icao, f.to.icao]} at={s} txrx={on("txrx")} coms={on("coms")} stations={on("stations")} />}
         </div>
       </div>
       )}

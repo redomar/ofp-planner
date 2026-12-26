@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.8 — 2026-12-26
+
+- **The radio names en-route stations.** Without SayIntentions, the stream designs only named a VATSIM station at your departure or destination, so a centre such as LECB RN CTR over Spain had no name. Now it is the nearest station on the frequency that the aircraft can hear, by VATSIM's list of transmitters. When only a far one uses the frequency, no name shows.
+- The HUD goes by the same rule. Before, it could name a station on the other side of the world.
+
 ## 1.24.7 — 2026-12-26
 
 - **Wizz Air has stream pages of its own in Livery: "Roofs of Budapest".** The great roofs of Budapest wear glazed tiles, fired by Zsolnay in Pécs. The pages have such a roof in the aircraft's pink, violet and blue. The sun moves across it as boarding and the flight go on, and the glaze shines where it falls. The way flown is a course of small tiles, and the land on the map is roofed too: it shines where it is day right now, and goes dark through the dusk to the night. Where it is full night the tiles light up again, each one as much as the ground behind it is lit on NASA's picture of the Earth at night. No logo or airline lettering is copied.
