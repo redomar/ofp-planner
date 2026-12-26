@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.10 — 2026-12-26
+
+- **The runway has its own place on the signs.** On the stream, "Taken off" gave the place and the runway in one line, so a long name such as Frankfurt am Main cut the runway off. The runway now stands in a column of its own at the end, behind a line, with a small label and the number large. It is never cut: a name that is too long ends in "…" instead. The same goes for "On approach" and "Going around", in every design. Without a known runway there is no column.
+- The tails of letters such as g and y are no longer cut off in the place name on these signs, or in the station name on the radio's own line.
+
 ## 1.24.9 — 2026-12-26
 
 - **A page refreshed after the landing keeps the finished flight.** Flying, BRB and Flight Preview went back to the flight before departure when their page was loaded again at the destination, although OFP Tower had sent the landing. They now show the gate, the runway, the touchdown and the landing time again, during the taxi in too. The next flight still starts afresh.

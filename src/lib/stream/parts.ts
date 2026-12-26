@@ -103,6 +103,8 @@ export interface RadioNow {
 export interface Sign {
   title: string;
   detail: string | null;
+  /** "25C": in a column of its own at the end, never cut. */
+  runway?: string | null;
   way: -1 | 0 | 1;
 }
 
@@ -535,7 +537,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
     r ? `<div class="slim own${edge === "bottom" ? " dn" : o.radio === "right" ? " tr" : ""}"><b class="s-id">${r.com}</b>${lamps}<b class="s-fq">${r.freq}</b>${r.station ? `<span class="s-stn">${r.station}</span>` : ""}${r.also ? `<span class="s-v"><small>${r.also.com}</small><b>${r.also.freq}</b></span>` : ""}</div>` : "";
   /** A step of the flight, in the middle at the top; `rows`: how many lines are above it. */
   const signs = (rows: number) =>
-    sign ? `<div class="slim mo" style="top:${30 + rows * 78}px"><b class="s-id">${jet(40, `transform:rotate(${sign.way * 24}deg)`)}</b><b>${sign.title}</b>${sign.detail ? `<span class="s-stn">${sign.detail}</span>` : ""}</div>` : "";
+    sign ? `<div class="slim mo" style="top:${30 + rows * 78}px"><b class="s-id">${jet(40, `transform:rotate(${sign.way * 24}deg)`)}</b><b>${sign.title}</b>${sign.detail ? `<span class="s-stn">${sign.detail}</span>` : ""}${sign.runway ? `<span class="s-rw"><small>Runway</small><b>${sign.runway}</b></span>` : ""}</div>` : "";
 
   /* ---- the slim strip: one line, dressed by each design ---- */
   const slim = () =>

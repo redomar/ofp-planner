@@ -2656,15 +2656,15 @@ async function run() {
         ? pass("stream designs: a flickering autobrake light, a lever passing through and the light test say nothing; a real change shows once it has held")
         : fail(`stream designs: settling ${got}`);
     }
-    const AP = { EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797], EGGW: [51.8747, -0.3683], LHBP: [47.4369, 19.2556] };
+    const AP = { EDDF: [50.0267, 8.5584], LESU: [42.3386, 1.4092], LIRF: [41.8003, 12.2389], EGKK: [51.1481, -0.1903], LEMG: [36.6749, -4.4991], EGLL: [51.4706, -0.4619], SBGL: [-22.8099, -43.2505], LSZH: [47.4647, 8.5492], LPPT: [38.7813, -9.1359], EFHK: [60.3172, 24.9633], OJAI: [31.7226, 35.9932], RJTT: [35.5523, 139.7797], EGGW: [51.8747, -0.3683], LHBP: [47.4369, 19.2556] };
     const FL = { u2: ["EZY", "8601", "EGKK", "LEMG", "A20N", 900], rio: ["BAW", "249", "EGLL", "SBGL", "B772", 4990], lx: ["SWR", "2084", "LSZH", "LPPT", "A20N", 942], ba: ["BAW", "2662", "EGLL", "LEMG", "A320", 900], lh: ["DLH", "1148", "LSZH", "LEMG", "A20N", 700], sk: ["SAS", "4711", "EGLL", "LEMG", "A20N", 900], rj: ["RJA", "111", "OJAI", "EGLL", "B789", 2000], wz: ["WZZ", "2206", "EGGW", "LHBP", "A21N", 800], w4: ["WMT", "2206", "EGGW", "LHBP", "A21N", 800], w9: ["WUK", "2206", "EGGW", "LHBP", "A21N", 800], ay: ["FIN", "1331", "EFHK", "EGLL", "A321", 1000], tyo: ["FIN", "61", "EFHK", "RJTT", "A359", 4800] };
-    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined, utc = null, vatsim = null } = {}) => {
-      const [al, fn, o, d, ty, nm] = FL[k];
+    const open = async (k, state, q, { relay = null, change = false, traffic = "", radio = undefined, utc = null, vatsim = null, from = null, rwy = "" } = {}) => {
+      const [al, fn, o0, d, ty, nm] = FL[k], o = from ?? o0;
       const now = utc ?? Date.now();
       const out = new Date(state === "gate" ? now + 28 * 60_000 : now - 60 * 60_000).toISOString();
       const ofp = {
         fetch: { status: "Success" }, general: { icao_airline: al, flight_number: fn, initial_altitude: "37000", gc_distance: String(nm) }, atc: { callsign: al + fn },
-        origin: { icao_code: o, pos_lat: String(AP[o][0]), pos_long: String(AP[o][1]), name: o }, destination: { icao_code: d, pos_lat: String(AP[d][0]), pos_long: String(AP[d][1]), name: d },
+        origin: { icao_code: o, pos_lat: String(AP[o][0]), pos_long: String(AP[o][1]), name: o, plan_rwy: rwy }, destination: { icao_code: d, pos_lat: String(AP[d][0]), pos_long: String(AP[d][1]), name: d },
         times: { sched_out: out, est_out: out, sched_block: "02:40:00", taxi_out: "00:15:00" }, aircraft: { icaocode: ty, name: ty, reg: "G-ABCD" }, weights: { pax_count: "174" }, params: { time_generated: new Date(now).toISOString() }, navlog: [],
       };
       const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
@@ -3117,6 +3117,30 @@ async function run() {
       /^Taken off from /.test(said.liftoff) && !said["liftoff.nosign"] && /^Top of descent now down to /.test(said.descent) && !said.cruise
         ? pass(`stream designs: the steps of the flight show as they happen ("${said.liftoff}", "${said.descent}"), not when turned off or joining in the cruise`)
         : fail(`stream designs: steps ${JSON.stringify(said)}`);
+      // 1.24.10: the runway in a column of its own at the end of the sign: whole, in every look; the place name gives way
+      const wrong = [];
+      const looks = [...["lh", "ba", "u2", "sk", "ay", "rj", "wz"].map((k) => [k, "livery"]), ...["pass", "poster", "chart", "light", "classic"].map((d) => ["lh", d]), ["lx", "swiss"]];
+      const signJobs = looks.flatMap(([k, d]) => [["EDDF", "18"], ["LESU", "25C"], ["LIRF", "07L"], ["EDDF", ""]].map(([from, rwy]) => [k, d, from, rwy]));
+      const n = signJobs.length;
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let j; (j = signJobs.shift()); ) {
+          const [k, d, from, rwy] = j;
+          const o = await open(k, "liftoff", `scene=flying&sd=${d}`, { from, rwy });
+          const m = await o.page.evaluate(() => {
+            const e = document.querySelector(".sd .slim.mo"), c = e?.querySelector(".s-rw"), n = e?.querySelector(".s-stn");
+            if (!e || !n) return null;
+            const q = e.getBoundingClientRect(), g = c?.getBoundingClientRect(), t = n.getBoundingClientRect(), f = (x) => parseFloat(getComputedStyle(x).fontSize);
+            return {
+              place: n.textContent, cut: n.scrollWidth > n.clientWidth, tails: n.scrollHeight <= n.clientHeight + 1, on: q.left >= 0 && q.right <= 1920,
+              col: c && [...c.children].map((x) => x.textContent).join("|"),
+              whole: !c || (c.scrollWidth <= c.clientWidth && g.left >= t.right && g.right < q.right && g.top > q.top && g.bottom < q.bottom && parseFloat(getComputedStyle(c).borderLeftWidth) >= 2 && f(c.children[1]) > f(c.children[0]) * 1.5),
+            };
+          });
+          if (!m || m.col !== (rwy ? `Runway|${rwy}` : null) || !/^from /.test(m.place) || /runway/i.test(m.place) || m.cut !== (from === "LESU") || !m.tails || !m.on || !m.whole || o.errors.length) wrong.push(`${d} ${k} ${from} ${rwy}: ${JSON.stringify(m)} ${o.errors[0] ?? ""}`);
+          await o.ctx.close();
+        }
+      }));
+      wrong.length ? fail(`stream designs: the sign's runway ${wrong.join(" | ")}`) : pass(`stream designs: the runway has its own column on the take-off sign, never cut, and none without a runway (${n} signs)`);
     }
     // live: a pop-up for 5 s, and the design changed on the board (dv=1); an older board's message leaves it
     {
