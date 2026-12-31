@@ -15,10 +15,13 @@ import { greatCircle, type AirKey, type BoardLine, type Field, type LatLon, type
 import { countText, localClock, screenNow, shortName, type GateWx } from "./GateScreen";
 import { altText, liveFacts, planOf } from "./GateViews";
 
-const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay", RJA: "rj", WZZ: "wz", WMT: "wz", WUK: "wz" };
-/** Wizz Air's flight number with the code of the airline that flies it (Malta W4, UK W9): the data has W6 for all three. A code typed on the board stays. */
-const WIZZ: Record<string, string> = { WMT: "W4", WUK: "W9" };
-export const flightCode = (no: string, callsign: string | null | undefined, typed: string) => (typed ? no : no.replace(/^W6\b/, WIZZ[callsign?.slice(0, 3) ?? ""] ?? "W6"));
+const AIR: Record<string, AirKey> = { BAW: "ba", CFE: "ba", EFW: "ba", SHT: "ba", EZY: "u2", EJU: "u2", EZS: "u2", DLH: "lh", CLH: "lh", SAS: "sk", SZS: "sk", SVA: "sv", SWR: "lx", FIN: "ay", RJA: "rj", WZZ: "wz", WMT: "wz", WUK: "wz", TRA: "hv", TVF: "hv" };
+/** The flight number with the code of the airline that flies it (Wizz Air Malta W4, Wizz Air UK W9, Transavia France TO): the data has the group's. A code typed on the board stays. */
+const OWN_CODE: Record<string, [string, string]> = { WMT: ["W6", "W4"], WUK: ["W6", "W9"], TVF: ["HV", "TO"] };
+export function flightCode(no: string, callsign: string | null | undefined, typed: string) {
+  const own = OWN_CODE[callsign?.slice(0, 3) ?? ""];
+  return own && !typed && no.startsWith(`${own[0]} `) ? own[1] + no.slice(2) : no;
+}
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
 const n = (v: number) => Math.round(v).toLocaleString("en-GB");
 const level = (ft: number) => (ft >= 10_000 ? `FL${String(Math.round(ft / 100)).padStart(3, "0")}` : `${n(ft)} ft`);

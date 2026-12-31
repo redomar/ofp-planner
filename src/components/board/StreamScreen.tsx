@@ -27,6 +27,7 @@ import { radioNow, streamFacts, type FactsInput } from "./streamFacts";
 import { streamFonts } from "./streamFonts";
 import { TrafficPlaces, useBoard } from "./TrafficViews";
 import { useCityLights } from "./useCityLights";
+import { usePaperMap } from "./usePaperMap";
 
 type Props = Omit<ViewProps, "scene"> & { scene: StreamScene; design: string; sample?: boolean; pops?: PopUp[]; sign?: Sign | null };
 
@@ -228,22 +229,25 @@ function Drawn({ lists, ...p }: Props & { lists?: FactsInput["lists"] }) {
   const mapped = p.scene === "start" || p.scene === "preview" || p.scene === "brb" || p.scene === "ending";
   const europe = useEurope(mapped && proj === EUROPE);
   const lights = useCityLights(p.scene === "preview" && sd.design === "livery" && x.air === "wz", x.route ?? [x.p, x.q], proj, x.utc);
+  const [land, setLand] = useState("");
+  const paper = usePaperMap(p.scene === "preview" && sd.design === "livery" && x.air === "hv", x.route ?? [x.p, x.q], proj, land);
   return (
     <>
-      {mapped && proj !== EUROPE ? <WorldMap proj={proj} /> : mapped && europe && <Outline w={EUROPE.w} h={EUROPE.h} {...europe} />}
-      <Canvas html={drawScreen(p.scene, sd, x, { pops, sign, sample: !!p.sample, proj, lights, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
+      {mapped && proj !== EUROPE ? <WorldMap proj={proj} onLand={setLand} /> : mapped && europe && <Outline w={EUROPE.w} h={EUROPE.h} {...europe} onLand={setLand} />}
+      <Canvas html={drawScreen(p.scene, sd, x, { pops, sign, sample: !!p.sample, proj, lights, paper, landing, turn: sideAt({ side: "flip", flipS: FLIP_DEFAULT_S }, p.now) })} cut={!p.sample} label={`${p.scene}: ${x.flight}, ${x.from} to ${x.to}`} />
     </>
   );
 }
 
-function WorldMap({ proj }: { proj: ReturnType<typeof projectionOf> }) {
+function WorldMap({ proj, onLand }: { proj: ReturnType<typeof projectionOf>; onLand: (land: string) => void }) {
   const o = useOutlines();
   const d = useMemo(() => (o ? worldPaths(o, proj) : { land: "", borders: "" }), [o, proj]);
-  return <Outline w={proj.w} h={proj.h} {...d} />;
+  return <Outline w={proj.w} h={proj.h} {...d} onLand={onLand} />;
 }
 
 /** The outline once, for every map on the screen. */
-function Outline({ w, h, land, borders }: DrawnMap & { w: number; h: number }) {
+function Outline({ w, h, land, borders, onLand }: DrawnMap & { w: number; h: number; onLand: (land: string) => void }) {
+  useEffect(() => onLand(land), [land, onLand]);
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <defs>
