@@ -1,4 +1,4 @@
-"""Draws the materials of five liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts, british.ts, wizz.ts). All drawn here, from nothing.
+"""Draws the materials of six liveries into public/stream (lib/stream/finnair.ts, sas.ts, easyjet.ts, british.ts, wizz.ts, transavia.ts). All drawn here, from nothing.
 
   rug.webp, wool.webp    Finnair: a ryijy, the Finnish knotted rug; wool.webp is only its shade, to lay over a map
   grain.webp             SAS: a mask, the grain a plank leaves in a print
@@ -6,6 +6,7 @@
   flag.webp, hoist.webp  British Airways: a Union Flag sewn from its 31 pieces, and the canvas and rope it hangs from
   bunting.webp, canvas.webp   the shade of flag cloth with the seam of one breadth, and of the canvas, to lay over any colour
   roof-w6|w4|w9.webp, shine.webp   Wizz Air: a roof of glazed tiles, one pattern for each of its codes, and where the glaze shines
+  cut.webp               Transavia: a coast of green and white paper, sheet on sheet, each with its shadow
 """
 import math, random, sys
 import numpy as np
@@ -483,6 +484,41 @@ def roof(code=None):
     put(shine[..., None] * np.array([1, 0.93, 0.82]), "shine.webp", 70)
 
 
-ALL = {"rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows, "flag": union, "bunting": bunting, "canvas": canvas, "hoist": hoist, "roof": roof}
+# ---------- cut paper: the heights of a soft hill, one sheet for each ----------
+def sheets():
+    W, H, Z = 1040, 912, 2
+    g = np.random.default_rng(1966)
+
+    def soft(r):
+        """Even noise without a grid in it: white noise blurred to blots of about r px."""
+        h, w = H + 600, W + 600
+        fy, fx = np.fft.fftfreq(h)[:, None], np.fft.fftfreq(w)[None]
+        a = np.fft.ifft2(np.fft.fft2(g.standard_normal((h, w))) * np.exp(-2 * (math.pi * r) ** 2 * (fx**2 + fy**2))).real[300:300 + H, 300:300 + W]
+        a = (a - a.mean()) / a.std()
+        return np.asarray(Image.fromarray(a.astype("float32")).resize((W * Z, H * Z), Image.BICUBIC))
+
+    y, x = np.mgrid[0:H * Z, 0:W * Z] / Z
+    hill = 0.66 * soft(110) + 0.09 * soft(50) + (x / W - 0.5) * 1.5 + (y / H - 0.5) * 1.7
+    hill = (hill - hill.min()) / (hill.max() - hill.min())
+    inks = ["#dcf8e8", "#ecfcf3", "#fbfffc", "#00d66c", "#00bd63", "#00a058", "#00814a", "#00623c", "#054a31"]
+    cuts = [0.15, 0.24, 0.33, 0.40, 0.475, 0.55, 0.625, 0.70, 0.79]
+    im = Image.new("RGB", (W * Z, H * Z), "#c9f3dc")
+    fibre = Image.fromarray((np.clip(g.normal(128, 26, (H * Z, W * Z)), 0, 255)).astype("uint8")).filter(ImageFilter.GaussianBlur(1.3))
+    for ink, at in zip(inks, cuts):
+        # an edge one pixel soft
+        gy, gx = np.gradient(hill)
+        a = np.clip((hill - at) / np.maximum(np.hypot(gx, gy), 1e-6) + 0.5, 0, 1)
+        sheet = Image.fromarray((a * 255).astype("uint8"))
+        for dx, dy, blur, dark in ((7, 12, 11, 0.42), (2, 3, 2, 0.26)):
+            sh = Image.new("L", im.size, 0)
+            sh.paste(sheet, (dx * Z, dy * Z))
+            sh = sh.filter(ImageFilter.GaussianBlur(blur * Z)).point(lambda v, k=dark: int(v * k))
+            im.paste(Image.new("RGB", im.size, "#00301c"), (0, 0), sh)
+        im.paste(Image.new("RGB", im.size, ink), (0, 0), sheet)
+    px = np.asarray(im).astype("float32") + (np.asarray(fibre).astype("float32")[..., None] - 128) * 0.35
+    Image.fromarray(np.clip(px, 0, 255).astype("uint8")).resize((W, H), Image.LANCZOS).save(OUT + "cut.webp", quality=86, method=6)
+
+
+ALL = {"cut": sheets, "rug": rug, "wool": wool, "grain": grain, "hat": hat, "plait": rows, "flag": union, "bunting": bunting, "canvas": canvas, "hoist": hoist, "roof": roof}
 for k in sys.argv[1:] or ALL:
     ALL[k]()

@@ -6,7 +6,7 @@
 
 /** Label, value, unit, and for a wind the way it blows (degrees from the nose). A list never holds a missing value: the field is left out. */
 export type Field = [string, string, string?, number?];
-export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj" | "wz";
+export type AirKey = "ba" | "u2" | "lh" | "sk" | "sv" | "lx" | "ay" | "rj" | "wz" | "hv";
 export type LatLon = [number, number];
 
 export interface BoardLine {
@@ -138,6 +138,8 @@ export interface DrawOptions {
   proj?: Projection;
   /** Wizz Air's city lights: a picture of the lit tiles, and where it lies on the outline. */
   lights?: { url: string; x: number; y: number; w: number; h: number } | null;
+  /** Transavia's map, cut from paper: a picture of it, and where it lies on the outline. */
+  paper?: { url: string; x: number; y: number; w: number; h: number } | null;
 }
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -325,7 +327,7 @@ export function kit(facts: StreamFacts, o: DrawOptions) {
   const gameWindow = (c = "", edge = 0) => win(END_WINDOW.x - edge, END_WINDOW.y - edge, END_WINDOW.w + 2 * edge, END_WINDOW.h + 2 * edge, "wing.jpg", c);
   const live = (n: string, h: string) => (o.sample ? photo(n) : "") + h;
   /** The airline's aircraft, cut out; null when there's no picture of this airline's. */
-  const plane = x.air && x.air !== "ay" && x.air !== "rj" && x.air !== "wz" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
+  const plane = x.air && x.air !== "ay" && x.air !== "rj" && x.air !== "wz" && x.air !== "hv" ? `/stream/${x.air === "ba" ? "plane" : `p_${x.air}`}.webp` : null;
   /** It faces right: it comes in from the left, with the words on the right. */
   const facesRight = x.air === "ba" || x.air === "u2" || x.air === "sv";
 

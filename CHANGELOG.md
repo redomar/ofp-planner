@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.11 — 2026-12-31
+
+- **Transavia has stream pages of its own in Livery: "Cut paper".** Sheets of green and white paper lie on each other, each with its shadow on the one below, and a paper aircraft crosses them as the flight goes on. The map on Flight Preview is cut the same way along the real coast, for any route, with the way to go as a strip of white paper. The way flown is a slot in the page that fills with bright green.
+- It shows for Transavia (HV) and Transavia France, whose flight numbers now start with its own code, TO. A code you typed on the board stays.
+- Transavia also has its own colours in Classic, Classic light touch and Swiss.
+
 ## 1.24.10 — 2026-12-26
 
 - **The runway has its own place on the signs.** On the stream, "Taken off" gave the place and the runway in one line, so a long name such as Frankfurt am Main cut the runway off. The runway now stands in a column of its own at the end, behind a line, with a small label and the number large. It is never cut: a name that is too long ends in "…" instead. The same goes for "On approach" and "Going around", in every design. Without a known runway there is no column.
